@@ -38,16 +38,21 @@ void printStatus() {
                   WiFi.dnsIP(0).toString().c_str(), WiFi.dnsIP(1).toString().c_str(), s.portalActive, s.apSsid.c_str());
     // Each mode is asked about its own credential and its own address. Printing the companion's
     // bearer token in direct mode read "token=none" on a panel that was paired and playing, which
-    // is exactly the line someone trusts while diagnosing (2026-11-19).
-    bool direct = settings::source() == settings::SourceKind::Direct;
-    if (direct)
+    // is exactly the line someone trusts while diagnosing (2026-11-19). Auto can use either, so it
+    // prints both credentials (set or not, never their value).
+    settings::SourceKind kind = settings::source();
+    const char *pairing = st.serverToken.length() ? "saved for " : "none yet (enable the panel in the server's extensions)";
+    const char *pairedId = st.serverToken.length() ? st.serverId.c_str() : "";
+    if (kind == settings::SourceKind::Direct)
         Serial.printf("[status] source=direct server=%s (%s) pairing=%s%s\n", s.companion.c_str(),
-                      st.serverHost.length() ? "manual" : "discovered",
-                      st.serverToken.length() ? "saved for " : "none yet (enable the panel in the server's extensions)",
-                      st.serverToken.length() ? st.serverId.c_str() : "");
-    else
+                      st.serverHost.length() ? "manual" : "discovered", pairing, pairedId);
+    else if (kind == settings::SourceKind::Companion)
         Serial.printf("[status] source=companion server=%s (%s) token=%s\n", s.companion.c_str(),
                       st.companionUrl.length() ? "manual" : "mDNS", st.accessToken.length() ? "set" : "none");
+    else
+        Serial.printf("[status] source=auto in use=%s pairing=%s%s companion token=%s\n", s.companion.c_str(), pairing,
+                      pairedId, st.accessToken.length() ? "set" : "none");
+    if (s.sourceNote.length()) Serial.printf("[status] auto: %s\n", s.sourceNote.c_str());
     // The id as well as the name: `zone <id>` is the only way to pin one without the touch
     // screen, and nothing else prints it.
     Serial.printf("[status] zone=\"%s\" (%s) %s state=%s track=\"%s - %s\" pos=%d/%u ms\n", s.zoneName.c_str(),
@@ -139,7 +144,7 @@ void screenshot() {
 
 void help() {
     Serial.println("[cmd] status | portal | wifi <ssid> [password] | forget-wifi | companion <http://host:port>|auto");
-    Serial.println("[cmd] source companion|direct | server <host:port>|auto | lyrics auto|<url>|none | lyrics-token <t>|none | forget-pairing");
+    Serial.println("[cmd] source auto|companion|direct | server <host:port>|auto | lyrics auto|<url>|none | lyrics-token <t>|none | forget-pairing");
     Serial.println("[cmd] weather <town>|none | news <rss url>|none");
     Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
 }
@@ -166,9 +171,9 @@ void handleCommand(String line) {
         net::reconnect();
         Serial.println("[cmd] Wi-Fi forgotten");
     } else if (cmd == "source" && arg.length()) {
-        bool direct = arg == "direct" || arg == "roon";
-        settings::setSource(direct ? settings::SourceKind::Direct : settings::SourceKind::Companion);
-        Serial.printf("[cmd] source = %s, restarting\n", direct ? "direct" : "companion");
+        settings::SourceKind kind = sourcechoice::parse(arg.c_str());
+        settings::setSource(kind);
+        Serial.printf("[cmd] source = %s, restarting\n", sourcechoice::name(kind));
         delay(300);
         board::restart();
     } else if (cmd == "server" && arg.length()) {
