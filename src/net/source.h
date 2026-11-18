@@ -18,7 +18,7 @@
 
 namespace net {
 
-enum class CmdType : uint8_t { Control, Volume, Zone, VolumeSet, Mute, Offset, Library, Seek, Queue };
+enum class CmdType : uint8_t { Control, Volume, Zone, VolumeSet, Mute, Offset, Library, Seek, Queue, Group };
 
 // A user action, queued from the UI so a tap never blocks it.
 struct Command {
@@ -103,6 +103,15 @@ class Source {
         (void)zoneId, (void)queueItemId;
         return {501, "", "no queue with this source"};
     }
+
+#if BOARD_HAS_GROUPING
+    // --- Zone grouping ---
+    // Groups the outputs (the first one's queue plays on), or ungroups them.
+    virtual internal::HttpResult groupOutputs(const std::vector<String> &outputIds, bool group) {
+        (void)outputIds, (void)group;
+        return {501, "", "no grouping with this source"};
+    }
+#endif
 
     // Full URL of a cover at `px` pixels, empty when there is nothing to fetch. Built on the net
     // task and passed to the cover task, which must never read a source's mutable state.
