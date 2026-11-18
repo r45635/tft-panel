@@ -209,12 +209,9 @@ nobody has to unlock, that happens to show lyrics — a bigger audience than lyr
 one firmware, two modes; the README, the site landing and the guide's opening were rewritten to lead
 with that, and lyrics became a section. What is still missing to be a credible remote:
 
-- [ ] The queue: what is next, reorder, clear (`subscribe_queue`). The library side is
-      `tft-core-client` PR #1, an outside contribution (`followQueue`, `queue()`, `playFromHere`),
-      merged 2026-11-29 and tagged `v0.1.2`, which the three environments pin. What is left is to
-      draw it
-- [ ] Zone grouping / ungrouping: in the same library PR (`groupOutputs`, `ungroupOutputs`,
-      `Output::canGroupWith`); no screen uses it yet
+- [x] The queue: what is next, play from any track, in both modes (`subscribe_queue` in
+      `tft-core-client`, the companion's route); reorder and clear are still missing (neither offers them)
+- [x] Zone grouping / ungrouping, in both modes, offered only where the server says outputs can group
 - [x] Scrub on the progress bar: written in PR #2 (batch 2) and tried by finger on the VIEWE
       2026-11-17 — tap and drag both behave; it reaches main with that batch
 - [ ] Output standby and convenience switch
