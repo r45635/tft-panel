@@ -5,6 +5,7 @@
 #include <WiFi.h>
 
 #include "../app/lyrics.h"
+#include "../board/board_pins.h"
 #include "http_reader.h"
 #include "settings.h"
 
@@ -326,6 +327,23 @@ HttpResult CompanionSource::browse(JsonDocument &body, JsonDocument &resp) {
 
 HttpResult CompanionSource::browseLoad(JsonDocument &body, JsonDocument &resp) {
     return request("/api/roon/browse/load", &body, resp, 10000);
+}
+
+// Not on the boards without HAS_QUEUE (their firmware slot is full): the request code after the
+// early return is dead there, and the optimizer drops it.
+HttpResult CompanionSource::queue(const String &zoneId, JsonDocument &resp) {
+    if constexpr (!board::HAS_QUEUE) return Source::queue(zoneId, resp);
+    return getJson("/api/roon/queue?zone_id=" + zoneId, resp, 8000);   // Roon may take 5 s to subscribe
+}
+
+HttpResult CompanionSource::playFromHere(const String &zoneId, uint32_t queueItemId) {
+    if constexpr (!board::HAS_QUEUE) return Source::playFromHere(zoneId, queueItemId);
+    JsonDocument body, resp;
+    body["queue_item_id"] = queueItemId;
+    body["zone_id"] = zoneId;
+    HttpResult r = request("/api/roon/queue/play", &body, resp, 5000);
+    if (r.code == 200) lastNowPlayingAt_ = 0;   // show the new track right away
+    return r;
 }
 
 String CompanionSource::imageUrl(const String &imageKey, int px) const {
