@@ -24,10 +24,10 @@
 - [x] Lyrics layout bounded (neighbours 1 line, current ≤ 2, "…"), all of General Punctuation in the
       font (U+2010 in "Jean‐Luc" showed as a box), FPS overlay off; checked with `demo` + `screenshot`
 - [x] Timing: PositionClock (window ~36 ms on the board) + 250 ms display lead
-- [x] Vincent's eye check on the real LCD (white balance picked on the colour test card)
+- [x] Eye check on the real LCD (white balance picked on the colour test card)
 - [x] Flash budget: the CrowPanel image was 1,889,435 B of its 2,031,616 B OTA slot on 2026-11-14
-      (93.0 %); with direct mode it became 95.3 %, and at **v0.1.21 it is 1,983,840 B — 97.7 %,
-      47,776 B left** (v0.1.20: 1,983,424 B), which is now the binding constraint of this repo. 🪤 Measure the *published
+      (93.0 %); with direct mode it became 95.3 %, and at **v0.1.23 it is 1,990,576 B — 97.98 %,
+      41,040 B left** (v0.1.21: 1,983,840 B), which is now the binding constraint of this repo. 🪤 Measure the *published
       image*, `firmware.bin`, against the slot: that is what has to fit. The linker's own line
       (`Flash: 95.7 % (used 1945023 bytes)`) counts the application without the image header and
       padding, so it reads ~38 KB smaller and makes the headroom look like twice what it is. The P4 boards have 6 MB
@@ -78,18 +78,18 @@
 - [x] Smooth scroll between lyric lines (`scroll on|off`) — to check by eye on the LCD
 - [x] Cover thumbnail next to the title (one 56 px fetch feeds thumbnail and backdrop)
 - [x] Screen dimming / sleep when nothing plays (`sleep <min>|off`, a touch wakes it) — dim, off and
-      wake checked on the board with Vincent
+      wake checked on the board
 - [x] Cover view: big cover + large title/artist + current lyric line, circular swipe between
       views, saved choice, automatic when a track has no lyrics
 - [x] Flickering dots on the LCD: gone (fewer redraws, 20-line bounce buffers, 64-byte cache lines) — confirmed by eye
 
-## Phase 2b — product basics (done 2026-11-07, waiting for the first release)
+## Phase 2b — product basics (done 2026-11-07)
 
 - [x] Final partition table (2 × 1984 KB OTA slots + coredump), firmware version from git tags
 - [x] OTA from GitHub releases: daily check, header badge, on-screen confirmation, SHA-256, rollback
 - [x] Local upload page with an on-screen code; install + rollback verified on the board
 - [x] Release script + browser installer (ESP Web Tools on GitHub Pages); releases published since
-      v0.1.0, **v0.1.19** on 2026-11-15 carries all three boards
+      v0.1.0, **v0.1.19** on 2026-11-15 carries all three boards, **v0.1.23** (2026-11-21) is the latest
 - [x] Settings screen, idle clock (SNTP + time zone), volume slider + mute, per-track lyrics offset
 
 ## Second screen: Waveshare ESP32-P4 7B (2026-11-11)
@@ -101,7 +101,7 @@
 - [x] Releases carry both boards; web installer picks by chip (ESP Web Tools 10.4.0)
 - [x] Over-the-air update on the P4 from a real release (fake-older build, `ota install`) and from the
       local upload page — after two fixes: C6 firmware update at boot, image received whole before writing
-- [ ] Vincent's eye check of the P4 screen (colours, warmth, touch comfort)
+- [ ] Eye check of the P4 screen (colours, warmth, touch comfort)
 - [ ] Browser install of the P4 from the website (needs a person at the browser's port picker)
 - [x] C6 coprocessor firmware installed at boot from the P4 image (the factory one carried no Internet)
 - [x] PPA turns the image 180° (was the CPU), no permanent screenshot copy, faster warmth: lyric
@@ -109,27 +109,27 @@
 - [ ] Hardware JPEG decoder: measured 2026-11-12, not worth it yet — a 480 px cover decodes in
       147 ms of ~750 ms (HTTP ~170, resampling big cover + thumbnail + full-screen backdrop ~430);
       library thumbnails are 70 px, bound by the companion's HTTP answer
-- [ ] Bigger fonts on the P4 if Vincent wants them (the UI is scaled 1.25× from the 800×480 grid)
+- [ ] Bigger fonts on the P4, if daily use says the 1.25× scale of the 800×480 grid reads too small
 
 ## Wi-Fi setup (2026-11-11)
 
 - [x] Setup page lists the networks the panel hears (tap to fill the name, signal, lock)
 - [x] On-screen Wi-Fi setup: network list + password on a touch keyboard, from the setup screen and Settings
 - [x] Fixed: the portal could not bind port 80 when opened with Wi-Fi up (the update page held it)
-- [ ] Vincent's finger test of the on-screen flow (pick, type, connect)
+- [ ] Finger test of the on-screen flow (pick, type, connect)
 
 ## Music library (Waveshare P4 2026-11-11, CrowPanel 2026-11-13)
 
 - [x] Search and browse Roon's library from the panel, play / queue / radio on the followed zone
       (own Roon browse session; `docs/ARCHITECTURE.md`)
-- [x] Vincent's finger test on the P4 (2026-11-12): search, results and playback work
+- [x] Finger test on the P4 (2026-11-12): search, results and playback work
 - [x] Text fields show a visible blinking green cursor while they wait for typing (v0.1.15; the
       theme's thin cursor did not blink when the field was focused by the code)
 - [x] CrowPanel too (v0.1.17, +29 KB of flash, 91 %): library text and lists moved to PSRAM so its
       internal RAM stays flat while browsing (300 albums + thumbnails: 61 KB free throughout)
 - [x] Cover view: the artist and album lines open that artist or that album in the library
       (v0.1.18; search + exact match, the results shown when the name is not one thing)
-- [ ] Vincent's finger test on the CrowPanel, including the two new tappable lines
+- [ ] Finger test on the CrowPanel, including the two new tappable lines
 
 ## VIEWE ESP32-P4 7" (third board, 2026-11-14)
 
@@ -139,7 +139,7 @@
       (`src/board/pins_p4_s070_wba.h`), every value taken from the vendor's own BSP
 - [x] Root cause of a day of dark screen written down: two GPIO-switched panel supply rails nobody
       drove, reset on GPIO 22 (`docs/HARDWARE.md`); three earlier "pitfalls" were its symptoms
-- [ ] Vincent's eye check (colours, warmth, orientation, touch comfort)
+- [ ] Eye check (colours, warmth, orientation, touch comfort)
 - [x] Published since v0.1.19: `tools/release.sh` builds and ships its three files, so a VIEWE
       updates over the air and from its own page like the others
 - [x] Web installer carries it too (2026-11-15): the page **asks which screen is connected** and
@@ -170,7 +170,9 @@
 - [x] The library is public (MIT, v0.1.0) and **all three envs** carry the direct source
       (2026-11-15): every board can reach the music server by itself, and the companion is the
       option it is — the lyrics one. Direct is where this is going
-- [ ] Vincent's run in direct mode over a few days
+- [x] Daily use in direct mode: all three panels have run it since v0.1.20 (2026-11-18). The two
+      defects it surfaced are v0.1.21 (a pairing asked for at every boot) and v0.1.23 (no lyrics
+      once the companion's desktop app quit) below
 - [x] Lyrics in direct mode answered without a second Roon extension (2026-11-15): the companion
       gained `ROON_ENABLED=false` — a lyrics server that never pairs with Roon — and LRCLIB's own
       `GET /api/get`, so a panel given an address reaches it too (Docker Desktop has no host
@@ -191,14 +193,14 @@
 - [x] Code once, then a month-long cookie that the page, the Wi-Fi reset and `erase-all` revoke;
       refusals keep what was typed and say what was wrong; a save names what moved; an unsent field
       is left alone; a firmware upload still asks for a fresh code
-- [x] Vincent's eye on the page from a phone (2026-11-15). Two things came out of it: the address
+- [x] The page checked from a phone (2026-11-15). Two things came out of it: the address
       QR covered the code the page then asks for, so it closes itself when the code appears
       (console `settings qr` replays it); and a feed that gives no headlines now says why on the
       page, as the weather already did
 - [x] News checked end to end (2026-11-15): BBC and CBC, 1.7 s a feed, 8 headlines, the ticker
       readable. 🪤 cbc.ca never answered until the panel stopped calling itself `ESP32HTTPClient`
       (`docs/ARCHITECTURE.md`)
-- [ ] Vincent's finger test of the clock view
+- [ ] Finger test of the clock view
 
 ## A remote, not a lyrics screen (positioning, 2026-11-15)
 
@@ -207,18 +209,22 @@ nobody has to unlock, that happens to show lyrics — a bigger audience than lyr
 one firmware, two modes; the README, the site landing and the guide's opening were rewritten to lead
 with that, and lyrics became a section. What is still missing to be a credible remote:
 
-- [ ] The queue: what is next, reorder, clear (`subscribe_queue`; the companion already exposes it,
-      `tft-core-client` does not)
-- [ ] Zone grouping / ungrouping (the protocol has it, neither client uses it yet)
+- [ ] The queue: what is next, reorder, clear (`subscribe_queue`). The library side is
+      `tft-core-client` PR #1, an outside contribution (`followQueue`, `queue()`, `playFromHere`),
+      reviewed 2026-11-23 and waiting on a merge conflict with the library's `main`. Then: tag
+      `v0.1.2`, pin it in the three environments, and draw it
+- [ ] Zone grouping / ungrouping: in the same library PR (`groupOutputs`, `ungroupOutputs`,
+      `Output::canGroupWith`); no screen uses it yet
 - [x] Scrub on the progress bar: written in PR #2 (batch 2) and tried by finger on the VIEWE
       2026-11-17 — tap and drag both behave; it reaches main with that batch
 - [ ] Output standby and convenience switch
 - [ ] First run should not ask "companion or direct": the panel can look for both and say what it
       found, so a newcomer never has to understand the project's history to hear music
 
-🪤 None of this fits the CrowPanel: it is at **97.6 % of its OTA slot, 48,192 B left**. These are P4
-screens; the S3 stays the panel it already is — and the next thing added to it has to pay for
-itself in bytes.
+🪤 None of this fits the CrowPanel: it is at **97.98 % of its OTA slot, 41,040 B left** (v0.1.23).
+These are P4 screens; the S3 stays the panel it already is — and the next thing added to it has to
+pay for itself in bytes. The library PR above already costs the S3 **4,144 B** with no screen using
+it, because the client's `tick()` and `handleReply()` link the new code in.
 
 ## Updates you can watch and trust, and a panel that looks alive (2026-11-15)
 
@@ -278,7 +284,7 @@ Two design questions from the review, both decided on 2026-11-18:
   be better still; the symmetric delay is the cheap half of it, and at least it is not backwards.
 - **Batch 5, queue and grouping: through `tft-core-client` first.** Both features go through the
   companion only, so they would land dark in direct mode — which is what a new panel chooses and
-  what both of the maintainer's panels run. `subscribe_queue` and grouping go into the library, and
+  what all three test panels run. `subscribe_queue` and grouping go into the library, and
   then both modes gain them. The detour is accepted rather than merging a companion-only version.
 
 ### Batch 1, tooling and tests: PR #3, merged 2026-11-18
@@ -354,7 +360,7 @@ showcase picture.
 
 - [x] **The lyrics setting was a switch and is now a ladder.** A panel in direct mode asked either
       a companion found over mDNS or one typed address, never both. On 2026-11-21 the companion was
-      the desktop app on a laptop that had simply quit, the LRCLIB mirror on the NAS was alive and
+      the desktop app on a laptop that had simply quit, a local LRCLIB mirror was alive and
       unasked, and three panels showed a blank space under the cover with the reason on a serial
       cable nobody had attached. Now (`src/net/lyrics_ladder.h`, host-tested, 8 cases): a companion
       on the network first, else the **fallback lyrics server** typed on the page, else nothing —
@@ -373,11 +379,14 @@ showcase picture.
       hit was memoised, so a panel with no companion paid a 3 s blocking mDNS query on every lookup
       and retry. `forgetDiscovered()` is now a flag the net task honours, not a `String` written
       from three tasks.
-- [x] Flash: **+5,088 B** on the CrowPanel, 1,990,592 B — **97.98 % of the slot, 41,024 B left**.
+- [x] Flash: the ladder costs **+5,088 B** on the CrowPanel; the published v0.1.23 image is 1,990,576 B —
+      **97.98 % of the slot, 41,040 B left**.
       The first cut used `std::string` in the ladder and cost 1,168 B more: it was the only use of
       that class in the image, so the header is templated on the string type (Arduino `String` on
       the board, `std::string` in the test). The rest is mostly the sentences on the page and the
       `status` line — words that say what is wrong are worth their bytes here.
+- [x] Installed over the air from the public release on all three panels (checked 2026-11-23), each
+      with a fallback server typed, so a companion that goes away no longer blanks the words.
 
 
 ## Other boards (not started)

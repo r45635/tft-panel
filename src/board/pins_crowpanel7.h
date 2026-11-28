@@ -17,7 +17,7 @@ constexpr const char *BOARD_ASSET = "tft-panel";
 constexpr const char *EXPECTED_CHIP = "ESP32-S3";
 constexpr uint32_t EXPECTED_FLASH_MB = 4;
 constexpr bool HAS_STATIC_SCREEN = true;   // OTA: freeze the image in internal RAM (see board.h)
-// Colour warmth out of the box: this panel's white is bluish (Vincent settled on 76 %).
+// Colour warmth out of the box: this panel's white is bluish (76 % looked right on the colour test card).
 constexpr uint8_t DEFAULT_WARMTH = 75;
 // Firmware updates stream from the network straight into flash.
 constexpr bool OTA_DOWNLOAD_FIRST = false;

@@ -73,7 +73,7 @@ Pin map in code: [`src/board/pins_crowpanel7.h`](../src/board/pins_crowpanel7.h)
   not connected or held in reset. Elecrow forum users with the same board see 0x5D in a plain scan
   (their issues were higher up, e.g. 400 kHz in LovyanGFX), we never do. Remaining test: Elecrow's V3.0
   factory demo (`factory_firmare/hmi7.0-factory-firmware-3.0`, NVS at the same 0x9000) with a finger.
-- **2026-11-07, touch fixed** — Vincent reseated the touch flex: GT911 answers at 0x5D from boot,
+- **2026-11-07, touch fixed** — the touch flex was reseated: GT911 answers at 0x5D from boot,
   `touchdiag` finds it at once. Our reset sequence was right all along.
 
 ### Pitfalls
@@ -134,11 +134,11 @@ Pin map in code: [`src/board/pins_crowpanel7.h`](../src/board/pins_crowpanel7.h)
 - 🪤 **Jerky image while an update is written** even with XIP from PSRAM: flash and PSRAM share the
   MSPI bus, so a sector erase stalls PSRAM reads for milliseconds. During an install the panel now
   shows a static screen generated in the bounce-buffer callback from internal RAM only (1-bit text
-  mask + live progress bar; `board::staticScreen*`): Vincent saw it steady. The driver runs in
+  mask + live progress bar; `board::staticScreen*`): seen steady on the glass. The driver runs in
   `no_fb` mode; we own the framebuffer and copy from it in `on_bounce_empty` otherwise.
-- The panel's white is cool (bluish), seen by Vincent with neutral UI colours. `board::setWarmth()`
+- The panel's white is cool (bluish), seen by eye with neutral UI colours. `board::setWarmth()`
   scales green/blue in the flush through a 4 KB G+B table (~5 ms per full-stage frame, O2 + IRAM).
-  On the colour test card (Settings, console `colours`) Vincent picked 76 % (blue -34 %, green -9 %):
+  On the colour test card (Settings, console `colours`) 76 % looked right (blue -34 %, green -9 %):
   default 75 %. Screenshots read the corrected framebuffer, so they look yellowish (`warmth 0` for
   documentation captures).
 - 🪤 **Covers with red and blue swapped** (until v0.1.6): LVGL's bundled TJpgDec writes B, G, R (LVGL's
