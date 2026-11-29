@@ -132,7 +132,8 @@ Roon serves no lyrics of its own, so the panel is told where to find them, on
 [its own page](#8-the-panels-own-page). It climbs a ladder: a **TextFromTrack companion** found on
 your network always comes first — one container anywhere, `ROON_ENABLED=false`, nothing to enable in
 Roon, and the panel finds it by itself (from v0.8.0, with a TextFromTrack account token, the companion
-also asks TFT-LYRICS-API, the TextFromTrack lyrics service, and the panel needs nothing for it); when there is none, it asks the **fallback lyrics server**
+also asks TFT-LYRICS-API, the TextFromTrack lyrics service, and the panel needs nothing for it; TextFromTrack is in private beta for now, so new accounts cannot
+get a token yet); when there is none, it asks the **fallback lyrics server**
 typed on the page, any LRCLIB-compatible address (the public lrclib.net, or your own mirror); with
 neither, the screen says what is missing and where it is typed, and the panel looks again every
 minute. Set the fallback to *none* if you came for the controls and the cover. The companion is also

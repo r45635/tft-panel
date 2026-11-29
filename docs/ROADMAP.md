@@ -211,8 +211,8 @@ with that, and lyrics became a section. What is still missing to be a credible r
 
 - [ ] The queue: what is next, reorder, clear (`subscribe_queue`). The library side is
       `tft-core-client` PR #1, an outside contribution (`followQueue`, `queue()`, `playFromHere`),
-      reviewed 2026-11-23 and waiting on a merge conflict with the library's `main`. Then: tag
-      `v0.1.2`, pin it in the three environments, and draw it
+      merged 2026-11-29 and tagged `v0.1.2`, which the three environments pin. What is left is to
+      draw it
 - [ ] Zone grouping / ungrouping: in the same library PR (`groupOutputs`, `ungroupOutputs`,
       `Output::canGroupWith`); no screen uses it yet
 - [x] Scrub on the progress bar: written in PR #2 (batch 2) and tried by finger on the VIEWE
