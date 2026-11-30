@@ -601,7 +601,8 @@ void publishLyrics(LyricsStatus st, std::shared_ptr<const lyrics::Lyrics> parsed
     });
 }
 
-void publishLyricsFailed(LyricsStatus st, const String &message) {
+void publishLyricsFailed(LyricsStatus st, const String &message, bool retry) {
+    if (!retry) g_lyricsRetries = LYRICS_MAX_RETRIES;   // a new track or a re-lookup resets it
     update([&](Snapshot &s) {
         s.lyricsStatus = st;
         s.lyricsError = message;

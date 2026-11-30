@@ -119,7 +119,8 @@ Answer get(const String &url, const String &token) {
             a.message = String("bad answer (") + err.c_str() + ")";
         }
     } else {
-        a.message = "HTTP " + String(a.code);
+        ladder::Refusal r = ladder::refusal(a.code);
+        a.message = r.message ? String(r.message) : "HTTP " + String(a.code);
     }
     http.end();
     return a;
@@ -198,8 +199,9 @@ bool lookup(const String &title, const String &artist, const String &album, uint
     }
 
     Answer a = get(url, st.lyricsToken);
-    // A 404 is the one answer that means "not here". Everything else is a fault worth retrying,
-    // which is what the lyrics servers' own specifications ask for.
+    // A 404 is the one answer that means "not here". A refused token or a spent quota (401, 403,
+    // 429) waits for the next song; everything else is a fault worth retrying, which is what the
+    // lyrics servers' own specifications ask for.
     if (a.code == 404) {
         Serial.println("[net] lyrics: not on the lyrics server");
         publishLyricsFailed(LyricsStatus::NotFound, "");
@@ -207,7 +209,7 @@ bool lookup(const String &title, const String &artist, const String &album, uint
     }
     if (a.code != 200) {
         Serial.printf("[net] lyrics failed: %s\n", a.message.c_str());
-        publishLyricsFailed(LyricsStatus::Error, a.message);
+        publishLyricsFailed(LyricsStatus::Error, a.message, ladder::refusal(a.code).retry);
         if (companion) forgetDiscovered();   // it may have moved or stopped: the retry climbs down
         return true;
     }

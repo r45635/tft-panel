@@ -74,6 +74,35 @@ void test_slashes_are_stripped_once_for_all() {
     TEST_ASSERT_EQUAL_STRING("http://h:3300", choose("http://h:3300///", "", "", HOST).base.c_str());
 }
 
+// A personal-token server (TFT-LYRICS-API) refuses in three ways the listener can act on; each
+// gets its own sentence, and none is asked again before the next song.
+void test_token_refusals_say_what_to_fix_and_wait_for_the_next_song() {
+    net::ladder::Refusal r401 = net::ladder::refusal(401);
+    TEST_ASSERT_NOT_NULL(r401.message);
+    TEST_ASSERT_NOT_NULL(strstr(r401.message, "token"));
+    TEST_ASSERT_FALSE(r401.retry);
+    net::ladder::Refusal r403 = net::ladder::refusal(403);
+    TEST_ASSERT_NOT_NULL(r403.message);
+    TEST_ASSERT_NOT_NULL(strstr(r403.message, "account"));
+    TEST_ASSERT_FALSE(r403.retry);
+    net::ladder::Refusal r429 = net::ladder::refusal(429);
+    TEST_ASSERT_NOT_NULL(r429.message);
+    TEST_ASSERT_NOT_NULL(strstr(r429.message, "limit"));
+    TEST_ASSERT_FALSE(r429.retry);
+    TEST_ASSERT_TRUE(strcmp(r401.message, r429.message) != 0);   // a wrong token is not a spent quota
+}
+
+// Faults that can pass (a server restarting, a token check briefly down: 503) keep the retries
+// and the plain "HTTP <code>".
+void test_other_failures_are_retried_with_the_bare_code() {
+    const int codes[] = {500, 502, 503, 400, -1, -11};
+    for (int code : codes) {
+        net::ladder::Refusal r = net::ladder::refusal(code);
+        TEST_ASSERT_NULL(r.message);
+        TEST_ASSERT_TRUE(r.retry);
+    }
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_off_asks_nobody_and_says_so);
@@ -84,5 +113,7 @@ int main() {
     RUN_TEST(test_off_beats_everything_including_a_companion);
     RUN_TEST(test_api_key_is_exact);
     RUN_TEST(test_slashes_are_stripped_once_for_all);
+    RUN_TEST(test_token_refusals_say_what_to_fix_and_wait_for_the_next_song);
+    RUN_TEST(test_other_failures_are_retried_with_the_bare_code);
     return UNITY_END();
 }

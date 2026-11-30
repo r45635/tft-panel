@@ -388,6 +388,22 @@ showcase picture.
 - [x] Installed over the air from the public release on all three panels (checked 2026-11-23), each
       with a fallback server typed, so a companion that goes away no longer blanks the words.
 
+## A token the lyrics server refuses (2026-11-29, next release)
+
+TFT-LYRICS-API, TextFromTrack's copy of the LRCLIB database, will take a free personal
+TextFromTrack token, with a daily quota. A panel already sends a token to its fallback server, so
+it needs no new setting. What it lacked was words: a refused token and a spent quota both showed
+as a bare *HTTP 401* / *HTTP 429*, and both were asked again three times a minute apart, for an
+answer that cannot change before the next song.
+- [x] `ladder::refusal()` (host-tested): 401 *token refused - check the lyrics token on this
+      panel's page*, 403 *token not allowed lyrics - check your account*, 429 *daily lyrics limit
+      reached*; none of the three is retried before the next song. 5xx and network errors keep the
+      bare code and the usual retries (a token check briefly down answers 503).
+- [x] Flash: **+384 B** on the CrowPanel (1,994,704 → 1,995,088 B).
+- [ ] On a board: `docs/HARDWARE_TEST.md`, "A refused token or a spent quota says so".
+- [ ] The docs line for TFT-LYRICS-API with a personal token, once its token check is live
+      (tft-lyrics-api `docs/CLIENT-SPEC.md`, "Rollout 2").
+
 
 ## Other boards (not started)
 

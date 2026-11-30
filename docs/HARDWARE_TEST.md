@@ -124,6 +124,20 @@ too — measured 2026-11-19, correcting what this file said about the VIEWE (doc
 
 Each change that needs the board adds a heading here with its steps when it lands (docs/ROADMAP.md).
 
+### A refused token or a spent quota says so, and waits for the next song
+
+Any board, direct mode, **no companion on the network** (a companion found always wins the
+ladder, so stop it or test on another network). On the Mac, a server that refuses every request:
+`python3 -c "import http.server as h;C=type('C',(h.BaseHTTPRequestHandler,),{'do_GET':lambda s:(s.send_response(int(s.path.split('code=')[-1][:3]) if 'code=' in s.path else 401),s.end_headers())});h.HTTPServer(('',8099),C).serve_forever()"`
+(it answers 401 by default). Console: `lyrics http://<mac IP>:8099`, `lyrics-token x`, play a song.
+1. The screen says *Lyrics unavailable: token refused - check the lyrics token on this panel's page*.
+2. Wait three minutes on the same song: the Mac logs **one** request, not four (no retries).
+3. Next song: one new request (it asks again per song).
+4. Change the server's default to 429 and 403 (edit `401` in the one-liner), restart it, next song:
+   *daily lyrics limit reached* / *token not allowed lyrics - check your account*, one request each.
+5. Change it to 503: *HTTP 503*, and the Mac logs the usual retries (up to 3, a minute apart).
+Then `lyrics auto` (or your mirror) and `lyrics-token none`.
+
 ## Results block
 
 Copy once per board, fill in, paste into the pull request.

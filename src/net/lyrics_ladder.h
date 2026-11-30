@@ -70,4 +70,24 @@ Choice<S> choose(const S &setting, const S &companionUrl, const S &companionApi,
     return c;
 }
 
+// What an HTTP answer other than 200 and 404 means to the listener, and whether asking again
+// in a minute can change it. A server that checks a personal token (TFT-LYRICS-API does)
+// answers 401 for a missing or wrong token, 403 for a token or account not allowed lyrics and
+// 429 once the day's quota is spent: asking again changes none of these before the next song,
+// and a bare "HTTP 401" does not tell a wrong token from a spent quota. Everything else (5xx,
+// network errors) is worth the usual retries.
+struct Refusal {
+    const char *message;   // nullptr: no sentence of its own, say "HTTP <code>"
+    bool retry;
+};
+
+inline Refusal refusal(int code) {
+    switch (code) {
+        case 401: return {"token refused - check the lyrics token on this panel's page", false};
+        case 403: return {"token not allowed lyrics - check your account", false};
+        case 429: return {"daily lyrics limit reached", false};
+        default: return {nullptr, true};
+    }
+}
+
 }  // namespace net::ladder

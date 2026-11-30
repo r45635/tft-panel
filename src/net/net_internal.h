@@ -68,7 +68,7 @@ void publishIdle();                        // the followed zone has nothing load
 void publishLyricsLoading();
 void publishLyrics(LyricsStatus st, std::shared_ptr<const lyrics::Lyrics> lyrics, const String &source,
                    int32_t offsetMs);
-void publishLyricsFailed(LyricsStatus st, const String &message);
+void publishLyricsFailed(LyricsStatus st, const String &message, bool retry = true);   // retry=false: not before the next song
 void publishOffset(int32_t offsetMs);
 
 // --- Commands ---
