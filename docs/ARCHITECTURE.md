@@ -19,7 +19,9 @@ own extension of the music server, through `tft-core-client`, and needs no compa
                                                                                              └─ lyrics: a companion it finds (which may be paired with nothing: ROON_ENABLED=false), or any LRCLIB-compatible server
 ```
 
-- The panel never talks to a server of ours and stores no lyrics.
+- The panel talks to a server of ours only when the listener types one: TFT-LYRICS-API as the
+  fallback lyrics server, with their own TextFromTrack token (never a key of ours in the firmware
+  or the repo). Nothing is asked of it by default, and the panel stores no lyrics.
 - Whatever answers is the single source of truth; the panel is stateless apart from its settings
   (Wi-Fi, source, server address and pairing, lyrics server, chosen zone, brightness, weather town,
   news feed) in NVS.

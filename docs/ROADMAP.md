@@ -401,8 +401,10 @@ answer that cannot change before the next song.
       bare code and the usual retries (a token check briefly down answers 503).
 - [x] Flash: **+384 B** on the CrowPanel (1,994,704 → 1,995,088 B).
 - [ ] On a board: `docs/HARDWARE_TEST.md`, "A refused token or a spent quota says so".
-- [ ] The docs line for TFT-LYRICS-API with a personal token, once its token check is live
-      (tft-lyrics-api `docs/CLIENT-SPEC.md`, "Rollout 2").
+- [x] Docs for TFT-LYRICS-API with a personal token (README, user guide, architecture): its token
+      check went live 2026-11-30 (tft-lyrics-api `docs/CLIENT-SPEC.md`, "Rollout 2", row #3).
+- [ ] A real panel with only a token (no companion on its network) showing lyrics, confirmed in
+      the service's log.
 
 
 ## Other boards (not started)

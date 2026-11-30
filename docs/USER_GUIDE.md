@@ -134,7 +134,10 @@ your network always comes first — one container anywhere, `ROON_ENABLED=false`
 Roon, and the panel finds it by itself (from v0.8.0, with a TextFromTrack account token, the companion
 also asks TFT-LYRICS-API, the TextFromTrack lyrics service, and the panel needs nothing for it; TextFromTrack is in private beta for now, so new accounts cannot
 get a token yet); when there is none, it asks the **fallback lyrics server**
-typed on the page, any LRCLIB-compatible address (the public lrclib.net, or your own mirror); with
+typed on the page, any LRCLIB-compatible address (the public lrclib.net, or your own mirror, or TFT-LYRICS-API with no
+companion at all: `https://lyrics.textfromtrack.com` as the fallback server and, in the **lyrics token**
+field, a TextFromTrack token made with the *lyrics* scope — free, 250 lookups a day per account, and
+the panel spends one per song); with
 neither, the screen says what is missing and where it is typed, and the panel looks again every
 minute. Set the fallback to *none* if you came for the controls and the cover. The companion is also
 what gives you *your* lyrics: the `.lrc` files beside your music, the words in your tags, the wrong

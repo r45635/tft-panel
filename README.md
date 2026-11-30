@@ -56,7 +56,9 @@ lyrics service, after your mirror and before lrclib.net; the panel needs nothing
 TextFromTrack is in private beta for now, so new accounts cannot get a token yet.
 
 Two shortcuts, on the panel's page: give it a **fallback lyrics server** — any LRCLIB-compatible
-address (the public lrclib.net, or your mirror) — if you would rather run nothing, or set the
+address (the public lrclib.net, your mirror, or TFT-LYRICS-API itself: `https://lyrics.textfromtrack.com`
+with your TextFromTrack token in the **lyrics token** field, made with the *lyrics* scope, free,
+250 lookups a day per account, one per song) — if you would rather run nothing, or set the
 lyrics to **none** if you came for the controls and the cover. It is a ladder, not a switch: a
 companion found on the network always comes first, the fallback is asked when there is none, and a
 panel with neither says so on its screen and looks again every minute.
