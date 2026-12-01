@@ -5,6 +5,7 @@
 #include <WiFi.h>
 
 #include "../app/lyrics.h"
+#include "http_reader.h"
 #include "settings.h"
 
 namespace net {
@@ -52,7 +53,8 @@ HttpResult CompanionSource::request(const String &path, const JsonDocument *body
         http.end();
         return r;
     }
-    DeserializationError err = deserializeJson(doc, http.getStream());
+    PatientReader reader(http, timeoutMs);
+    DeserializationError err = deserializeJson(doc, reader);
     http.end();
     if (err) {
         r.message = String("bad JSON (") + err.c_str() + ")";

@@ -9,6 +9,7 @@
 #include "lyrics_ladder.h"
 #include "net.h"
 #include "net_internal.h"
+#include "http_reader.h"
 #include "settings.h"
 
 namespace net::lyricsrc {
@@ -113,7 +114,8 @@ Answer get(const String &url, const String &token) {
         return a;
     }
     if (a.code == 200) {
-        DeserializationError err = deserializeJson(a.doc, http.getStream());
+        PatientReader body(http, 8000);   // a pause between TLS records is not the end
+        DeserializationError err = deserializeJson(a.doc, body);
         if (err) {
             a.code = -101;
             a.message = String("bad answer (") + err.c_str() + ")";

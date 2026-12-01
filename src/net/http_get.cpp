@@ -5,6 +5,7 @@
 #include <WiFi.h>
 
 #include "../version.h"
+#include "http_reader.h"
 
 namespace net::httpget {
 namespace {
@@ -44,7 +45,8 @@ Result json(const String &url, JsonDocument &doc, const String &bearer, uint32_t
     HTTPClient http;
     r.code = open(http, secure, plain, url, bearer, timeoutMs, r.message);
     if (r.code == 200) {
-        DeserializationError err = deserializeJson(doc, http.getStream());
+        PatientReader body(http, timeoutMs);
+        DeserializationError err = deserializeJson(doc, body);
         if (err) {
             r.code = -101;
             r.message = String("bad answer (") + err.c_str() + ")";
