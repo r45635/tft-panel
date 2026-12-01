@@ -388,7 +388,7 @@ showcase picture.
 - [x] Installed over the air from the public release on all three panels (checked 2026-11-23), each
       with a fallback server typed, so a companion that goes away no longer blanks the words.
 
-## A token the lyrics server refuses (2026-11-29, next release)
+## A token the lyrics server refuses (2026-11-29, v0.1.24)
 
 TFT-LYRICS-API, TextFromTrack's copy of the LRCLIB database, will take a free personal
 TextFromTrack token, with a daily quota. A panel already sends a token to its fallback server, so
@@ -403,8 +403,19 @@ answer that cannot change before the next song.
 - [ ] On a board: `docs/HARDWARE_TEST.md`, "A refused token or a spent quota says so".
 - [x] Docs for TFT-LYRICS-API with a personal token (README, user guide, architecture): its token
       check went live 2026-11-30 (tft-lyrics-api `docs/CLIENT-SPEC.md`, "Rollout 2", row #3).
-- [ ] A real panel with only a token (no companion on its network) showing lyrics, confirmed in
-      the service's log.
+- [x] A real panel with only a token (no companion on its network) showing lyrics, confirmed in
+      the service's log (VIEWE, 2026-11-30).
+- [x] That test found a bug older than the token: over HTTPS from the Internet, 2 of 4 lyrics
+      answers ended in *IncompleteInput* though the server had sent every byte.
+      `NetworkClientSecure::read()` answers -1 whenever no decrypted byte is waiting, and the
+      stream reader ArduinoJson uses stops at the first -1, so a gap between two TLS records ended
+      the parse. On the LAN the whole answer is already there, which is why the companion and the
+      mirror never showed it. `net::PatientReader` (`src/net/http_reader.h`) waits while the
+      connection is open; it now reads the lyrics, the companion and the weather/news answers.
+      Re-tested 2026-12-01: 16 of 16 answers whole, matched by 16 × 200 in the service's log.
+      Flash: **−176 B** on the CrowPanel.
+- [x] Console `control play|pause|playpause|next|previous`: the transport buttons, so a test run
+      from a shell can resume a zone and skip songs.
 
 
 ## Other boards (not started)
