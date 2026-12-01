@@ -132,8 +132,8 @@ Roon serves no lyrics of its own, so the panel is told where to find them, on
 [its own page](#8-the-panels-own-page). It climbs a ladder: a **TextFromTrack companion** found on
 your network always comes first — one container anywhere, `ROON_ENABLED=false`, nothing to enable in
 Roon, and the panel finds it by itself (from v0.8.0, with a TextFromTrack account token, the companion
-also asks TFT-LYRICS-API, the TextFromTrack lyrics service, and the panel needs nothing for it; TextFromTrack is in private beta for now, so new accounts cannot
-get a token yet); when there is none, it asks the **fallback lyrics server**
+also asks TFT-LYRICS-API, the TextFromTrack lyrics service, and the panel needs nothing for it; anyone can create a free TextFromTrack account,
+verify the address, then make a token with the *lyrics* scope); when there is none, it asks the **fallback lyrics server**
 typed on the page, any LRCLIB-compatible address (the public lrclib.net, or your own mirror, or TFT-LYRICS-API with no
 companion at all: `https://lyrics.textfromtrack.com` as the fallback server and, in the **lyrics token**
 field, a TextFromTrack token made with the *lyrics* scope — free, 250 lookups a day per account, and
@@ -303,7 +303,7 @@ flash until the new one has proved it starts.
 | The page says the code is wrong | The code on the screen changes every five minutes; read the new one. |
 | "No lyrics found for this track" | The lyrics server found none; the cover view shows instead. |
 | *Lyrics unavailable: token refused* | The lyrics server asks for a token and refused this one (or none is set): type it again in the lyrics token field of the panel's page. |
-| *Lyrics unavailable: token not allowed lyrics* | The token is valid but its account may not use this lyrics server (not verified, or no lyrics access): check the account where the token came from. |
+| *Lyrics unavailable: token not allowed lyrics* | The token is valid but its account may not use this lyrics server: for TFT-LYRICS-API, verify the account's e-mail address, or make a token with the *lyrics* scope. |
 | *Lyrics unavailable: daily lyrics limit reached* | The lyrics server's daily quota for this token is spent; lyrics come back the next day. The panel does not ask again for this song. |
 | *No lyrics source* on every song | No companion is on your network and no fallback server is typed, and the screen says so with the address of this panel's page. That page takes either answer: run the TextFromTrack companion on your network (the panel picks it up within a minute, no restart), or type the address of an LRCLIB-compatible server. It also states, under the field, what the panel is asking today and whether a companion was found. |
 | Lyrics early or late for one song | Press and hold the lyrics, adjust *Earlier* / *Later*. |

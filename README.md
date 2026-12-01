@@ -53,7 +53,8 @@ Step 2 is a lyrics server and nothing else: it never pairs with Roon. It looks u
 [LRCLIB](https://lrclib.net) for you, keeps what it finds, and can ask your own mirror first.
 From v0.8.0, given a TextFromTrack account token, it also asks TFT-LYRICS-API, the TextFromTrack
 lyrics service, after your mirror and before lrclib.net; the panel needs nothing for it.
-TextFromTrack is in private beta for now, so new accounts cannot get a token yet.
+Anyone can create a free TextFromTrack account: verify the address, then make a token with the
+*lyrics* scope.
 
 Two shortcuts, on the panel's page: give it a **fallback lyrics server** — any LRCLIB-compatible
 address (the public lrclib.net, your mirror, or TFT-LYRICS-API itself: `https://lyrics.textfromtrack.com`
