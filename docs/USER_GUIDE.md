@@ -302,9 +302,9 @@ flash until the new one has proved it starts.
 | The weather shows the wrong town | On the panel's page, add a region or country after the name (`Paris, Texas`). |
 | The page says the code is wrong | The code on the screen changes every five minutes; read the new one. |
 | "No lyrics found for this track" | The lyrics server found none; the cover view shows instead. |
-| *Lyrics unavailable: token refused* | The lyrics server asks for a token and refused this one (or none is set): type it again in the lyrics token field of the panel's page. |
-| *Lyrics unavailable: token not allowed lyrics* | The token is valid but its account may not use this lyrics server: for TFT-LYRICS-API, verify the account's e-mail address, or make a token with the *lyrics* scope. |
-| *Lyrics unavailable: daily lyrics limit reached* | The lyrics server's daily quota for this token is spent; lyrics come back the next day. The panel does not ask again for this song. |
+| *Lyrics unavailable: token refused* (up to v0.1.23: *HTTP 401*) | The lyrics server asks for a token and refused this one (or none is set): type it again in the lyrics token field of the panel's page. |
+| *Lyrics unavailable: token not allowed lyrics* (up to v0.1.23: *HTTP 403*) | The token is valid but its account may not use this lyrics server: for TFT-LYRICS-API, verify the account's e-mail address, or make a token with the *lyrics* scope. |
+| *Lyrics unavailable: daily lyrics limit reached* (up to v0.1.23: *HTTP 429*) | The lyrics server's daily quota for this token is spent; lyrics come back the next day. The panel does not ask again for this song. |
 | *No lyrics source* on every song | No companion is on your network and no fallback server is typed, and the screen says so with the address of this panel's page. That page takes either answer: run the TextFromTrack companion on your network (the panel picks it up within a minute, no restart), or type the address of an LRCLIB-compatible server. It also states, under the field, what the panel is asking today and whether a companion was found. |
 | Lyrics early or late for one song | Press and hold the lyrics, adjust *Earlier* / *Later*. |
 | Lyrics early or late for every song | Settings → *Lyrics ahead by*. |
