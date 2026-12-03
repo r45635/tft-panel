@@ -418,6 +418,21 @@ answer that cannot change before the next song.
       from a shell can resume a zone and skip songs.
 
 
+## A swipe that holds on a song without lyrics (2026-12-03, v0.1.25)
+
+With the clock as the saved view, a swipe to the lyrics or the cover on a song with no lyrics went
+straight back to the clock: the per-song choice was recorded, then ignored because a saved clock
+was checked first. Seen on the Waveshare right after its update to v0.1.24 (it cleared once the
+panel had a track again, so the exact trigger that evening is not proven).
+- [x] The choice is now `ui::viewchoice::wanted()` (`src/app/view_choice.h`), pure and host-tested
+      (`test/test_view_choice`, 5 cases): a swipe on this song holds until the song changes,
+      whatever was saved. Flash: **+16 B** on the CrowPanel.
+- [ ] On a board: clock saved, a song with no lyrics, swipe left twice - each view stays.
+- v0.1.24 also carried [tft-core-client](https://github.com/r45635/tft-core-client) v0.1.2 (queue
+  subscription and output grouping in the library; the panel does not use them yet), bumped
+  inside a docs commit and missing from its release notes - added there 2026-12-03.
+
+
 ## Other boards (not started)
 
 - **Guition JC1060P470C** (ESP32-P4, JD9165, 16 MB flash) — asked by a user 2026-11-11; about half a day

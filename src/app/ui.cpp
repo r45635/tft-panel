@@ -18,6 +18,7 @@
 #include "library_screen.h"
 #include "wifi_screen.h"
 #include "showcase.h"
+#include "view_choice.h"
 #include "../version.h"
 
 #include <vector>
@@ -75,7 +76,7 @@ lv_obj_t *g_bar = nullptr, *g_elapsed = nullptr, *g_total = nullptr;
 // Two views, switched by a horizontal swipe (instantly: a full-screen frame costs ~130 ms,
 // an animated wipe would only get 3-4 frames). Lyrics view = everything above in a
 // transparent container; cover view = big cover, large title/artist, current lyric line.
-enum class View : uint8_t { Lyrics, Cover, Clock };
+using View = viewchoice::View;   // Lyrics, Cover, Clock (src/app/view_choice.h)
 constexpr int VIEW_COUNT = 3;   // swipes wrap around: left = next, right = previous
 lv_obj_t *g_lyricsView = nullptr, *g_coverView = nullptr;
 lv_obj_t *g_bigCover = nullptr, *g_cvTitle = nullptr, *g_cvArtist = nullptr, *g_cvAlbum = nullptr;
@@ -627,16 +628,9 @@ bool noLyrics() {
            g_s.lyricsStatus == net::LyricsStatus::Error;
 }
 
-// No track → lyrics view (it carries the status message), unless the clock was chosen. A track
-// without lyrics → cover view, or what the user swiped to on this track. Otherwise the saved view.
+// What the panel knows, handed to viewchoice::wanted() (src/app/view_choice.h, host-tested).
 View wantedView() {
-    uint8_t savedView = settings::view();
-    if (!hasTrack()) return savedView >= 2 ? View::Clock : View::Lyrics;
-    if (noLyrics() && savedView < 2) return g_overrideTrack == trackKey() ? g_overrideView : View::Cover;
-    uint8_t saved = settings::view();
-    View chosen = saved >= 2 ? View::Clock : saved == 1 ? View::Cover : View::Lyrics;
-    // Asking for the clock means asking for the clock, whatever the track has.
-    return chosen;
+    return viewchoice::wanted(hasTrack(), noLyrics(), settings::view(), g_overrideTrack == trackKey(), g_overrideView);
 }
 
 void applyView() {
