@@ -293,6 +293,29 @@ is down, nothing on a stopped zone. One conflict, in `docs/HARDWARE_TEST.md` (bo
       matches the companion's `POST /api/roon/seek`.
 - [ ] The same drag on the CrowPanel and the Waveshare, now that they carry the feature.
 
+### Batch 3, first run: merged 2026-12-03 (v0.1.27)
+
+`a8a40f8`, `81367c5`, `7a6da5a`, `32f2234`, `3cb2054`: `source auto`, the default of a new or reset
+panel, looks for both. It took the better of the two answers to the review's question: music starts
+through a companion at once and moves to the music server once the server accepts the panel; a
+panel paired before goes straight to its server. A source chosen by hand never moves, and an
+updated panel keeps the source it had. Conflicts in `src/main.cpp` (the `status` line keeps the
+2026-11-19 rule: each mode prints its own credential, set or not, never its value) and the docs.
+- [x] 45 host tests (`test/test_source_choice`, 16 cases), three boards, the simulator.
+      Flash: **+4,928 B** on the CrowPanel (28,960 B left).
+- [x] Found by testing next to the NAS companion: a companion announced on the network was taken
+      as a music source on its announcement alone, and one running as a lyrics server only
+      (`ROON_ENABLED=false`, what the docs suggest) answers `/api/roon/zones` with 503 - a new
+      panel would have played nothing. It now counts once it hands over its zones (`32f114f`).
+- [x] The `auto:` line said *music comes from it directly* while the server still waited for its
+      approval, and stopped naming the lyrics-only companion as the source of the lyrics (`b875934`).
+- [x] `docs/HARDWARE_TEST.md` "First run" on the VIEWE (2026-12-03): case 3 (server only: the
+      hint, enabled in Roon, plays without a restart), case 5 (paired before: straight to the
+      server), case 10 (an updated panel keeps its source).
+- [ ] Cases 2, 4, 6, 8, 9 need a companion with Roon enabled (none at home): companion only,
+      both never paired (the hand-over without restarting the track), server lost, memory with both
+      clients alive (CrowPanel minimum above 30 KB), a hand choice that stays.
+
 Two design questions from the review, both decided on 2026-11-18:
 
 - **Batch 3, the first run: the grace delay becomes symmetric.** `choose()` let a music server win
