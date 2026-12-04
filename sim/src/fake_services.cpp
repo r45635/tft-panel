@@ -98,6 +98,7 @@ const char *describe(uint8_t) { return "Clear"; }
 }
 namespace lyricsrc {
 void forgetDiscovered() {}
+void relookupLyrics() {}
 }
 }  // namespace net
 
