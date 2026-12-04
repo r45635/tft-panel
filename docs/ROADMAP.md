@@ -341,7 +341,10 @@ byte-identical to his.
 - [x] 56 host tests (`test/test_queue`, `test/test_zone_group` new), three boards, the simulator
       (`queue`, `zones`, `controls` at both sizes). Flash: **+23,328 B** on the CrowPanel
       (1,941,776 → 1,965,104 B, 66,512 B left).
-- [ ] `docs/HARDWARE_TEST.md` "Queue and zone grouping" on a board, direct mode (no companion with
+- [x] VIEWE, direct mode (2026-12-04): the note button opens the Denon's queue, *Now playing* and
+      *Up next* with covers, scrolls and closes; no `[queue]` error, internal heap 197 KB (min 135)
+      after it.
+- [ ] The rest of `docs/HARDWARE_TEST.md` "Queue and zone grouping", direct mode (no companion with
       the music server enabled at home): playing from the queue and grouping real zones change what
       is heard, so with the owner, when nobody is listening.
 - Cosmetic: on the CrowPanel the extra button leaves the zone button less room; a name like
