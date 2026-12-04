@@ -902,11 +902,12 @@ bool chooseSource(uint32_t now) {
     seen.approved = g_direct.ready();
     seen.waiting = g_direct.awaitingApproval();
 #endif
+    // A companion counts only once it hands over its zones: one announced on the network may run
+    // as a lyrics server only (ROON_ENABLED=false, what the docs suggest next to a direct panel),
+    // and answers /api/roon/zones with 503 - picking it would play nothing (2026-12-03).
     if (was == Active::Companion) {
         seen.companion = g_companion.ready();
-    } else if (was == Active::Looking) {
-        quietly([&] { seen.companion = g_companion.ready() || g_companion.connect(now); });
-    } else if (seen.approved) {
+    } else if (was == Active::Direct && seen.approved) {
         g_companionCheckedAt = 0;   // not needed while the server plays
         g_companionAnswers = false;
     } else {

@@ -89,7 +89,8 @@ source's address while the net task changes it.
 
 **Which source.** Chosen by hand (page, settings screen, console `source`), it is fixed. `auto`,
 the default on a new panel, asks both all along and `sourcechoice::Chooser` (`source_choice.h`)
-decides: a companion plays at once; a music server that has accepted the panel takes over (lyrics
+decides: a companion plays at once, once it hands over its zones (one running as a lyrics server
+only, `ROON_ENABLED=false`, answers them 503: it still gives lyrics, never music); a music server that has accepted the panel takes over (lyrics
 then come from a companion through the lyrics setting's default); waiting for that approval never
 keeps the music off, since the server's pairing goes on behind the companion (the source not in use
 is asked quietly: what it would publish is dropped). Either one stopping for 15 s hands over to
