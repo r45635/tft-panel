@@ -153,6 +153,14 @@ void test_the_status_line_says_what_was_found() {
     sourcechoice::describe(c, BOTH_APPROVED, false, "TFT Panel A1B2", line, sizeof line);
     TEST_ASSERT_EQUAL_STRING("Found your music server: music comes from it directly.", line);
 
+    // The server alone, waiting for its approval: the line says so, not "music comes from it".
+    Chooser server(SourceKind::Auto, false);
+    server.step(SERVER_PENDING, 1000);
+    sourcechoice::describe(server, SERVER_PENDING, true, "TFT Panel A1B2", line, sizeof line);
+    TEST_ASSERT_EQUAL_STRING("Found your music server. One step left: in its Settings > Extensions, enable "
+                             "\"TFT Panel A1B2\".",
+                             line);
+
     Chooser alone(SourceKind::Auto, false);
     alone.step(COMPANION, 1000);
     sourcechoice::describe(alone, COMPANION, false, "TFT Panel A1B2", line, sizeof line);

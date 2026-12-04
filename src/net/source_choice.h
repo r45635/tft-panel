@@ -164,7 +164,10 @@ inline void describe(const Chooser &c, const Seen &seen, bool companionLyrics, c
                 snprintf(out, size, "Found a TextFromTrack companion: music and lyrics come from it.");
             break;
         case Active::Direct:
-            if (companionLyrics)
+            if (seen.waiting && !seen.approved)   // the server found, the panel not yet enabled in it
+                snprintf(out, size, "Found your music server. One step left: in its Settings > Extensions, "
+                                    "enable \"%s\".", panelName);
+            else if (companionLyrics)
                 snprintf(out, size, "Found your music server and a TextFromTrack companion: music from the "
                                     "server, lyrics from the companion.");
             else

@@ -23,6 +23,7 @@
 #include "version.h"
 #include "source.h"
 #include "source_choice.h"
+#include "lyrics_source.h"   // companionInfo(), for the auto line
 #include "source_companion.h"
 #include "source_roon.h"
 #include "news.h"
@@ -922,8 +923,11 @@ bool chooseSource(uint32_t now) {
     Active active = g_chooser.step(seen, millis());
 
     settings::Settings st = settings::get();
-    // The lyrics' own default finds a companion by mDNS only, not at an address typed for the music.
-    bool companionLyrics = seen.companion && !st.lyricsUrl.length() && !st.companionUrl.length();
+    // Lyrics come from a companion when the lyrics ladder found one on the network (lyrics_ladder.h:
+    // it comes before any typed fallback), whether or not that companion can play music - one
+    // running as a lyrics server only does not count as a source but still gives the words.
+    bool companionLyrics = st.lyricsUrl != "none" &&
+                           lyricsrc::companionInfo().state == lyricsrc::CompanionInfo::State::Found;
     char line[200];
     sourcechoice::describe(g_chooser, seen, companionLyrics, displayName().c_str(), line, sizeof line);
     if (g_sourceLine != line) {
