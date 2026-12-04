@@ -19,8 +19,9 @@ const lv_font_t *ui16 = &lv_font_montserrat_14;
 const lv_font_t *clock = &lv_font_montserrat_28;
 
 // Symbol fallbacks (LVGL's Montserrat has fixed sizes): the closest to the scaled text. Larger
-// screens scale the interface (src/layout.h).
-#if defined(BOARD_WAVESHARE_P4_7B)
+// screens scale the interface (src/layout.h): both P4 boards are 1024 x 600 and scale by 1.25 -
+// leaving one out draws its icons a size too small next to their text (the VIEWE, 2026-11-21).
+#if defined(BOARD_WAVESHARE_P4_7B) || defined(BOARD_P4_S070_WBA)
 const lv_font_t *icons = &lv_font_montserrat_36;
 #define SYM_BIG &lv_font_montserrat_36
 #define SYM_MID &lv_font_montserrat_24
