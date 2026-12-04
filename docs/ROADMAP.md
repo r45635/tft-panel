@@ -328,6 +328,25 @@ list lacks. Conflicts in `include/lv_conf.h` and `platformio.ini`.
 - [x] VIEWE, real board: the controls bar draws every icon at its large size.
 - [ ] A glance at the CrowPanel and the Waveshare once they carry it.
 
+### Batch 5, queue and zone grouping (2026-12-04)
+
+`747a734`, `35262b6`, `98c33f5`, `6b7cca6`, `27cc802`: a note button in the controls bar opens the
+followed zone's queue (tap a track to play from it), and the zone picker groups a zone with the
+followed one or splits a group, in both modes, offering only what the server says can group. The
+fork's branch sat on top of batch 4 (French), which is not taken: every `tr()` went back to the
+English the first commit had, and the strings file was dropped. Its library pin (a commit of the
+contributor's fork) gave way to `tft-core-client` `v0.1.2`, already on `main`: the same API, plus
+the registration fix. The symbol fonts were regenerated with `AUDIO` added; the glyph data is
+byte-identical to his.
+- [x] 56 host tests (`test/test_queue`, `test/test_zone_group` new), three boards, the simulator
+      (`queue`, `zones`, `controls` at both sizes). Flash: **+23,328 B** on the CrowPanel
+      (1,941,776 → 1,965,104 B, 66,512 B left).
+- [ ] `docs/HARDWARE_TEST.md` "Queue and zone grouping" on a board, direct mode (no companion with
+      the music server enabled at home): playing from the queue and grouping real zones change what
+      is heard, so with the owner, when nobody is listening.
+- Cosmetic: on the CrowPanel the extra button leaves the zone button less room; a name like
+  *Living Room* is cut, *Denon 150 R* fits.
+
 Two design questions from the review, both decided on 2026-11-18:
 
 - **Batch 3, the first run: the grace delay becomes symmetric.** `choose()` let a music server win
