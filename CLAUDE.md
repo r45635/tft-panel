@@ -72,7 +72,7 @@ the two traps fire in that order, every time (2026-11-19).
 nothing says so until the next build: after building, `ls ~/.platformio/platforms` should list `espressif32`.
 Serial console (115200, type `help`): `status`, `portal`, `wifi <ssid> [password]`, `companion <url>|auto`,
 `source companion|direct` (restarts), `server <host:port>|auto` (restarts), `lyrics auto|<url>|none`, `lyrics-token <t>|none`,
-`forget-pairing` (restarts), `weather <town>|none`, `news <rss url>|none`, `zone <id>|auto`, `token`, `control play|pause|next|previous` (the transport buttons; check nobody is listening), `lead <ms>`,
+`forget-pairing` (restarts), `weather <town>|none`, `news <rss url>|none`, `zone <id>|auto`, `token`, `control play|pause|next|previous` and `seek <s>` (the transport buttons and the progress bar; check nobody is listening), `lead <ms>`,
 `lib search <text>|browse|find artist|album [name]|open <n>|back|more|actions <n>|show|ui [close]` (`lib action <n>` plays — not while someone listens), `backdrop on|off`, `scroll on|off`, `sleep <min>|off`, `view lyrics|cover|clock`, `ota check|install`, `settings [close|qr]`, `tz <POSIX>|default`, `warmth <0-100>`, `colours`, `backlight <0-100>`, `forget-wifi`, `erase-all`, `bringup` (colour bars + touch tracker), `restart`,
 `shots on` then `GET http://<panel>/screenshot` returns the framebuffer over Wi-Fi in ~4 s: 8-byte
 `TFTS` header (magic, uint16 w, uint16 h) then raw RGB565, and it reads `g_fb` itself — the one way to

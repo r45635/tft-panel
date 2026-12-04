@@ -141,7 +141,7 @@ void help() {
     Serial.println("[cmd] status | portal | wifi <ssid> [password] | forget-wifi | companion <http://host:port>|auto");
     Serial.println("[cmd] source companion|direct | server <host:port>|auto | lyrics auto|<url>|none | lyrics-token <t>|none | forget-pairing");
     Serial.println("[cmd] weather <town>|none | news <rss url>|none");
-    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
+    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
 }
 
 // Development console on the USB serial port (115200).
@@ -213,6 +213,10 @@ void handleCommand(String line) {
         // The transport buttons, for tests run from a shell: the same command the screen sends.
         net::control(arg.c_str());
         Serial.printf("[cmd] control %s\n", arg.c_str());
+    } else if (cmd == "seek" && arg.length()) {
+        // What a finger on the progress bar sends, for tests run from a shell: whole seconds.
+        net::seek(arg.toInt() * 1000);
+        Serial.printf("[cmd] seek %ld s\n", arg.toInt());
     } else if (cmd == "lead" && arg.length()) {
         settings::setLead(arg.toInt());
         Serial.printf("[cmd] lyrics lead = %d ms\n", (int)settings::leadMs());
