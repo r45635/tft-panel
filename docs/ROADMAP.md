@@ -316,6 +316,21 @@ updated panel keeps the source it had. Conflicts in `src/main.cpp` (the `status`
       both never paired (the hand-over without restarting the track), server lost, memory with both
       clients alive (CrowPanel minimum above 30 KB), a hand choice that stays.
 
+### Symbol fonts cut to what the panel draws (2026-12-03, from the contributor's `symbol-font-subset`)
+
+Not one of the seven batches, and the most valuable left in his fork: LVGL's Montserrat faces cost
+72,712 B to supply 17 symbol glyphs. `43c008a`, `6ee936f`, `90ad089` keep only the symbols listed
+in `tools/fonts/symbols.txt`, byte for byte under the same names, with LVGL's and Font Awesome's
+licences, and `tools/fonts/check_symbols.py` fails the build when the code draws a symbol the
+list lacks. Conflicts in `include/lv_conf.h` and `platformio.ini`.
+- [x] **CrowPanel: 2,002,768 → 1,941,776 B, 60,992 B back (89,840 B left).**
+- [x] His commit gave the larger symbol sizes to the Waveshare only - the VIEWE regression of
+      2026-11-21 again. Fixed in a commit of its own: both P4 boards.
+- [x] The simulator draws 34 screens, both sizes, **pixel-identical** to `main` (every view,
+      controls, volume, offset, zones, seek, update, setup, pairing hint, library, Wi-Fi).
+- [x] VIEWE, real board: the controls bar draws every icon at its large size.
+- [ ] A glance at the CrowPanel and the Waveshare once they carry it.
+
 Two design questions from the review, both decided on 2026-11-18:
 
 - **Batch 3, the first run: the grace delay becomes symmetric.** `choose()` let a music server win
