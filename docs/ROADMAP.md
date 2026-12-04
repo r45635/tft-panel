@@ -274,6 +274,23 @@ What a board still has to say, and nothing else is blocking:
 - [ ] The render A/B on the CrowPanel: `flush cpu|dma|dma2`, watching for tearing and for a torn
       strip after a backdrop change; `cpu` stays the default until a measurement says otherwise
 
+### Batch 2, seek: merged 2026-12-03 (v0.1.26)
+
+The contributor's batches stopped after batch 1, so the maintainer took the rest from his fork,
+one batch at a time, his commits cherry-picked with his authorship (`git cherry-pick -x`). Batch 2
+is `bf9ac1b` + `7187370`: tap or drag the progress bar, a dot and a bright time while the finger
+is down, nothing on a stopped zone. One conflict, in `docs/HARDWARE_TEST.md` (both sections kept).
+- [x] Host tests (`test/test_seek_map`), all three boards build, the simulator draws `seek`.
+      Flash: **+2,496 B** on the CrowPanel.
+- [x] Direct mode on the VIEWE, zone paused (2026-12-03): console `seek <s>` (added for this) to
+      1:00, 0:00, 4:26 and back; the CrowPanel, on its own connection to the Core, read the same
+      positions, so the Core moved and not just the screen. The zone stayed paused.
+- [x] By finger on the VIEWE (2026-12-03): tap, drag, and a drag starting on the bar does not
+      switch views.
+- [ ] Companion mode: not testable at home (the NAS companion runs with Roon off). The request
+      matches the companion's `POST /api/roon/seek`.
+- [ ] The same drag on the CrowPanel and the Waveshare, now that they carry the feature.
+
 Two design questions from the review, both decided on 2026-11-18:
 
 - **Batch 3, the first run: the grace delay becomes symmetric.** `choose()` let a music server win
