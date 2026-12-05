@@ -15,6 +15,7 @@ struct Hooks {
     void (*openZones)();                      // the zone picker
     void (*confirmUpdate)();                  // the firmware update confirmation
     void (*openWifi)();                       // the on-screen Wi-Fi setup
+    void (*openSleepTimer)();                 // the sleep timer's page
 };
 
 void build(lv_obj_t *scr, const Hooks &hooks);

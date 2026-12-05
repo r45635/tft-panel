@@ -130,8 +130,9 @@ net::Snapshot make(int32_t positionMs) {
     }
     if (g_sleepTimer) {
         s.sleepSet = true;
-        s.sleepFinishSong = true;
+        s.sleepFinishSong = false;
         s.sleepEndsAtMs = millis() + 23 * 60000u - 30000u;   // reads "23 min"
+        s.sleepFromMs = s.sleepEndsAtMs - 30 * 60000u;            // a 30 min timer, 7 min gone
     }
     auto zones = std::make_shared<std::vector<net::ZoneInfo>>();
     zones->push_back({"zone-living", "Living Room", "playing", "Neon Autumn", "The Demo Lights"});

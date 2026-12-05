@@ -729,6 +729,7 @@ void runGroup(const String &arg, bool join) {
 // ---- Sleep timer (net task only) ----
 
 sleeptimer::Timer g_sleep;
+uint32_t g_sleepFrom = 0;   // when the span the header's ring empties over began
 // The levels to go back to after the pause: one per output that has an absolute volume.
 struct Kept { String id, type; float value, min; };
 std::vector<Kept> g_sleepLevels;
@@ -744,6 +745,7 @@ void publishSleep() {
         s.sleepWaitsSong = waits;
         s.sleepPausing = pausing;
         s.sleepFinishSong = song;
+        s.sleepFromMs = g_sleepFrom;
     });
 }
 
@@ -762,11 +764,14 @@ void sleepSetLevels(float level) {
 // arg "extend" = add `value` minutes to the running timer.
 void runSleepTimer(const Command &c, uint32_t now) {
     uint32_t minutes = (uint32_t)c.value;
-    if (!strcmp(c.arg, "extend")) {
+    if (!strcmp(c.arg, "song")) {   // the page's switch: this timer lets the song finish, or not
+        if (g_sleep.active() && !g_sleep.paused && !g_sleep.waitingSongEnd) g_sleep.finishSong = c.direction != 0;
+    } else if (!strcmp(c.arg, "extend")) {
         if (!g_sleep.active() || g_sleep.paused) {
             Serial.println("[sleep] nothing to extend");
             return;
         }
+        if (!g_sleep.remainingMs(now)) g_sleepFrom = now;   // counted from now: a new span
         if (g_sleep.extend(now, minutes).action == sleeptimer::Action::Restore) sleepSetLevels(1);
         g_sleepLevels.clear();
         Serial.printf("[sleep] %u min more: pause in %u min\n", (unsigned)minutes,
@@ -774,6 +779,7 @@ void runSleepTimer(const Command &c, uint32_t now) {
     } else if (minutes) {
         if (g_sleep.fading) sleepSetLevels(1);
         g_sleep.start(now, minutes, c.direction != 0);
+        g_sleepFrom = now;
         g_sleepLevels.clear();
         Serial.printf("[sleep] pause in %u min%s\n", (unsigned)minutes, c.direction ? ", after the song playing then" : "");
     } else {
@@ -1217,6 +1223,7 @@ void sleepTimer(uint32_t minutes, bool finishSong) {
     enqueue(CmdType::SleepTimer, nullptr, finishSong ? 1 : 0, (float)minutes);
 }
 void sleepExtend(uint32_t minutes) { enqueue(CmdType::SleepTimer, "extend", 0, (float)minutes); }
+void sleepFinishSong(bool on) { enqueue(CmdType::SleepTimer, "song", on ? 1 : 0, 0); }
 void setOffset(int32_t ms) { enqueue(CmdType::Offset, nullptr, 0, (float)ms); }
 void seek(int32_t ms) { enqueue(CmdType::Seek, nullptr, 0, (float)ms); }
 void library(LibOp op, int index, const String &text) {

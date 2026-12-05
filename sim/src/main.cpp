@@ -145,7 +145,7 @@ int usage() {
             "usage: tft-sim --out DIR [--shots NAME,...]   headless, one PNG per screen\n"
             "       tft-sim --window                       SDL window, mouse as touch\n"
             "NAME: any showcase screen of the console's `show` command (lyrics, cover, clockview,\n"
-            "controls, settings, colours, volume, volume-group, sleep, offset, zones, clock, update, confirm, progress, seek,\n"
+            "controls, settings, colours, volume, volume-group, sleep, sleep-page, offset, zones, clock, update, confirm, progress, seek,\n"
             "setup, searching, found-companion, pairing, pairing-hint, library, library-actions, wifi, wifi-password, code)\n");
     return 2;
 }

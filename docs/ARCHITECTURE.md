@@ -246,8 +246,8 @@ panel still looks for one.
   zone's state and sends the volumes (absolute, per output, from the levels kept at the first
   fade step) every 2 s over the last 30 s, then `pause`, then the levels back 2.5 s later. Not
   saved: a restart forgets it. The snapshot carries `sleepEndsAtMs` / `sleepWaitsSong` /
-  `sleepPausing` for the header's reminder (a tap = `extend`, 15 min) and the settings row; the
-  UI turns the screen off on the rising edge of `sleepPausing`.
+  `sleepPausing` / `sleepFromMs` for the header's ring and the timer's page (*+15 min* =
+  `extend`); the UI turns the screen off on the rising edge of `sleepPausing`.
 - Cover (`src/app/cover.*`, built by its own task as soon as the track changes, in parallel with
   the lyrics; a request superseded by a newer track is dropped): one `GET /api/roon/image/<key>?w=384&h=384`
   (20–90 KB; the companion fits it, so a non-square cover comes back e.g. 384×350), decoded by

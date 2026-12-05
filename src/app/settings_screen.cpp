@@ -38,7 +38,6 @@ const TzChoice TZ_CHOICES[] = {
 };
 constexpr int TZ_COUNT = sizeof TZ_CHOICES / sizeof TZ_CHOICES[0];
 const int SLEEP_CHOICES[] = {0, 5, 10, 30, 60};   // minutes, 0 = never
-const int TIMER_CHOICES[] = {0, 15, 30, 45, 60, 90};   // sleep timer minutes, 0 = off
 
 Hooks g_hooks{};
 lv_obj_t *g_root = nullptr, *g_list = nullptr;
@@ -46,8 +45,7 @@ lv_obj_t *g_leadValue = nullptr, *g_wifiTitle = nullptr, *g_fwTitle = nullptr, *
 lv_obj_t *g_fwButton = nullptr, *g_fwButtonLabel = nullptr, *g_about = nullptr;
 lv_obj_t *g_brightness = nullptr, *g_warmth = nullptr, *g_sleep = nullptr, *g_tz = nullptr;
 lv_obj_t *g_swBackdrop = nullptr, *g_swScroll = nullptr, *g_swClock = nullptr;
-lv_obj_t *g_timer = nullptr, *g_timerSub = nullptr, *g_swTimerSong = nullptr;
-bool g_timerSet = false;   // what the snapshot last said, to redraw the dropdown only on a change
+lv_obj_t *g_timerSub = nullptr;
 bool g_updateAvailable = false;
 lv_obj_t *g_colourTest = nullptr, *g_ctSlider = nullptr, *g_ctValue = nullptr;
 
@@ -307,15 +305,11 @@ void buildRows() {
     lv_obj_add_event_cb(g_warmth, [](lv_event_t *) { settings::setWarmth(lv_slider_get_value(g_warmth)); },
                         LV_EVENT_RELEASED, nullptr);
 
-    // Sleep timer: pause the music in a while. Not saved: it is for tonight.
+    // Sleep timer: its own page (also the header's ring and a hold on play/pause).
     lv_obj_t *sub = nullptr;
     r = row("Sleep timer", nullptr, &g_timerSub);
-    lv_label_set_text(g_timerSub, "Pauses the music; the volume eases down over the last 30 s.");
-    g_timer = dropdown(r, "Off\n15 min\n30 min\n45 min\n60 min\n90 min", 0, [](lv_event_t *) {
-        net::sleepTimer(TIMER_CHOICES[lv_dropdown_get_selected(g_timer)], settings::timerSong());
-    });
-    g_swTimerSong = switchRow("Let the song finish first", settings::timerSong(),
-                              [](lv_event_t *e) { settings::setTimerSong(checked(e)); });
+    lv_label_set_text(g_timerSub, "Off");
+    button(r, "Open", [](lv_event_t *) { g_hooks.openSleepTimer(); });
 
     // Screen off after (it always dims after a minute without playback).
     r = row("Screen off after", nullptr, &sub);
@@ -578,24 +572,9 @@ void showColourTest() {
 
 void refresh(const net::Snapshot &s, const ota::Status &o) {
     if (!isOpen()) return;
-    if (g_timer) {
-        if (s.sleepSet != g_timerSet) {   // the console or the timer's end moved it
-            g_timerSet = s.sleepSet;
-            if (!s.sleepSet) lv_dropdown_set_selected(g_timer, 0);
-            else if (lv_dropdown_get_selected(g_timer) == 0) {   // started elsewhere: show the nearest choice, so Off can stop it
-                int32_t left = (int32_t)(s.sleepEndsAtMs - millis());
-                int minutes = left > 0 ? (left + 59999) / 60000 : 0, best = 1;
-                for (int i = 1; i < 6; i++)
-                    if (abs(TIMER_CHOICES[i] - minutes) < abs(TIMER_CHOICES[best] - minutes)) best = i;
-                lv_dropdown_set_selected(g_timer, best);
-            }
-        }
-        String sub = "Pauses the music; the volume eases down over the last 30 s.";
-        if (s.sleepWaitsSong) sub = "Time is up: pausing once this song ends.";
-        else if (s.sleepPausing) sub = "Pausing now; the volume comes back in a moment.";
-        else if (s.sleepSet) {
-            sub = "P" + s.sleepText(millis()).substring(1) + (s.sleepFinishSong ? ", then the song playing finishes." : ".");
-        }
+    if (g_timerSub) {
+        String sub = s.sleepSet ? s.sleepText(millis()) : String("off");
+        sub = String((char)toupper(sub[0])) + sub.substring(1);
         setText(g_timerSub, sub);
     }
     settings::Settings st = settings::get();

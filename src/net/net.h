@@ -165,6 +165,7 @@ struct Snapshot {
     bool sleepSet = false;    // a timer is on (one of the states above or below)
     bool sleepPausing = false;      // the pause was sent; the levels come back in a moment
     bool sleepFinishSong = false;   // this timer lets the song playing at its end finish
+    uint32_t sleepFromMs = 0;       // when the span to sleepEndsAtMs began (the ring's full length)
     // What the sleep timer says, in a few words ("pause in 12 min", "pause after this song",
     // "pausing"); empty without a timer. `now` = millis().
     String sleepText(uint32_t now) const {
@@ -230,6 +231,7 @@ void mute(bool on, const char *outputId = nullptr);               // every outpu
 // then ends; the volume eases down over the last 30 s and comes back after the pause.
 void sleepTimer(uint32_t minutes, bool finishSong);
 void sleepExtend(uint32_t minutes);   // more time on the running timer (undoes a fade under way)
+void sleepFinishSong(bool on);        // the running timer lets the song finish, or not
 // Saves the current track's lyrics offset in the companion (> 0 = lyrics later).
 void setOffset(int32_t ms);
 void seek(int32_t ms);   // absolute position in the followed zone; the clock shows it at once

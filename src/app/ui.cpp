@@ -59,9 +59,13 @@ const int THUMB_GAP = X(14);
 
 // Header
 lv_obj_t *g_zone = nullptr, *g_status = nullptr;
-// The sleep timer's reminder beside the zone name: "Pause in 23 min  +15"; a tap adds 15 min.
-lv_obj_t *g_sleepPill = nullptr, *g_sleepPillLabel = nullptr;
+// The sleep timer: a small ring in the header (the minutes left inside, the arc emptying), shown
+// while it runs and, faint, while the controls are up; a tap opens its page.
+lv_obj_t *g_sleepBtn = nullptr, *g_sleepArc = nullptr, *g_sleepBtnLabel = nullptr;
+lv_obj_t *g_slpPopup = nullptr, *g_slpArc = nullptr, *g_slpBig = nullptr, *g_slpUnit = nullptr, *g_slpState = nullptr;
+lv_obj_t *g_slpSong = nullptr, *g_slpMore = nullptr, *g_slpStop = nullptr;
 constexpr uint32_t SLEEP_EXTEND_MIN = 15;
+constexpr int SLEEP_CHOICES_MIN[] = {15, 30, 45, 60, 90};
 // Set when the sleep timer pauses the zone: the screen goes off with the music, until a touch.
 uint32_t g_sleepOffAt = 0, g_touchAt = 0;
 bool g_sawSleepPausing = false;
@@ -182,7 +186,8 @@ uint32_t g_lastProgress = 0;
 String g_qrWifiData, g_qrUrlData;
 
 void syncVolumePopup();
-void syncSleepPill();
+void syncSleepTimer();
+void openSleepPage();
 
 // Showcase (console "demo"): invented content through the normal UI path; nothing is ever sent
 // to the companion while it is on (live() guards every command).
@@ -404,6 +409,7 @@ void touchControls() { g_controlsShownAt = millis(); }
 void showControls(bool on) {
     setHidden(g_controls, !on);
     if (on) touchControls();
+    syncSleepTimer();   // the header's ring shows, faint, with the controls
 }
 
 lv_obj_t *roundButton(lv_obj_t *parent, const char *symbol, lv_obj_t **iconOut, void (*cb)(lv_event_t *)) {
@@ -568,11 +574,11 @@ void buildControls() {
 
     g_btnPrev = roundButton(g_controls, LV_SYMBOL_PREV, nullptr, onPrev);
     g_btnPlay = roundButton(g_controls, LV_SYMBOL_PLAY, &g_playIcon, onPlay);
-    lv_obj_add_event_cb(g_btnPlay, [](lv_event_t *) {   // hold: the sleep timer, in the settings
+    lv_obj_add_event_cb(g_btnPlay, [](lv_event_t *) {   // hold: the sleep timer's page
         lv_indev_t *indev = lv_indev_active();
         if (indev) lv_indev_wait_release(indev);   // no play/pause at the release
         showControls(false);
-        settingsui::open();
+        openSleepPage();
     }, LV_EVENT_LONG_PRESSED, nullptr);
     g_btnNext = roundButton(g_controls, LV_SYMBOL_NEXT, nullptr, onNext);
     g_btnVolDown = roundButton(g_controls, LV_SYMBOL_MINUS, nullptr, onVolDown);
@@ -626,35 +632,6 @@ void buildControls() {
     lv_obj_set_style_pad_row(g_pickerList, Y(8), 0);
     lv_obj_set_scroll_dir(g_pickerList, LV_DIR_VER);
     setHidden(g_picker, true);
-}
-
-// The header's sleep timer reminder: shown while a timer runs, tappable for 15 more minutes
-// until the pause goes out.
-void syncSleepPill() {
-    // An error or the pairing hint has the header's right side to itself for a few seconds.
-    bool on = g_s.sleepSet && !g_s.portalActive && !g_errorShown && !g_hintShown;
-    setHidden(g_sleepPill, !on);
-    if (!on) return;
-    String t = g_s.sleepText(millis());
-    if (t.length()) t = String((char)toupper(t[0])) + t.substring(1);
-    if (!g_s.sleepPausing) t += "   +" + String(SLEEP_EXTEND_MIN);
-    setText(g_sleepPillLabel, t.c_str());
-    lv_obj_set_state(g_sleepPill, LV_STATE_DISABLED, g_s.sleepPausing);
-    // On the right, left of the bars or of the status words ("paused"): the middle has the
-    // page dots and the left the zone's name, which can be long.
-    int32_t right = X(24);
-    if (!lv_obj_has_flag(g_eq, LV_OBJ_FLAG_HIDDEN)) {
-        right += lv_obj_get_width(g_eq) + S(14);
-    } else if (const char *st = lv_label_get_text(g_status); st && *st) {
-        lv_point_t size;
-        lv_text_get_size(&size, st, lv_obj_get_style_text_font(g_status, LV_PART_MAIN), 0, 0,
-                         LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        right += size.x + S(14);
-    }
-    lv_obj_update_layout(g_zone);
-    lv_obj_align(g_sleepPill, LV_ALIGN_TOP_RIGHT, -right, 0);
-    lv_obj_update_layout(g_sleepPill);
-    lv_obj_set_y(g_sleepPill, lv_obj_get_y(g_zone) + (lv_obj_get_height(g_zone) - lv_obj_get_height(g_sleepPill)) / 2);
 }
 
 void onScreenTap(lv_event_t *) {
@@ -799,7 +776,7 @@ bool overlayOpen() {
     return settingsui::isOpen() || wifiui::isOpen() || (board::HAS_LIBRARY && libui::isOpen()) ||
            (board::HAS_QUEUE && queueui::isOpen()) ||
            !isHidden(g_picker) || !isHidden(g_volPopup) || !isHidden(g_offPopup) || !isHidden(g_codePopup) ||
-           !isHidden(g_otaConfirm) || !isHidden(g_otaProgress);
+           !isHidden(g_slpPopup) || !isHidden(g_otaConfirm) || !isHidden(g_otaProgress);
 }
 
 // The clock face is shown when the panel has gone quiet, and whenever it is the chosen view.
@@ -1167,6 +1144,165 @@ void buildOffsetPopup() {
     textButton(row, "Done", COL_PRIMARY, [](lv_event_t *) { setHidden(g_offPopup, true); });
 }
 
+// ---- Sleep timer: the header's ring and its page ----
+
+lv_obj_t *ringArc(lv_obj_t *parent, int32_t size, int32_t width) {
+    lv_obj_t *a = lv_arc_create(parent);
+    lv_obj_set_size(a, size, size);
+    lv_obj_remove_style(a, nullptr, LV_PART_KNOB);
+    lv_obj_remove_flag(a, LV_OBJ_FLAG_CLICKABLE);
+    lv_arc_set_rotation(a, 270);
+    lv_arc_set_bg_angles(a, 0, 360);
+    lv_arc_set_range(a, 0, 1000);
+    lv_arc_set_value(a, 0);
+    lv_obj_set_style_arc_width(a, width, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(a, width, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(a, lv_color_hex(0x3A3A3E), LV_PART_MAIN);
+    lv_obj_set_style_arc_color(a, lv_color_hex(COL_ACCENT), LV_PART_INDICATOR);
+    lv_obj_set_style_pad_all(a, 0, 0);
+    lv_obj_center(a);
+    return a;
+}
+
+void openSleepPage() {
+    showControls(false);
+    setHidden(g_slpPopup, false);
+    syncSleepTimer();
+}
+
+void buildSleepButton() {
+    g_sleepBtn = lv_obj_create(g_scr);
+    lv_obj_remove_style_all(g_sleepBtn);
+    lv_obj_set_size(g_sleepBtn, S(30), S(30));
+    lv_obj_set_scrollable(g_sleepBtn, false);
+    lv_obj_set_ext_click_area(g_sleepBtn, S(14));   // a finger, not a fingertip
+    g_sleepArc = ringArc(g_sleepBtn, S(30), S(3));
+    g_sleepBtnLabel = label(g_sleepBtn, fonts::ui16, COL_TEXT);
+    lv_obj_center(g_sleepBtnLabel);
+    lv_obj_add_event_cb(g_sleepBtn, [](lv_event_t *) { openSleepPage(); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_set_hidden(g_sleepBtn, true);
+}
+
+void buildSleepPage() {
+    lv_obj_t *box = popupBox(300);
+    g_slpPopup = lv_obj_get_parent(box);
+    lv_obj_t *t = label(box, fonts::ui20, COL_MID);
+    setText(t, "Sleep timer");
+    lv_obj_set_pos(t, X(28), Y(22));
+    // Left: the ring, the minutes left in it.
+    lv_obj_t *ring = lv_obj_create(box);
+    lv_obj_remove_style_all(ring);
+    lv_obj_set_size(ring, S(150), S(150));
+    lv_obj_set_pos(ring, X(36), Y(66));
+    g_slpArc = ringArc(ring, S(150), S(10));
+    g_slpBig = label(ring, fonts::lyricsCurrent, COL_TEXT);
+    lv_obj_align(g_slpBig, LV_ALIGN_CENTER, 0, -S(8));
+    g_slpUnit = label(ring, fonts::ui16, COL_MID);
+    lv_obj_align(g_slpUnit, LV_ALIGN_CENTER, 0, S(26));
+    // Right: what it will do, the durations, the song switch.
+    const int32_t rx = X(226), rw = X(680) - rx - X(28);
+    g_slpState = label(box, fonts::ui20, COL_TEXT);
+    lv_obj_set_width(g_slpState, rw);
+    lv_label_set_long_mode(g_slpState, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_pos(g_slpState, rx, Y(66));
+    lv_obj_t *chips = lv_obj_create(box);
+    lv_obj_remove_style_all(chips);
+    lv_obj_set_size(chips, rw, S(52));
+    lv_obj_set_pos(chips, rx, Y(106));
+    lv_obj_set_scrollable(chips, false);
+    lv_obj_set_flex_flow(chips, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(chips, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    for (int m : SLEEP_CHOICES_MIN) {
+        lv_obj_t *c = textButton(chips, String(m).c_str(), 0x232326, [](lv_event_t *e) {
+            int minutes = (int)(intptr_t)lv_obj_get_user_data((lv_obj_t *)lv_event_get_current_target(e));
+            if (live()) net::sleepTimer(minutes, settings::timerSong());
+        });
+        lv_obj_set_style_pad_hor(c, 0, 0);
+        lv_obj_set_width(c, (rw - 4 * X(10)) / 5);
+        lv_obj_set_user_data(c, (void *)(intptr_t)m);
+    }
+    lv_obj_t *songText = label(box, fonts::ui16, COL_MID);
+    setText(songText, "Let the song finish first");
+    lv_obj_set_pos(songText, rx, Y(186));
+    g_slpSong = lv_switch_create(box);
+    lv_obj_set_size(g_slpSong, S(56), S(30));
+    lv_obj_set_style_bg_color(g_slpSong, lv_color_hex(COL_ACCENT), LV_PART_INDICATOR | LV_STATE_CHECKED);
+    lv_obj_align(g_slpSong, LV_ALIGN_TOP_RIGHT, -X(28), Y(180));
+    lv_obj_add_event_cb(g_slpSong, [](lv_event_t *e) {
+        bool on = lv_obj_has_state((lv_obj_t *)lv_event_get_target(e), LV_STATE_CHECKED);
+        settings::setTimerSong(on);   // the next timers
+        if (g_s.sleepSet) net::sleepFinishSong(on);   // and this one
+    }, LV_EVENT_VALUE_CHANGED, nullptr);
+    // Bottom: more time, stop, done.
+    g_slpMore = textButton(box, "+15 min", 0x232326, [](lv_event_t *) {
+        if (live()) net::sleepExtend(SLEEP_EXTEND_MIN);
+    });
+    lv_obj_align(g_slpMore, LV_ALIGN_BOTTOM_LEFT, rx, -Y(20));
+    g_slpStop = textButton(box, "Stop", 0x232326, [](lv_event_t *) {
+        if (live()) net::sleepTimer(0, false);
+    });
+    lv_obj_align_to(g_slpStop, g_slpMore, LV_ALIGN_OUT_RIGHT_MID, X(12), 0);
+    lv_obj_t *done = textButton(box, "Done", COL_PRIMARY, [](lv_event_t *) { setHidden(g_slpPopup, true); });
+    lv_obj_align(done, LV_ALIGN_BOTTOM_RIGHT, -X(28), -Y(20));
+}
+
+// Header ring and page from the snapshot; every second while anything shows.
+void syncSleepTimer() {
+    if (!g_sleepBtn) return;
+    uint32_t now = millis();
+    bool set = g_s.sleepSet;
+    int32_t left = set && g_s.sleepEndsAtMs ? (int32_t)(g_s.sleepEndsAtMs - now) : 0;
+    if (left < 0) left = 0;
+    int32_t span = (int32_t)(g_s.sleepEndsAtMs - g_s.sleepFromMs);
+    int32_t frac = set && !g_s.sleepWaitsSong && !g_s.sleepPausing && span > 0 ? (int32_t)((int64_t)left * 1000 / span) : 0;
+    String mins = String((left + 59999) / 60000);
+    const char *inRing = !set                ? "zz"
+                         : g_s.sleepPausing   ? LV_SYMBOL_PAUSE
+                         : g_s.sleepWaitsSong ? LV_SYMBOL_AUDIO
+                                              : mins.c_str();
+
+    // The header: while a timer runs, or faint while the controls are up (to start one). An error
+    // or the pairing hint has the header's right side to itself for a few seconds.
+    bool on = (set || !isHidden(g_controls)) && !g_s.portalActive && !g_errorShown && !g_hintShown;
+    setHidden(g_sleepBtn, !on);
+    if (on) {
+        lv_arc_set_value(g_sleepArc, frac);
+        setText(g_sleepBtnLabel, inRing);
+        setTextColour(g_sleepBtnLabel, set ? COL_TEXT : COL_DIM);
+        lv_obj_set_style_opa(g_sleepBtn, set ? LV_OPA_COVER : LV_OPA_70, 0);
+        // On the right, left of the bars or of the status words ("paused"): the middle has the
+        // page dots and the left the zone's name, which can be long.
+        int32_t right = X(24);
+        if (!lv_obj_has_flag(g_eq, LV_OBJ_FLAG_HIDDEN)) {
+            right += lv_obj_get_width(g_eq) + S(14);
+        } else if (const char *st = lv_label_get_text(g_status); st && *st) {
+            lv_point_t size;
+            lv_text_get_size(&size, st, lv_obj_get_style_text_font(g_status, LV_PART_MAIN), 0, 0,
+                             LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            right += size.x + S(14);
+        }
+        lv_obj_update_layout(g_zone);
+        lv_obj_align(g_sleepBtn, LV_ALIGN_TOP_RIGHT, -right,
+                     lv_obj_get_y(g_zone) + (lv_obj_get_height(g_zone) - S(30)) / 2);
+    }
+
+    // The page.
+    if (isHidden(g_slpPopup)) return;
+    lv_arc_set_value(g_slpArc, set ? (g_s.sleepWaitsSong || g_s.sleepPausing ? 1000 : frac) : 0);
+    setText(g_slpBig, !set ? "Off" : g_s.sleepPausing ? LV_SYMBOL_PAUSE : g_s.sleepWaitsSong ? LV_SYMBOL_AUDIO : mins.c_str());
+    setText(g_slpUnit, set && !g_s.sleepPausing && !g_s.sleepWaitsSong ? "min" : "");
+    String state = !set                 ? String("Pause the music in...")
+                   : g_s.sleepPausing   ? String("Pausing; the volume comes back in a moment.")
+                   : g_s.sleepWaitsSong ? String("Pausing once this song ends.")
+                   : g_s.sleepFinishSong ? "Pause in " + mins + " min, after that song."
+                                         : "Pause in " + mins + " min.";
+    setText(g_slpState, state.c_str());
+    setHidden(g_slpMore, !set || g_s.sleepPausing);
+    setHidden(g_slpStop, !set || g_s.sleepPausing);
+    bool song = set ? g_s.sleepFinishSong : settings::timerSong();
+    if (lv_obj_has_state(g_slpSong, LV_STATE_CHECKED) != song) lv_obj_set_state(g_slpSong, LV_STATE_CHECKED, song);
+}
+
 void onLongPress(lv_event_t *) {
     lv_indev_t *indev = lv_indev_active();
     if (g_view != View::Lyrics || g_s.portalActive || !isHidden(g_picker) || settingsui::isOpen() || wifiui::isOpen() || libui::isOpen() ||
@@ -1417,20 +1553,7 @@ void build() {
     lv_obj_set_clickable(mark, false);
     g_zone = label(g_scr, fonts::ui16, COL_MID);
     lv_obj_set_pos(g_zone, X(24) + tft_icon.header.w + S(8), Y(12));
-    g_sleepPill = lv_button_create(g_scr);
-    lv_obj_set_style_radius(g_sleepPill, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_shadow_width(g_sleepPill, 0, 0);
-    lv_obj_set_style_bg_color(g_sleepPill, lv_color_hex(0x2C2C30), 0);
-    lv_obj_set_style_bg_color(g_sleepPill, lv_color_hex(COL_ACCENT), LV_STATE_PRESSED);
-    lv_obj_set_style_pad_hor(g_sleepPill, X(12), 0);
-    lv_obj_set_style_pad_ver(g_sleepPill, Y(3), 0);
-    lv_obj_set_ext_click_area(g_sleepPill, S(12));   // a finger, not a fingertip
-    g_sleepPillLabel = label(g_sleepPill, fonts::ui16, COL_TEXT);
-    lv_obj_center(g_sleepPillLabel);
-    lv_obj_add_event_cb(g_sleepPill, [](lv_event_t *) {
-        if (live()) net::sleepExtend(SLEEP_EXTEND_MIN);
-    }, LV_EVENT_CLICKED, nullptr);
-    lv_obj_set_hidden(g_sleepPill, true);
+    buildSleepButton();
     g_status = label(g_scr, fonts::ui16, COL_DIM);
     lv_obj_set_width(g_status, X(460));
     lv_obj_set_style_text_align(g_status, LV_TEXT_ALIGN_RIGHT, 0);
@@ -1527,12 +1650,14 @@ void build() {
         []() { onZone(nullptr); },
         []() { setHidden(g_otaConfirm, false); },
         []() { wifiui::open(); },
+        []() { openSleepPage(); },
     });
     if (board::HAS_LIBRARY) libui::build(g_scr);
     if (board::HAS_QUEUE) queueui::build(g_scr);
     wifiui::build(g_scr);
     buildVolumePopup();
     buildOffsetPopup();
+    buildSleepPage();
     buildClock();
     buildCodePopup();
     buildOta();
@@ -1659,7 +1784,7 @@ void applySnapshot() {
                       : g_hintShown ? g_s.pairingHint.c_str()
                       : eqOn        ? ""
                                     : g_s.status.c_str());
-    syncSleepPill();
+    syncSleepTimer();
     updateControls();
 
     bool track = g_s.phase == net::Phase::Playing || (g_s.title.length() && bad);
@@ -1901,7 +2026,7 @@ void tickSleep(uint32_t now) {
     hookTouch();
     bool busy = g_demo || g_s.portalActive || g_s.playing() || !isHidden(g_picker) || g_swallowTouch ||
                 !isHidden(g_otaConfirm) || !isHidden(g_otaProgress) || settingsui::isOpen() || wifiui::isOpen() || libui::isOpen() ||
-                !isHidden(g_volPopup) || !isHidden(g_offPopup) || !isHidden(g_codePopup);
+                !isHidden(g_volPopup) || !isHidden(g_offPopup) || !isHidden(g_codePopup) || !isHidden(g_slpPopup);
     if (busy) g_activeAt = now;
     // The sleep timer paused the zone: the screen goes off with the music (with a touch to wake
     // it; without one it could not come back but by playback, so it only dims as usual). A touch,
@@ -1928,6 +2053,7 @@ void tickSleep(uint32_t now) {
         settingsui::close();
         setHidden(g_volPopup, true);
         setHidden(g_offPopup, true);
+        setHidden(g_slpPopup, true);
     }
     g_screen = want;
     tickClock();   // show / hide the idle clock with the dim, not up to a frame later
@@ -2003,7 +2129,7 @@ bool showcase(const String &what) {
         wifiui::close();
         if (board::HAS_LIBRARY) libui::close();
         if (board::HAS_QUEUE) queueui::close();
-        for (lv_obj_t *o : {g_volPopup, g_offPopup, g_codePopup, g_otaConfirm, g_otaProgress, g_otaBadge, g_clock})
+        for (lv_obj_t *o : {g_volPopup, g_offPopup, g_slpPopup, g_codePopup, g_otaConfirm, g_otaProgress, g_otaBadge, g_clock})
             setHidden(o, true);
         closePicker();
         showControls(false);
@@ -2036,9 +2162,10 @@ bool showcase(const String &what) {
         o.latest = FW_VERSION;
         settingsui::refresh(g_s, o);
     } else if (what == "colours") settingsui::showColourTest();
-    else if (what == "sleep") {   // the lyrics with a sleep timer running: the header's reminder
+    else if (what == "sleep" || what == "sleep-page") {   // a timer running: the header's ring, its page
         showcase::sleepTimer(true);
         loadShowcase();
+        if (what == "sleep-page") openSleepPage();
     } else if (what == "volume" || what == "volume-group") {
         showcase::groupVolume(what == "volume-group");
         loadShowcase();
@@ -2142,10 +2269,10 @@ void tick() {
         settingsui::refresh(g_s, g_ota);
     }
     tickPopups(now);
-    static uint32_t lastPill = 0;
-    if (g_s.sleepSet && now - lastPill >= 1000) {
-        lastPill = now;
-        syncSleepPill();
+    static uint32_t lastSleep = 0;
+    if (now - lastSleep >= 1000) {   // the ring and the page count down
+        lastSleep = now;
+        syncSleepTimer();
     }
     if (board::HAS_LIBRARY) libui::tick(now);
     if (board::HAS_QUEUE) queueui::tick(now);

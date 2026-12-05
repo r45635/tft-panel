@@ -377,15 +377,18 @@ start loud. *Let the song finish first* is a saved preference; the timer itself 
       *pause in 1 min*; at the minute the timer ends without a pause (case 5), nothing sent.
 - [ ] `docs/HARDWARE_TEST.md` "Sleep timer" cases 1-4 need the zone playing: with the owner.
 
-### Sleep timer: more time with a tap, the screen off with the music (2026-12-05)
+### Sleep timer: its own page, a ring in the header, the screen off with the music (2026-12-05)
 
-The two follow-ups the owner picked after trying it. The header reminder became a pill at the top
-right (*Pause in 23 min  +15*): a tap adds 15 minutes from the planned end, or from now once the
-time is up (waiting for the song, or fading — the fade is undone). `Timer::extend` (3 more host
-tests), console `timer +<min>`. When the timer's pause goes out the screen turns off with it
-(even with *Screen off* on never), until a touch or the music playing again.
-- [x] Host tests, the simulator (`show sleep`), three boards.
-- [ ] VIEWE: `HARDWARE_TEST.md` "Sleep timer" cases 1 and 6.
+The follow-ups the owner picked after trying it. A small ring at the header's right (the minutes
+left inside, the arc emptying; faint while the controls are up, to start one) opens the timer's
+page: a big ring, 15/30/45/60/90, *Let the song finish first* (it now changes the running timer
+too), *+15 min* and *Stop*. The page replaced the dropdown and switch in Settings (a row with
+*Open*), and a hold on play/pause opens it. *+15 min* counts from the planned end, or from now
+once the time is up (waiting for the song, or fading — the fade is undone): `Timer::extend` (3
+more host tests), console `timer +<min>`. When the timer's pause goes out the screen turns off
+with it (even with *Screen off* on never), until a touch or the music playing again.
+- [x] Host tests, the simulator (`show sleep`, `show sleep-page`), three boards.
+- [ ] VIEWE: `HARDWARE_TEST.md` "Sleep timer" cases 1, 4 and 6.
 
 Two design questions from the review, both decided on 2026-11-18:
 
