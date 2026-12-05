@@ -375,7 +375,11 @@ start loud. *Let the song finish first* is a saved preference; the timer itself 
       the CrowPanel (1,973,024 B, 58,592 B left).
 - [x] VIEWE (2026-12-04, zone paused for dinner): `timer 1 now` → `status` and the header say
       *pause in 1 min*; at the minute the timer ends without a pause (case 5), nothing sent.
-- [ ] `docs/HARDWARE_TEST.md` "Sleep timer" cases 1-4 need the zone playing: with the owner.
+- [x] VIEWE, zone playing at 10 % (2026-12-04): case 1 (`timer 1 now`: 15 fade steps from 100 %
+      to 6 % over 30 s on 4 outputs, `control pause ok`, levels back 2.5 s later), case 3
+      (`timer off` at 67 %: levels back at once), case 2 (`timer 1 song`: *pausing after this
+      song* at the minute, the fade over the song's last 30 s, the pause as the next one began,
+      levels back). Case 4 (the settings row, the hold on play/pause) not yet by finger.
 
 Two design questions from the review, both decided on 2026-11-18:
 
