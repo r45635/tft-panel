@@ -729,10 +729,12 @@ bool g_sleepSetSong = false, g_sleepRequest = false, g_sleepCancel = false;
 void publishSleep() {
     uint32_t ends = g_sleep.endsAt;
     bool waits = g_sleep.waitingSongEnd;
+    bool song = g_sleep.finishSong;
     update([&](Snapshot &s) {
         s.sleepSet = g_sleep.active();
         s.sleepEndsAtMs = waits ? 0 : ends;
         s.sleepWaitsSong = waits;
+        s.sleepFinishSong = song;
     });
 }
 
@@ -795,8 +797,10 @@ void tickSleep(uint32_t now) {
             g_sleepLevels.clear();
             break;
         case sleeptimer::Action::None:
+            if (!g_sleep.active()) Serial.println("[sleep] time is up, nothing playing: timer over");
             break;
     }
+    if (g_sleep.waitingSongEnd && !wasWaiting) Serial.println("[sleep] time is up: pausing after this song");
     if (!g_sleep.active() || wasWaiting != g_sleep.waitingSongEnd) publishSleep();
 }
 

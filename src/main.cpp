@@ -91,7 +91,7 @@ void printStatus() {
     if (s.sleepSet)
         Serial.printf("[status] sleep timer: %s\n", s.sleepWaitsSong ? "time is up, pausing after this song"
                                                      : (String("pause in ") + String((s.sleepEndsAtMs - millis() + 59999) / 60000) + " min" +
-                                                        (settings::timerSong() ? ", then the song finishes" : "")).c_str());
+                                                        (s.sleepFinishSong ? ", then the song finishes" : "")).c_str());
     time_t now = time(nullptr);
     struct tm lt;
     localtime_r(&now, &lt);

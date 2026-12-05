@@ -588,7 +588,7 @@ void refresh(const net::Snapshot &s, const ota::Status &o) {
         else if (s.sleepSet) {
             uint32_t left = s.sleepEndsAtMs - millis();
             sub = "Pausing in " + String((left + 59999) / 60000) + " min" +
-                  (settings::timerSong() ? ", then the song playing finishes." : ".");
+                  (s.sleepFinishSong ? ", then the song playing finishes." : ".");
         }
         setText(g_timerSub, sub);
     }

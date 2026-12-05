@@ -163,6 +163,7 @@ struct Snapshot {
     uint32_t sleepEndsAtMs = 0;
     bool sleepWaitsSong = false;
     bool sleepSet = false;    // a timer is on (either of the two states above)
+    bool sleepFinishSong = false;   // this timer lets the song playing at its end finish
 
     // Last failed user command (control, volume), shown for a few seconds.
     String commandError;
