@@ -176,6 +176,8 @@ play/pause, next, volume − / +, settings.
 
 - **Queue**: the note button shows what plays next in the zone; tap a track to play from it.
 
+  ![Queue](images/queue.png)
+
 - **Group zones**: in the zone list, *+ Add to <zone>* plays the zone you follow there too (only
   where the music server says the two can play together); *Ungroup* splits a group again.
 
