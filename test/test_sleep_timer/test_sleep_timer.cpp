@@ -65,6 +65,45 @@ void test_finishing_the_song_pauses_at_its_very_end_too() {
     TEST_ASSERT_EQUAL((int)Action::Pause, (int)s.action);
 }
 
+// A radio stream never changes track and has no duration: waiting for its end would wait all night.
+void test_a_song_without_an_end_is_paused_at_once() {
+    Timer t;
+    t.start(0, 1, true);
+    TEST_ASSERT_EQUAL((int)Action::None, (int)t.tick(MIN - 1, true, "radio", 5000, 0).action);
+    TEST_ASSERT_EQUAL((int)Action::Pause, (int)t.tick(MIN + 1, true, "radio", 5000, 0).action);
+}
+
+void test_extending_adds_time_and_undoes_a_fade() {
+    Timer t;
+    t.start(0, 15, false);
+    TEST_ASSERT_EQUAL((int)Action::None, (int)t.extend(MIN, 15).action);
+    TEST_ASSERT_EQUAL(29 * MIN, t.remainingMs(MIN));                       // from the planned end
+    t.tick(30 * MIN - 10000, true, "a", 0, 300000);                         // fading
+    TEST_ASSERT_EQUAL((int)Action::Restore, (int)t.extend(30 * MIN - 10000, 15).action);
+    TEST_ASSERT_EQUAL((int)Action::None, (int)t.tick(30 * MIN, true, "a", 0, 300000).action);   // no pause now
+    TEST_ASSERT_EQUAL(15 * MIN, t.remainingMs(30 * MIN));                   // the end moved 15 min on
+}
+
+void test_extending_while_waiting_for_the_song_counts_from_now() {
+    Timer t;
+    t.start(0, 1, true);
+    t.tick(MIN + 1, true, "a", 100000, 300000);                             // waiting on the song
+    TEST_ASSERT_EQUAL((int)Action::None, (int)t.extend(2 * MIN, 15).action);
+    TEST_ASSERT_EQUAL(15 * MIN, t.remainingMs(2 * MIN));
+    TEST_ASSERT_EQUAL((int)Action::None, (int)t.tick(2 * MIN + 1000, true, "b", 0, 300000).action);   // a new song: no pause
+}
+
+void test_extending_after_the_pause_or_without_a_timer_does_nothing() {
+    Timer t;
+    TEST_ASSERT_EQUAL((int)Action::None, (int)t.extend(0, 15).action);
+    TEST_ASSERT_FALSE(t.active());
+    t.start(0, 1, false);
+    TEST_ASSERT_EQUAL((int)Action::Pause, (int)t.tick(MIN, true, "a", 0, 300000).action);   // pause sent
+    TEST_ASSERT_EQUAL((int)Action::None, (int)t.extend(MIN + 100, 15).action);               // too late
+    t.tick(MIN + 100 + RESTORE_AFTER_MS, false, "a", 0, 300000);
+    TEST_ASSERT_FALSE(t.active());                                                            // over, not extended
+}
+
 void test_cancelling_restores_only_if_the_fade_began() {
     Timer t;
     t.start(0, 1, false);
@@ -83,6 +122,10 @@ int main() {
     RUN_TEST(test_a_zone_already_paused_ends_the_timer_without_a_pause);
     RUN_TEST(test_finishing_the_song_waits_for_the_next_one);
     RUN_TEST(test_finishing_the_song_pauses_at_its_very_end_too);
+    RUN_TEST(test_a_song_without_an_end_is_paused_at_once);
+    RUN_TEST(test_extending_adds_time_and_undoes_a_fade);
+    RUN_TEST(test_extending_while_waiting_for_the_song_counts_from_now);
+    RUN_TEST(test_extending_after_the_pause_or_without_a_timer_does_nothing);
     RUN_TEST(test_cancelling_restores_only_if_the_fade_began);
     return UNITY_END();
 }

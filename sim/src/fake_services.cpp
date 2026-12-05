@@ -93,6 +93,7 @@ void selectZone(const String &) {}
 void volumeSet(float, const char *) {}
 void mute(bool, const char *) {}
 void sleepTimer(uint32_t, bool) {}
+void sleepExtend(uint32_t) {}
 void setOffset(int32_t) {}
 void seek(int32_t) {}
 void library(LibOp, int, const String &) {}

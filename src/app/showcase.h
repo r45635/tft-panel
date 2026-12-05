@@ -13,6 +13,8 @@ net::Snapshot make(int32_t positionMs);
 // Whether make() plays through a group of two outputs ("Living Room + 1": the living room and a
 // muted kitchen amplifier in dB), for the volume popup's group picture.
 void groupVolume(bool on);
+// Whether make() carries a running sleep timer (23 min left), for the header's reminder.
+void sleepTimer(bool on);
 
 // Same state as the setup portal would show it, with an invented network and password.
 void fakePortal(net::Snapshot &s);

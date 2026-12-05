@@ -232,9 +232,11 @@ playing and more tracks queued, and at least two other zones.
 Any board, a zone playing with a volume the panel can set (an output with `number` or `db`).
 
 1. Console `timer 1 now`. `status` says `sleep timer: pause in 1 min`; the zone name in the
-   header ends with *pause in 1 min*. About 30 s later the volume starts to drop, in steps every
+   header's right side shows a *Pause in 1 min  +15* reminder. About 30 s later the volume starts to drop, in steps every
    2 s (the number in the controls bar goes down); at the minute the zone pauses, and 2-3 s later
-   the volume is back where it was, the header suffix gone, `[sleep] volume put back, timer over`.
+   the volume is back where it was, the reminder gone, `[sleep] volume put back, timer over`. The
+   screen goes off with the pause (`[ui] sleep timer: the screen goes off with the music`, then
+   `[ui] screen off`) even with *Screen off* set to never; a touch wakes it and it stays on.
 2. `timer 1 song` on a song with more than a minute left: at the minute `status` says `time is
    up, pausing after this song`, the header *pause after this song*; the music plays on; 30 s
    before the song's end the volume eases down; the zone pauses as the next song begins; the
@@ -242,7 +244,11 @@ Any board, a zone playing with a volume the panel can set (an output with `numbe
 3. `timer 1 now` then `timer off` during the fade: the volume comes back at once.
 4. Settings: the *Sleep timer* dropdown shows the choice, its line counts down; a hold on the
    play/pause button opens the settings without toggling playback.
-5. `timer 1 now` on a paused zone: at the minute the timer simply ends (no pause sent, no fade).
+5. `timer 1 now` on a paused zone: at the minute the timer simply ends (no pause sent, no fade,
+   the screen stays as it is).
+6. `timer 1 now`, then tap the reminder during the fade: the volume comes back at once, the
+   reminder reads *Pause in 15 min*, `[sleep] 15 min more: pause in 15 min`. `timer +15` from the
+   console does the same. Tapping it while it reads *Pausing* does nothing.
 
 ## Results block
 
