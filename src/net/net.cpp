@@ -535,8 +535,11 @@ bool publishZones(std::shared_ptr<std::vector<ZoneInfo>> zones) {
     if (!chosen) chosen = firstLoaded;
     if (!chosen) chosen = first;
     if (!chosen) return false;
-    if (pinned.length() && !isPinned)
+    static String warnedPin;   // once per missing pin, not at every poll
+    if (pinned.length() && !isPinned && warnedPin != pinned) {
+        warnedPin = pinned;
         Serial.printf("[net] WARNING: pinned zone %s not found, following another zone\n", pinned.c_str());
+    }
 
     g_followedOutputs = chosen->outputIds;
     String id = chosen->id, name = chosen->name;
