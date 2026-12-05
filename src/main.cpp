@@ -150,7 +150,7 @@ void help() {
     Serial.println("[cmd] status | portal | wifi <ssid> [password] | forget-wifi | companion <http://host:port>|auto");
     Serial.println("[cmd] source auto|companion|direct | server <host:port>|auto | lyrics auto|<url>|none | lyrics-token <t>|none | forget-pairing");
     Serial.println("[cmd] weather <town>|none | news <rss url>|none");
-    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | timer <min> [now|song]|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
+    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
 }
 
 // Development console on the USB serial port (115200).
@@ -241,6 +241,18 @@ void handleCommand(String line) {
         settings::setSleepMin(arg == "off" ? 0 : arg.toInt());
         if (settings::sleepMin()) Serial.printf("[cmd] backlight off after %d min without playback\n", (int)settings::sleepMin());
         else Serial.println("[cmd] backlight never turns off (still dims after 1 min)");
+    } else if (cmd == "volume" && arg.length()) {   // volume <0-100> (percent of each output's range) | - | +
+        if (arg == "-" || arg == "+") {
+            net::volumeStep(arg == "+" ? 1 : -1);
+        } else {
+            float pct = arg.toFloat() / 100.0f;
+            for (const net::OutputInfo &o : net::snapshot().outputs)
+                if (o.volumeType == "number" || o.volumeType == "db") {
+                    float v = o.min + (o.max - o.min) * pct;
+                    net::volumeSet(v, o.id.c_str());
+                    Serial.printf("[cmd] volume %s -> %.1f\n", o.name.c_str(), v);
+                }
+        }
     } else if (cmd == "timer" && arg.length()) {   // timer <min> [now|song] | off
         if (arg == "off") {
             net::sleepTimer(0, false);

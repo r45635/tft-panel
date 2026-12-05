@@ -739,6 +739,7 @@ void publishSleep() {
 }
 
 void sleepSetLevels(float level) {
+    Serial.printf("[sleep] volume at %d %% of its level on %u output(s)\n", (int)lroundf(level * 100), (unsigned)g_sleepLevels.size());
     for (const Kept &k : g_sleepLevels) {
         Command c{};
         c.type = CmdType::VolumeSet;
