@@ -386,9 +386,11 @@ too), *+15 min* and *Stop*. The page replaced the dropdown and switch in Setting
 *Open*), and a hold on play/pause opens it. *+15 min* counts from the planned end, or from now
 once the time is up (waiting for the song, or fading — the fade is undone): `Timer::extend` (3
 more host tests), console `timer +<min>`. When the timer's pause goes out the screen turns off
-with it (even with *Screen off* on never), until a touch or the music playing again.
+with it (even with *Screen off* on never), until a touch or the music playing again. *No light*
+(the owner's "fall asleep without the light", a saved preference `timer_dark`, console `timer
+dark on|off`): while a timer runs, the screen is black 10 s after the last touch.
 - [x] Host tests, the simulator (`show sleep`, `show sleep-page`), three boards.
-- [ ] VIEWE: `HARDWARE_TEST.md` "Sleep timer" cases 1, 4 and 6.
+- [ ] VIEWE: `HARDWARE_TEST.md` "Sleep timer" cases 1, 4, 6 and 7.
 
 Two design questions from the review, both decided on 2026-11-18:
 

@@ -251,6 +251,9 @@ Any board, a zone playing with a volume the panel can set (an output with `numbe
 6. `timer 1 now`, then *+15 min* on the page during the fade: the volume comes back at once, the
    ring reads 15, `[sleep] 15 min more: pause in 15 min`. `timer +15` from the console does the
    same. Once the pause went out the page shows a pause sign and no *+15 min*.
+7. *No light* on, a timer running: 10 s after the last touch the screen goes off (`[ui] screen
+   off`), even with the music playing; a touch lights it, and 10 s later it is off again. With
+   *Stop* (or no timer) the usual dimming rules come back; the switch survives a restart.
 
 ## Results block
 

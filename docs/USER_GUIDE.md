@@ -195,7 +195,9 @@ play/pause, next, volume − / +, settings.
   end. The volume eases down over the last 30 seconds, on every speaker of the zone, and comes back
   to where it was once the music is paused, so the morning does not start loud; the screen goes
   dark with the music (a touch wakes it). While it runs, the ring in the header shows the minutes
-  left and empties as they pass.
+  left and empties as they pass. **No light** is for falling asleep to the music: while the timer
+  runs the screen goes black 10 seconds after the last touch; a touch lights it, and 10 seconds
+  later it is black again. It stays chosen for the next nights.
 
   ![Sleep timer](images/sleep-timer.png)
 

@@ -63,8 +63,9 @@ lv_obj_t *g_zone = nullptr, *g_status = nullptr;
 // while it runs and, faint, while the controls are up; a tap opens its page.
 lv_obj_t *g_sleepBtn = nullptr, *g_sleepArc = nullptr, *g_sleepBtnLabel = nullptr;
 lv_obj_t *g_slpPopup = nullptr, *g_slpArc = nullptr, *g_slpBig = nullptr, *g_slpUnit = nullptr, *g_slpState = nullptr;
-lv_obj_t *g_slpSong = nullptr, *g_slpMore = nullptr, *g_slpStop = nullptr;
+lv_obj_t *g_slpSong = nullptr, *g_slpDark = nullptr, *g_slpMore = nullptr, *g_slpStop = nullptr;
 constexpr uint32_t SLEEP_EXTEND_MIN = 15;
+constexpr uint32_t SLEEP_DARK_MS = 10000;   // "no light": black this long after the last touch
 constexpr int SLEEP_CHOICES_MIN[] = {15, 30, 45, 60, 90};
 // Set when the sleep timer pauses the zone: the screen goes off with the music, until a touch.
 uint32_t g_sleepOffAt = 0, g_touchAt = 0;
@@ -1184,7 +1185,7 @@ void buildSleepButton() {
 }
 
 void buildSleepPage() {
-    lv_obj_t *box = popupBox(300);
+    lv_obj_t *box = popupBox(340);
     g_slpPopup = lv_obj_get_parent(box);
     lv_obj_t *t = label(box, fonts::ui20, COL_MID);
     setText(t, "Sleep timer");
@@ -1224,10 +1225,22 @@ void buildSleepPage() {
     lv_obj_t *songText = label(box, fonts::ui16, COL_MID);
     setText(songText, "Let the song finish first");
     lv_obj_set_pos(songText, rx, Y(186));
-    g_slpSong = lv_switch_create(box);
-    lv_obj_set_size(g_slpSong, S(56), S(30));
-    lv_obj_set_style_bg_color(g_slpSong, lv_color_hex(COL_ACCENT), LV_PART_INDICATOR | LV_STATE_CHECKED);
-    lv_obj_align(g_slpSong, LV_ALIGN_TOP_RIGHT, -X(28), Y(180));
+    auto sw = [](lv_obj_t *box, int y) {
+        lv_obj_t *w = lv_switch_create(box);
+        lv_obj_set_size(w, S(56), S(30));
+        lv_obj_set_style_bg_color(w, lv_color_hex(COL_ACCENT), LV_PART_INDICATOR | LV_STATE_CHECKED);
+        lv_obj_align(w, LV_ALIGN_TOP_RIGHT, -X(28), Y(y));
+        return w;
+    };
+    lv_obj_t *darkText = label(box, fonts::ui16, COL_MID);
+    setText(darkText, "No light: black 10 s after a touch");
+    lv_obj_set_pos(darkText, rx, Y(232));
+    g_slpDark = sw(box, 226);
+    lv_obj_set_state(g_slpDark, LV_STATE_CHECKED, settings::timerDark());
+    lv_obj_add_event_cb(g_slpDark, [](lv_event_t *e) {
+        settings::setTimerDark(lv_obj_has_state((lv_obj_t *)lv_event_get_target(e), LV_STATE_CHECKED));
+    }, LV_EVENT_VALUE_CHANGED, nullptr);
+    g_slpSong = sw(box, 180);
     lv_obj_add_event_cb(g_slpSong, [](lv_event_t *e) {
         bool on = lv_obj_has_state((lv_obj_t *)lv_event_get_target(e), LV_STATE_CHECKED);
         settings::setTimerSong(on);   // the next timers
@@ -1301,6 +1314,8 @@ void syncSleepTimer() {
     setHidden(g_slpStop, !set || g_s.sleepPausing);
     bool song = set ? g_s.sleepFinishSong : settings::timerSong();
     if (lv_obj_has_state(g_slpSong, LV_STATE_CHECKED) != song) lv_obj_set_state(g_slpSong, LV_STATE_CHECKED, song);
+    if (lv_obj_has_state(g_slpDark, LV_STATE_CHECKED) != settings::timerDark())
+        lv_obj_set_state(g_slpDark, LV_STATE_CHECKED, settings::timerDark());
 }
 
 void onLongPress(lv_event_t *) {
@@ -2045,6 +2060,10 @@ void tickSleep(uint32_t now) {
     // Without touch nothing could wake it but playback: dim only.
     if (offAfter && idle >= offAfter && g_hookedIndev) want = Screen::Off;
     if (g_sleepOffAt && g_hookedIndev) want = Screen::Off;
+    // "No light": falling asleep with the music, the screen goes black 10 s after the last touch
+    // for as long as the timer runs; a touch lights it again, then the 10 s start over.
+    if (settings::timerDark() && g_s.sleepSet && !g_demo && g_hookedIndev && now - g_touchAt >= SLEEP_DARK_MS)
+        want = Screen::Off;
     if (want == g_screen) return;
     Serial.printf("[ui] screen %s\n", want == Screen::On ? "on" : want == Screen::Dimmed ? "dimmed" : "off");
     if (want == Screen::Off) {

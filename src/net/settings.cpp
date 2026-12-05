@@ -14,6 +14,7 @@ volatile int32_t g_leadMs = 250;
 volatile bool g_backdrop = true;
 volatile bool g_scroll = true;
 volatile bool g_timerSong = true;
+volatile bool g_timerDark = false;
 volatile int32_t g_sleepMin = 10;
 volatile uint8_t g_view = 0;
 volatile uint8_t g_brightness = 100;
@@ -61,6 +62,8 @@ void begin() {
     g_scroll = g_s.scroll;
     g_s.timerSong = g_prefs.isKey("timer_song") ? g_prefs.getBool("timer_song", true) : true;
     g_timerSong = g_s.timerSong;
+    g_s.timerDark = g_prefs.getBool("timer_dark", false);
+    g_timerDark = g_s.timerDark;
     g_s.sleepMin = g_prefs.isKey("sleep") ? g_prefs.getInt("sleep", 10) : 10;
     g_sleepMin = g_s.sleepMin;
     g_s.view = g_prefs.isKey("view") ? g_prefs.getUChar("view", 0) : 0;
@@ -308,6 +311,18 @@ void setTimerSong(bool on) {
 }
 
 bool timerSong() { return g_timerSong; }
+
+void setTimerDark(bool on) {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.timerDark = on;
+    g_timerDark = on;
+    xSemaphoreGive(g_lock);
+    g_prefs.begin(NS, false);
+    g_prefs.putBool("timer_dark", on);
+    g_prefs.end();
+}
+
+bool timerDark() { return g_timerDark; }
 
 void setWarmth(uint8_t percent) {
     if (percent > 100) percent = 100;

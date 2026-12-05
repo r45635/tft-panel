@@ -60,6 +60,8 @@ void setClock(bool on) { g.clock = on; }
 bool clock() { return g.clock; }
 void setTimerSong(bool on) { g.timerSong = on; }
 bool timerSong() { return g.timerSong; }
+void setTimerDark(bool on) { g.timerDark = on; }
+bool timerDark() { return g.timerDark; }
 void setWarmth(uint8_t percent) { g.warmth = percent; }
 uint8_t warmth() { return g.warmth; }
 void setTz(const String &tz) { g.tz = tz; }
