@@ -362,6 +362,19 @@ byte-identical to his.
 - Cosmetic: on the CrowPanel the extra button leaves the zone button less room; a name like
   *Living Room* is cut, *Denon 150 R* fits.
 
+### Sleep timer (2026-12-04, v0.1.30)
+
+Asked for at the dinner table the evening the group played: *stop the music in a while, or once
+the song ends*. `net::sleeptimer::Timer` (`src/net/sleep_timer.h`, pure, 6 host tests) is ticked
+by the net task: 15-90 min from Settings (or `timer <min> [now|song]`), a hold on play/pause
+opens the settings, the header says *pause in N min* / *pause after this song*. The volume eases
+down over the last 30 s on every output with an absolute volume (levels kept at the first step,
+sent every 2 s), the zone is paused, the levels come back 2.5 s later so the morning does not
+start loud. *Let the song finish first* is a saved preference; the timer itself is not.
+- [x] Host tests, three boards, the simulator (`settings` shows the row). Flash: **+4,720 B** on
+      the CrowPanel (1,973,024 B, 58,592 B left).
+- [ ] `docs/HARDWARE_TEST.md` "Sleep timer" on a board.
+
 Two design questions from the review, both decided on 2026-11-18:
 
 - **Batch 3, the first run: the grace delay becomes symmetric.** `choose()` let a music server win

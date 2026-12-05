@@ -1,0 +1,88 @@
+#include <net/sleep_timer.h>
+#include <unity.h>
+
+using namespace net::sleeptimer;
+
+void setUp() {}
+void tearDown() {}
+
+const uint32_t MIN = 60000;
+
+void test_nothing_happens_before_the_last_half_minute() {
+    Timer t;
+    t.start(1000, 15, false);
+    TEST_ASSERT_TRUE(t.active());
+    TEST_ASSERT_EQUAL(15 * MIN, t.remainingMs(1000));
+    TEST_ASSERT_EQUAL((int)Action::None, (int)t.tick(1000 + 5 * MIN, true, "a", 0, 300000).action);
+    TEST_ASSERT_EQUAL((int)Action::None, (int)t.tick(1000 + 15 * MIN - FADE_MS - 1, true, "a", 0, 300000).action);
+}
+
+void test_the_volume_eases_down_then_the_zone_pauses_and_the_levels_come_back() {
+    Timer t;
+    t.start(0, 1, false);
+    Step s = t.tick(MIN - 20000, true, "a", 0, 300000);
+    TEST_ASSERT_EQUAL((int)Action::Fade, (int)s.action);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 20000.0f / FADE_MS, s.level);
+    s = t.tick(MIN - 3000, true, "a", 0, 300000);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.1f, s.level);
+    s = t.tick(MIN, true, "a", 0, 300000);
+    TEST_ASSERT_EQUAL((int)Action::Pause, (int)s.action);
+    TEST_ASSERT_EQUAL((int)Action::None, (int)t.tick(MIN + 1000, false, "a", 0, 300000).action);
+    s = t.tick(MIN + RESTORE_AFTER_MS, false, "a", 0, 300000);
+    TEST_ASSERT_EQUAL((int)Action::Restore, (int)s.action);
+    TEST_ASSERT_FALSE(t.active());
+}
+
+void test_a_zone_already_paused_ends_the_timer_without_a_pause() {
+    Timer t;
+    t.start(0, 1, false);
+    TEST_ASSERT_EQUAL((int)Action::None, (int)t.tick(MIN - 10000, false, "a", 0, 300000).action);   // no fade
+    TEST_ASSERT_EQUAL((int)Action::None, (int)t.tick(MIN + 1, false, "a", 0, 300000).action);
+    TEST_ASSERT_FALSE(t.active());
+}
+
+void test_finishing_the_song_waits_for_the_next_one() {
+    Timer t;
+    t.start(0, 1, true);
+    TEST_ASSERT_EQUAL((int)Action::None, (int)t.tick(MIN - 5000, true, "a", 100000, 300000).action);   // no early fade
+    TEST_ASSERT_EQUAL((int)Action::None, (int)t.tick(MIN + 1, true, "a", 100000, 300000).action);
+    TEST_ASSERT_EQUAL(0, t.remainingMs(MIN + 1));   // waiting on the song, not on the clock
+    TEST_ASSERT_EQUAL((int)Action::None, (int)t.tick(MIN + 60000, true, "a", 200000, 300000).action);
+    Step s = t.tick(MIN + 160000, true, "a", 280000, 300000);   // 20 s before its end
+    TEST_ASSERT_EQUAL((int)Action::Fade, (int)s.action);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 20000.0f / FADE_MS, s.level);
+    s = t.tick(MIN + 181000, true, "b", 0, 250000);   // the next song began
+    TEST_ASSERT_EQUAL((int)Action::Pause, (int)s.action);
+    s = t.tick(MIN + 181000 + RESTORE_AFTER_MS, false, "b", 0, 250000);
+    TEST_ASSERT_EQUAL((int)Action::Restore, (int)s.action);
+}
+
+void test_finishing_the_song_pauses_at_its_very_end_too() {
+    Timer t;
+    t.start(0, 1, true);
+    t.tick(MIN + 1, true, "a", 100000, 300000);
+    Step s = t.tick(MIN + 2000, true, "a", 300000, 300000);   // position reached the duration
+    TEST_ASSERT_EQUAL((int)Action::Pause, (int)s.action);
+}
+
+void test_cancelling_restores_only_if_the_fade_began() {
+    Timer t;
+    t.start(0, 1, false);
+    TEST_ASSERT_EQUAL((int)Action::None, (int)t.cancel().action);
+    TEST_ASSERT_FALSE(t.active());
+    t.start(0, 1, false);
+    t.tick(MIN - 1000, true, "a", 0, 300000);
+    TEST_ASSERT_EQUAL((int)Action::Restore, (int)t.cancel().action);
+    TEST_ASSERT_FALSE(t.active());
+}
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(test_nothing_happens_before_the_last_half_minute);
+    RUN_TEST(test_the_volume_eases_down_then_the_zone_pauses_and_the_levels_come_back);
+    RUN_TEST(test_a_zone_already_paused_ends_the_timer_without_a_pause);
+    RUN_TEST(test_finishing_the_song_waits_for_the_next_one);
+    RUN_TEST(test_finishing_the_song_pauses_at_its_very_end_too);
+    RUN_TEST(test_cancelling_restores_only_if_the_fade_began);
+    return UNITY_END();
+}

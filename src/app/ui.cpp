@@ -561,6 +561,12 @@ void buildControls() {
 
     g_btnPrev = roundButton(g_controls, LV_SYMBOL_PREV, nullptr, onPrev);
     g_btnPlay = roundButton(g_controls, LV_SYMBOL_PLAY, &g_playIcon, onPlay);
+    lv_obj_add_event_cb(g_btnPlay, [](lv_event_t *) {   // hold: the sleep timer, in the settings
+        lv_indev_t *indev = lv_indev_active();
+        if (indev) lv_indev_wait_release(indev);   // no play/pause at the release
+        showControls(false);
+        settingsui::open();
+    }, LV_EVENT_LONG_PRESSED, nullptr);
     g_btnNext = roundButton(g_controls, LV_SYMBOL_NEXT, nullptr, onNext);
     g_btnVolDown = roundButton(g_controls, LV_SYMBOL_MINUS, nullptr, onVolDown);
     g_volLabel = label(g_controls, fonts::ui20, COL_MID);
@@ -1584,9 +1590,10 @@ void applySnapshot() {
         return;
     }
 
-    setText(g_zone, g_s.zoneName.length()
-                                  ? (g_s.zoneName + (g_s.zonePinned ? "" : "  (auto)")).c_str()
-                                  : "");
+    String zoneText = g_s.zoneName.length() ? g_s.zoneName + (g_s.zonePinned ? "" : "  (auto)") : String();
+    if (g_s.sleepWaitsSong) zoneText += "   -   pause after this song";
+    else if (g_s.sleepSet) zoneText += "   -   pause in " + String((g_s.sleepEndsAtMs - millis() + 59999) / 60000) + " min";
+    setText(g_zone, zoneText.c_str());
     bool bad = g_s.phase == net::Phase::WifiFailed || g_s.phase == net::Phase::CompanionError;
     g_errorShown = g_s.commandError.length() && millis() - g_s.commandErrorAt < COMMAND_ERROR_MS;
     setTextColour(g_status, bad || g_errorShown ? COL_ERROR : COL_DIM);

@@ -58,6 +58,8 @@ void setBrightness(uint8_t percent) { g.brightness = percent; }
 uint8_t brightness() { return g.brightness; }
 void setClock(bool on) { g.clock = on; }
 bool clock() { return g.clock; }
+void setTimerSong(bool on) { g.timerSong = on; }
+bool timerSong() { return g.timerSong; }
 void setWarmth(uint8_t percent) { g.warmth = percent; }
 uint8_t warmth() { return g.warmth; }
 void setTz(const String &tz) { g.tz = tz; }
@@ -90,6 +92,7 @@ void volumeStep(int, const char *) {}
 void selectZone(const String &) {}
 void volumeSet(float, const char *) {}
 void mute(bool, const char *) {}
+void sleepTimer(uint32_t, bool) {}
 void setOffset(int32_t) {}
 void seek(int32_t) {}
 void library(LibOp, int, const String &) {}

@@ -227,6 +227,23 @@ playing and more tracks queued, and at least two other zones.
 8. CrowPanel: after 10 min with the queue open in direct mode, `status` reports `heap int … (min …)`:
    the minimum stays above 30 KB.
 
+### Sleep timer
+
+Any board, a zone playing with a volume the panel can set (an output with `number` or `db`).
+
+1. Console `timer 1 now`. `status` says `sleep timer: pause in 1 min`; the zone name in the
+   header ends with *pause in 1 min*. About 30 s later the volume starts to drop, in steps every
+   2 s (the number in the controls bar goes down); at the minute the zone pauses, and 2-3 s later
+   the volume is back where it was, the header suffix gone, `[sleep] volume put back, timer over`.
+2. `timer 1 song` on a song with more than a minute left: at the minute `status` says `time is
+   up, pausing after this song`, the header *pause after this song*; the music plays on; 30 s
+   before the song's end the volume eases down; the zone pauses as the next song begins; the
+   volume comes back.
+3. `timer 1 now` then `timer off` during the fade: the volume comes back at once.
+4. Settings: the *Sleep timer* dropdown shows the choice, its line counts down; a hold on the
+   play/pause button opens the settings without toggling playback.
+5. `timer 1 now` on a paused zone: at the minute the timer simply ends (no pause sent, no fade).
+
 ## Results block
 
 Copy once per board, fill in, paste into the pull request.

@@ -88,6 +88,10 @@ void printStatus() {
                   settings::view() >= 2 ? "clock" : settings::view() == 1 ? "cover" : "lyrics",
                   settings::backdrop(), settings::scroll(), (int)settings::sleepMin(), (int)settings::brightness(),
                   (int)settings::warmth());
+    if (s.sleepSet)
+        Serial.printf("[status] sleep timer: %s\n", s.sleepWaitsSong ? "time is up, pausing after this song"
+                                                     : (String("pause in ") + String((s.sleepEndsAtMs - millis() + 59999) / 60000) + " min" +
+                                                        (settings::timerSong() ? ", then the song finishes" : "")).c_str());
     time_t now = time(nullptr);
     struct tm lt;
     localtime_r(&now, &lt);
@@ -146,7 +150,7 @@ void help() {
     Serial.println("[cmd] status | portal | wifi <ssid> [password] | forget-wifi | companion <http://host:port>|auto");
     Serial.println("[cmd] source auto|companion|direct | server <host:port>|auto | lyrics auto|<url>|none | lyrics-token <t>|none | forget-pairing");
     Serial.println("[cmd] weather <town>|none | news <rss url>|none");
-    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
+    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | timer <min> [now|song]|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
 }
 
 // Development console on the USB serial port (115200).
@@ -237,6 +241,16 @@ void handleCommand(String line) {
         settings::setSleepMin(arg == "off" ? 0 : arg.toInt());
         if (settings::sleepMin()) Serial.printf("[cmd] backlight off after %d min without playback\n", (int)settings::sleepMin());
         else Serial.println("[cmd] backlight never turns off (still dims after 1 min)");
+    } else if (cmd == "timer" && arg.length()) {   // timer <min> [now|song] | off
+        if (arg == "off") {
+            net::sleepTimer(0, false);
+        } else {
+            bool song = settings::timerSong();
+            if (arg.endsWith(" now")) song = false;
+            else if (arg.endsWith(" song")) song = true;
+            net::sleepTimer((uint32_t)arg.toInt(), song);
+        }
+        Serial.println("[cmd] timer requested");
     } else if (cmd == "ota" && (arg == "check" || arg == "install")) {
         if (arg == "check") ota::requestCheck();
         else ota::requestInstall();

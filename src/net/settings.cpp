@@ -13,6 +13,7 @@ SemaphoreHandle_t g_lock = nullptr;
 volatile int32_t g_leadMs = 250;
 volatile bool g_backdrop = true;
 volatile bool g_scroll = true;
+volatile bool g_timerSong = true;
 volatile int32_t g_sleepMin = 10;
 volatile uint8_t g_view = 0;
 volatile uint8_t g_brightness = 100;
@@ -58,6 +59,8 @@ void begin() {
     g_backdrop = g_s.backdrop;
     g_s.scroll = g_prefs.isKey("scroll") ? g_prefs.getBool("scroll", true) : true;
     g_scroll = g_s.scroll;
+    g_s.timerSong = g_prefs.isKey("timer_song") ? g_prefs.getBool("timer_song", true) : true;
+    g_timerSong = g_s.timerSong;
     g_s.sleepMin = g_prefs.isKey("sleep") ? g_prefs.getInt("sleep", 10) : 10;
     g_sleepMin = g_s.sleepMin;
     g_s.view = g_prefs.isKey("view") ? g_prefs.getUChar("view", 0) : 0;
@@ -293,6 +296,18 @@ void setClock(bool on) {
 }
 
 bool clock() { return g_clock; }
+
+void setTimerSong(bool on) {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.timerSong = on;
+    g_timerSong = on;
+    xSemaphoreGive(g_lock);
+    g_prefs.begin(NS, false);
+    g_prefs.putBool("timer_song", on);
+    g_prefs.end();
+}
+
+bool timerSong() { return g_timerSong; }
 
 void setWarmth(uint8_t percent) {
     if (percent > 100) percent = 100;

@@ -1,0 +1,114 @@
+// The sleep timer: pause the followed zone after so many minutes, at once or once the song
+// playing at that moment ends, with the volume eased down over the last seconds so the stop is
+// not a cut, and put back after the pause so the next morning starts at the usual level.
+// Pure (no clock, no network): the net task feeds it the time and the zone's state, and it
+// answers with what to do. Host-tested in test/test_sleep_timer.
+#pragma once
+
+#include <Arduino.h>
+
+#include <cstdint>
+
+namespace net::sleeptimer {
+
+constexpr uint32_t FADE_MS = 30000;      // the volume slides down over the last 30 s
+constexpr uint32_t RESTORE_AFTER_MS = 2500;   // the pause has taken; then the levels go back
+
+enum class Action : uint8_t {
+    None,
+    Fade,      // set every absolute volume to `level` of its original (1 = untouched, 0 = floor)
+    Pause,     // pause the zone (the fade reached its end, or the song ended)
+    Restore,   // put the original volumes back; the timer is over
+};
+
+struct Step {
+    Action action = Action::None;
+    float level = 1;   // for Fade
+};
+
+struct Timer {
+    // What the user asked for; `endsAt` = 0 means no timer.
+    uint32_t endsAt = 0;
+    bool finishSong = false;
+
+    // Progress.
+    bool fading = false;      // the volumes are below their original levels
+    bool paused = false;      // the pause was sent, the restore is due
+    uint32_t pausedAt = 0;
+    String songAtEnd;         // finishSong: the track playing when the time ran out
+    bool waitingSongEnd = false;
+
+    bool active() const { return endsAt != 0; }
+
+    void start(uint32_t now, uint32_t minutes, bool finishTheSong) {
+        *this = Timer();
+        endsAt = now + minutes * 60000u;
+        if (!endsAt) endsAt = 1;   // 0 min: stops at the next tick, still "on" until then
+        finishSong = finishTheSong;
+    }
+
+    // Cancelled by the user: the volumes go back if a fade had begun, else nothing to do.
+    Step cancel() {
+        bool wasFading = fading;
+        *this = Timer();
+        return {wasFading ? Action::Restore : Action::None, 1};
+    }
+
+    // Minutes left before the pause is due (rounded up), 0 when it is waiting for the song's end.
+    uint32_t remainingMs(uint32_t now) const {
+        if (!endsAt || waitingSongEnd) return 0;
+        int32_t d = (int32_t)(endsAt - now);
+        return d > 0 ? (uint32_t)d : 0;
+    }
+
+    // One tick. `playing`: the zone plays; `track`: a key that changes with the song (empty =
+    // none); `positionMs` / `durationMs`: where the song is (0 duration = unknown).
+    Step tick(uint32_t now, bool playing, const String &track, int32_t positionMs, uint32_t durationMs) {
+        if (!endsAt) return {};
+        if (paused) {
+            if ((int32_t)(now - pausedAt) < (int32_t)RESTORE_AFTER_MS) return {};
+            bool restore = fading;
+            *this = Timer();
+            return {restore ? Action::Restore : Action::None, 1};
+        }
+        // Until the time is up: a fade in the last FADE_MS, only for a stop at once.
+        int32_t left = (int32_t)(endsAt - now);
+        if (left > 0 && !waitingSongEnd) {
+            if (finishSong || left > (int32_t)FADE_MS || !playing) return {};
+            fading = true;
+            return {Action::Fade, (float)left / FADE_MS};
+        }
+        // Time is up.
+        if (!playing) return finish(now, false);   // nothing to stop: over, levels back if touched
+        if (!finishSong) return finish(now, true);
+        if (!waitingSongEnd) {
+            waitingSongEnd = true;
+            songAtEnd = track;
+        }
+        if (track != songAtEnd) return finish(now, true);   // the song ended: the next one began
+        // The last seconds of that song: ease down toward its end.
+        if (durationMs) {
+            int32_t toEnd = (int32_t)durationMs - positionMs;
+            if (toEnd <= 0) return finish(now, true);
+            if (toEnd <= (int32_t)FADE_MS) {
+                fading = true;
+                return {Action::Fade, (float)toEnd / FADE_MS};
+            }
+        }
+        return {};
+    }
+
+private:
+    Step finish(uint32_t now, bool pause) {
+        if (pause) {
+            paused = true;
+            pausedAt = now;
+            return {Action::Pause, 0};
+        }
+        bool restore = fading;
+        *this = Timer();
+        return {restore ? Action::Restore : Action::None, 1};
+    }
+};
+
+}  // namespace net::sleeptimer

@@ -34,6 +34,7 @@ struct Settings {
     uint8_t view = 0;      // last view chosen by a swipe: 0 = lyrics, 1 = cover
     uint8_t brightness = 100;  // backlight when awake, 10..100 %
     bool clock = true;     // big clock on the dimmed screen when nothing plays
+    bool timerSong = true; // sleep timer: let the song playing when the time is up finish first
     uint8_t warmth = board::DEFAULT_WARMTH;   // colour warmth 0..100 %, against a bluish panel white
     String tz;             // POSIX TZ string; empty = DEFAULT_TZ
 };
@@ -74,6 +75,8 @@ void setBrightness(uint8_t percent);
 uint8_t brightness();
 void setClock(bool on);
 bool clock();
+void setTimerSong(bool on);   // the sleep timer's "finish the song" preference
+bool timerSong();
 void setWarmth(uint8_t percent);
 uint8_t warmth();
 void setTz(const String &tz);

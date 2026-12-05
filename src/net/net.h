@@ -158,6 +158,12 @@ struct Snapshot {
     std::shared_ptr<const Picture> bigCover, thumb, backdrop;
     uint32_t coverSerial = 0;
 
+    // Sleep timer (src/net/sleep_timer.h): when the followed zone will be paused (millis(),
+    // 0 = no timer), or 0 with `sleepWaitsSong` when it waits for the current song to end.
+    uint32_t sleepEndsAtMs = 0;
+    bool sleepWaitsSong = false;
+    bool sleepSet = false;    // a timer is on (either of the two states above)
+
     // Last failed user command (control, volume), shown for a few seconds.
     String commandError;
     uint32_t commandErrorAt = 0;
@@ -209,6 +215,9 @@ void volumeStep(int direction, const char *outputId = nullptr);   // +1 / -1, on
 void selectZone(const String &zoneId);   // pin a zone; empty = follow the playing zone
 void volumeSet(float value, const char *outputId = nullptr);      // absolute, on one output (default: the zone's first with a slider)
 void mute(bool on, const char *outputId = nullptr);               // every output of the zone, or one
+// Sleep timer: pause the followed zone in `minutes` (0 = cancel), at once or once the song playing
+// then ends; the volume eases down over the last 30 s and comes back after the pause.
+void sleepTimer(uint32_t minutes, bool finishSong);
 // Saves the current track's lyrics offset in the companion (> 0 = lyrics later).
 void setOffset(int32_t ms);
 void seek(int32_t ms);   // absolute position in the followed zone; the clock shows it at once

@@ -16,6 +16,7 @@
 #include "library.h"
 #include "queue.h"
 #include "zone_group.h"
+#include "sleep_timer.h"
 #include "net_internal.h"
 #include "ota.h"
 #include "portal.h"
@@ -715,6 +716,90 @@ void runGroup(const String &arg, bool join) {
 }
 #endif
 
+// ---- Sleep timer (net task only) ----
+
+sleeptimer::Timer g_sleep;
+// The levels to go back to after the pause: one per output that has an absolute volume.
+struct Kept { String id, type; float value, min; };
+std::vector<Kept> g_sleepLevels;
+uint32_t g_sleepFadeSentAt = 0;
+uint32_t g_sleepSetMinutes = 0;   // a start asked from another task
+bool g_sleepSetSong = false, g_sleepRequest = false, g_sleepCancel = false;
+
+void publishSleep() {
+    uint32_t ends = g_sleep.endsAt;
+    bool waits = g_sleep.waitingSongEnd;
+    update([&](Snapshot &s) {
+        s.sleepSet = g_sleep.active();
+        s.sleepEndsAtMs = waits ? 0 : ends;
+        s.sleepWaitsSong = waits;
+    });
+}
+
+void sleepSetLevels(float level) {
+    for (const Kept &k : g_sleepLevels) {
+        Command c{};
+        c.type = CmdType::VolumeSet;
+        c.value = k.min + (k.value - k.min) * level;
+        strlcpy(c.arg, k.id.c_str(), sizeof c.arg);
+        source().command(c);
+    }
+}
+
+void tickSleep(uint32_t now) {
+    if (g_sleepRequest) {
+        g_sleepRequest = false;
+        if (g_sleep.fading) sleepSetLevels(1);
+        g_sleep.start(now, g_sleepSetMinutes, g_sleepSetSong);
+        g_sleepLevels.clear();
+        Serial.printf("[sleep] pause in %u min%s\n", (unsigned)g_sleepSetMinutes, g_sleepSetSong ? ", after the song playing then" : "");
+        publishSleep();
+    }
+    if (g_sleepCancel) {
+        g_sleepCancel = false;
+        if (g_sleep.cancel().action == sleeptimer::Action::Restore) sleepSetLevels(1);
+        g_sleepLevels.clear();
+        Serial.println("[sleep] timer off");
+        publishSleep();
+    }
+    if (!g_sleep.active()) return;
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    bool playing = g_snap.playing();
+    int32_t pos = g_snap.positionAt(now);
+    uint32_t dur = g_snap.durationMs;
+    std::vector<OutputInfo> outputs = g_snap.outputs;
+    xSemaphoreGive(g_lock);
+    bool wasWaiting = g_sleep.waitingSongEnd;
+    sleeptimer::Step st = g_sleep.tick(now, playing, g_trackKey, pos, dur);
+    switch (st.action) {
+        case sleeptimer::Action::Fade:
+            if (g_sleepLevels.empty())   // the first step: remember where every output stood
+                for (const OutputInfo &o : outputs)
+                    if (o.volumeType == "number" || o.volumeType == "db") g_sleepLevels.push_back({o.id, o.volumeType, o.value, o.min});
+            if (now - g_sleepFadeSentAt >= 2000) {
+                g_sleepFadeSentAt = now;
+                sleepSetLevels(st.level);
+            }
+            break;
+        case sleeptimer::Action::Pause: {
+            Serial.println("[sleep] time is up: pausing");
+            Command c{};
+            c.type = CmdType::Control;
+            strlcpy(c.arg, "pause", sizeof c.arg);
+            source().command(c);
+            break;
+        }
+        case sleeptimer::Action::Restore:
+            Serial.println("[sleep] volume put back, timer over");
+            sleepSetLevels(1);
+            g_sleepLevels.clear();
+            break;
+        case sleeptimer::Action::None:
+            break;
+    }
+    if (!g_sleep.active() || wasWaiting != g_sleep.waitingSongEnd) publishSleep();
+}
+
 // A queued user action: the library, the queue and the zone choice are the panel's own business,
 // everything else is the source's.
 void handleCommand(const Command &c) {
@@ -905,6 +990,7 @@ void task(void *) {
         Command cmd;
         while (xQueueReceive(g_commands, &cmd, 0) == pdTRUE) handleCommand(cmd);
         source().pump();   // a source that is pushed to reads its socket; a polled one does nothing
+        tickSleep(millis());
 
         now = millis();
         if (source().zonesDue(now)) {
@@ -1097,6 +1183,15 @@ void volumeStep(int direction, const char *outputId) { enqueue(CmdType::Volume, 
 void selectZone(const String &zoneId) { enqueue(CmdType::Zone, zoneId.c_str(), 0); }
 void volumeSet(float value, const char *outputId) { enqueue(CmdType::VolumeSet, outputId, 0, value); }
 void mute(bool on, const char *outputId) { enqueue(CmdType::Mute, outputId, on ? 1 : 0); }
+void sleepTimer(uint32_t minutes, bool finishSong) {   // flags: the net task owns the timer
+    if (minutes) {
+        g_sleepSetMinutes = minutes;
+        g_sleepSetSong = finishSong;
+        g_sleepRequest = true;
+    } else {
+        g_sleepCancel = true;
+    }
+}
 void setOffset(int32_t ms) { enqueue(CmdType::Offset, nullptr, 0, (float)ms); }
 void seek(int32_t ms) { enqueue(CmdType::Seek, nullptr, 0, (float)ms); }
 void library(LibOp op, int index, const String &text) {

@@ -242,6 +242,11 @@ panel still looks for one.
   how: relative_step, value: ±1}` on every output of the zone, or on one when the command names
   it (a row of the volume popup: `absolute` and `/api/roon/mute` take the row's `output_id`).
   A failure shows in red for 5 s.
+- Sleep timer (`src/net/sleep_timer.h`, pure, host-tested): the net task ticks it with the
+  zone's state and sends the volumes (absolute, per output, from the levels kept at the first
+  fade step) every 2 s over the last 30 s, then `pause`, then the levels back 2.5 s later. Not
+  saved: a restart forgets it. The snapshot carries `sleepEndsAtMs` / `sleepWaitsSong` for the
+  header and the settings row.
 - Cover (`src/app/cover.*`, built by its own task as soon as the track changes, in parallel with
   the lyrics; a request superseded by a newer track is dropped): one `GET /api/roon/image/<key>?w=384&h=384`
   (20–90 KB; the companion fits it, so a non-square cover comes back e.g. 384×350), decoded by
