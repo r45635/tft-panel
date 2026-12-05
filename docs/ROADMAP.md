@@ -339,9 +339,8 @@ contributor's fork) gave way to `tft-core-client` `v0.1.2`, already on `main`: t
 the registration fix. The symbol fonts were regenerated with `AUDIO` added; the glyph data is
 byte-identical to his.
 - [x] 56 host tests (`test/test_queue`, `test/test_zone_group` new), three boards, the simulator
-      (`queue`, `zones`, `controls` at both sizes). Flash: **+23,328 B** on the CrowPanel, then
-      **+3,200 B** for the group volume (1,968,304 B, 63,312 B left)
-      (1,941,776 → 1,965,104 B, 66,512 B left).
+      (`queue`, `zones`, `controls` at both sizes). Flash: **+23,328 B** on the CrowPanel
+      (1,941,776 → 1,965,104 B), then **+3,200 B** for the group volume (1,968,304 B, 63,312 B left).
 - [x] VIEWE, direct mode (2026-12-04): the note button opens the Denon's queue, *Now playing* and
       *Up next* with covers, scrolls and closes; no `[queue]` error, internal heap 197 KB (min 135)
       after it.
