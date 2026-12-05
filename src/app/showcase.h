@@ -10,6 +10,10 @@ namespace showcase {
 // The invented "now playing" state, at `positionMs` (frozen: the UI keeps it still).
 net::Snapshot make(int32_t positionMs);
 
+// Whether make() plays through a group of two outputs ("Living Room + 1": the living room and a
+// muted kitchen amplifier in dB), for the volume popup's group picture.
+void groupVolume(bool on);
+
 // Same state as the setup portal would show it, with an invented network and password.
 void fakePortal(net::Snapshot &s);
 

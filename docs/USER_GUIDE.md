@@ -179,9 +179,14 @@ play/pause, next, volume − / +, settings.
 - **Group zones**: in the zone list, *+ Add to <zone>* plays the zone you follow there too (only
   where the music server says the two can play together); *Ungroup* splits a group again.
 
-- **Volume**: tap the number between − and + for a slider and **Mute**.
+- **Volume**: tap the number between − and + for a slider and **Mute**. In a group, every speaker
+  gets its own slider and its own mute (a big amplifier and a small speaker rarely want the same
+  level); the bar's − and + still step all of them together, each in its own scale, and the bar's
+  number is the zone you grouped from, with `+1` for the other.
 
   ![Volume](images/volume.png)
+
+  ![Volume of a group](images/volume-group.png)
 
 - **Lyrics timing**: if the lyrics run early or late for a song, **press and hold** the lyrics,
   then *Earlier* / *Later* (by 0.25 s) or *Reset*. It is saved for that song.

@@ -346,13 +346,13 @@ void DirectSource::command(const Command &c) {
         report("Seek", g_client.seek(zoneId.c_str(), "absolute", (int32_t)(c.value / 1000)));
     } else if (c.type == CmdType::VolumeSet) {
         for (const OutputInfo &o : outputs) {
-            if (o.volumeType != "number" && o.volumeType != "db") continue;
+            if (!forOutput(c, o) || (o.volumeType != "number" && o.volumeType != "db")) continue;
             report(("Volume " + o.name).c_str(), g_client.changeVolume(o.id.c_str(), "absolute", c.value));
-            break;   // the slider follows the first output with an absolute volume
+            break;   // one output: the named one, else the first with an absolute volume
         }
     } else if (c.type == CmdType::Mute) {
         for (const OutputInfo &o : outputs) {
-            if (!o.volumeType.length()) continue;
+            if (!forOutput(c, o) || !o.volumeType.length()) continue;
             report((String(c.direction ? "Mute " : "Unmute ") + o.name).c_str(),
                    g_client.mute(o.id.c_str(), c.direction != 0));
         }
@@ -362,7 +362,7 @@ void DirectSource::command(const Command &c) {
     } else {
         int sent = 0;
         for (const OutputInfo &o : outputs) {
-            if (!o.volumeType.length()) continue;
+            if (!forOutput(c, o) || !o.volumeType.length()) continue;
             report(("Volume " + o.name).c_str(),
                    g_client.changeVolume(o.id.c_str(), "relative_step", (float)c.direction));
             sent++;

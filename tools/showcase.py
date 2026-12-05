@@ -28,6 +28,7 @@ SCREENS = [  # file name, console commands before the capture
     ("controls", ["show none", "show lyrics", "show controls"]),
     ("zones", ["show none", "show zones"]),
     ("volume", ["show none", "show volume"]),
+    ("volume-group", ["show none", "show volume-group"]),
     ("lyrics-timing", ["show none", "show offset"]),
     ("settings", ["show none", "show settings"]),
     ("colour-test", ["show none", "show colours"]),

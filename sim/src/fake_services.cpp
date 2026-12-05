@@ -86,10 +86,10 @@ void requestScan() {}
 void reconnect() {}
 void pause(bool) {}
 void control(const char *) {}
-void volumeStep(int) {}
+void volumeStep(int, const char *) {}
 void selectZone(const String &) {}
-void volumeSet(float) {}
-void mute(bool) {}
+void volumeSet(float, const char *) {}
+void mute(bool, const char *) {}
 void setOffset(int32_t) {}
 void seek(int32_t) {}
 void library(LibOp, int, const String &) {}

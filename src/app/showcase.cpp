@@ -86,6 +86,9 @@ cover::Cover g_cover;   // built once (generated art + the normal cover pipeline
 
 }  // namespace
 
+bool g_groupVolume = false;
+void groupVolume(bool on) { g_groupVolume = on; }
+
 net::Snapshot make(int32_t positionMs) {
     net::Snapshot s;
     s.phase = net::Phase::Playing;
@@ -110,6 +113,19 @@ net::Snapshot make(int32_t positionMs) {
     o.max = 100;
     o.step = 1;
     s.outputs.push_back(o);
+    if (g_groupVolume) {   // a second output with its own scale and its own mute
+        net::OutputInfo amp;
+        amp.id = "out-kitchen";
+        amp.name = "Kitchen";
+        amp.volumeType = "db";
+        amp.value = -23.5f;
+        amp.min = -80;
+        amp.max = 0;
+        amp.step = 0.5f;
+        amp.muted = true;
+        s.outputs.push_back(amp);
+        s.zoneName = "Living Room + 1";
+    }
     auto zones = std::make_shared<std::vector<net::ZoneInfo>>();
     zones->push_back({"zone-living", "Living Room", "playing", "Neon Autumn", "The Demo Lights"});
     zones->push_back({"zone-kitchen", "Kitchen", "paused", "Morning Coffee", "Sunday Club"});

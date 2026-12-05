@@ -24,9 +24,13 @@ enum class CmdType : uint8_t { Control, Volume, Zone, VolumeSet, Mute, Offset, L
 struct Command {
     CmdType type;
     int8_t direction;
-    char arg[128];   // a search text, or Find's "<name>\n<artist>"
-    float value;
+    char arg[128];   // a search text, Find's "<name>\n<artist>", or an output id for the volume
+    float value;     // commands (empty: every output of the zone)
 };
+
+// Whether a volume command (Volume, VolumeSet, Mute) is for this output: the one it names, or
+// any when it names none.
+inline bool forOutput(const Command &c, const OutputInfo &o) { return !c.arg[0] || o.id == c.arg; }
 
 // What a source knows about the followed zone at one instant, in the terms the snapshot uses.
 struct NowPlaying {

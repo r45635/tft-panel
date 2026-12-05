@@ -1090,10 +1090,10 @@ void enqueue(CmdType type, const char *arg, int8_t direction, float value = 0) {
 }  // namespace
 
 void control(const char *action) { enqueue(CmdType::Control, action, 0); }
-void volumeStep(int direction) { enqueue(CmdType::Volume, nullptr, direction > 0 ? 1 : -1); }
+void volumeStep(int direction, const char *outputId) { enqueue(CmdType::Volume, outputId, direction > 0 ? 1 : -1); }
 void selectZone(const String &zoneId) { enqueue(CmdType::Zone, zoneId.c_str(), 0); }
-void volumeSet(float value) { enqueue(CmdType::VolumeSet, nullptr, 0, value); }
-void mute(bool on) { enqueue(CmdType::Mute, nullptr, on ? 1 : 0); }
+void volumeSet(float value, const char *outputId) { enqueue(CmdType::VolumeSet, outputId, 0, value); }
+void mute(bool on, const char *outputId) { enqueue(CmdType::Mute, outputId, on ? 1 : 0); }
 void setOffset(int32_t ms) { enqueue(CmdType::Offset, nullptr, 0, (float)ms); }
 void seek(int32_t ms) { enqueue(CmdType::Seek, nullptr, 0, (float)ms); }
 void library(LibOp op, int index, const String &text) {

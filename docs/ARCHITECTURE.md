@@ -239,7 +239,9 @@ panel still looks for one.
   that starts shows words without a track change. Changing the lyrics setting asks again at once.
 - Commands (control, volume, zone) go through a FreeRTOS queue to the net task, so a tap never
   blocks the UI: `POST /api/roon/control {action, zone_id}`, `POST /api/roon/volume {output_id,
-  how: relative_step, value: ±1}` on every output of the zone. A failure shows in red for 5 s.
+  how: relative_step, value: ±1}` on every output of the zone, or on one when the command names
+  it (a row of the volume popup: `absolute` and `/api/roon/mute` take the row's `output_id`).
+  A failure shows in red for 5 s.
 - Cover (`src/app/cover.*`, built by its own task as soon as the track changes, in parallel with
   the lyrics; a request superseded by a newer track is dropped): one `GET /api/roon/image/<key>?w=384&h=384`
   (20–90 KB; the companion fits it, so a non-square cover comes back e.g. 384×350), decoded by

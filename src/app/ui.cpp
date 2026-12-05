@@ -22,6 +22,7 @@
 #include "wifi_screen.h"
 #include "showcase.h"
 #include "view_choice.h"
+#include "volume_view.h"
 #include "../version.h"
 
 #include <vector>
@@ -145,12 +146,18 @@ bool g_clockForced = false;    // showcase: shown with a fixed time
 bool g_demoManualSlide = false;   // showcase: the slide is stepped by the console, not animated
 int32_t g_demoPos = 98000;
 
-// Volume popup (tap the volume value): slider + mute. Offset popup (long press on the lyrics):
-// -/+ 250 ms, applied at once on screen, saved to the companion after a short pause.
-lv_obj_t *g_volPopup = nullptr, *g_volTitle = nullptr, *g_volSlider = nullptr, *g_volValue = nullptr;
-lv_obj_t *g_muteLabel = nullptr;
-uint32_t g_volTouchedAt = 0, g_volSentAt = 0;
-bool g_volDirty = false;
+// Volume popup (tap the volume value): one row per output of the zone, each with its own slider
+// (or - / + for an incremental output) and its own mute, as the music server's app does for a
+// group. Offset popup (long press on the lyrics): -/+ 250 ms, applied at once on screen, saved to
+// the companion after a short pause.
+struct VolRow {
+    String id;
+    lv_obj_t *row = nullptr, *name = nullptr, *value = nullptr, *slider = nullptr, *mute = nullptr;
+    uint32_t touchedAt = 0, sentAt = 0;
+    bool dirty = false;
+};
+lv_obj_t *g_volPopup = nullptr, *g_volBox = nullptr, *g_volTitle = nullptr, *g_volList = nullptr, *g_volDone = nullptr;
+std::vector<VolRow> g_volRows;   // rebuilt when the zone's outputs change
 lv_obj_t *g_offPopup = nullptr, *g_offValue = nullptr;
 int32_t g_offsetLocal = 0;
 uint32_t g_offsetChangedAt = 0;
@@ -623,16 +630,10 @@ void updateControls() {
     lv_obj_set_state(g_btnPrev, LV_STATE_DISABLED, !track || !g_s.canPrevious);
     lv_obj_set_state(g_btnNext, LV_STATE_DISABLED, !track || !g_s.canNext);
 
-    const net::OutputInfo *vol = nullptr;
-    for (const net::OutputInfo &o : g_s.outputs)
-        if (o.volumeType.length()) { vol = &o; break; }
+    bool vol = volview::followed(g_s.outputs) >= 0;
     lv_obj_set_state(g_btnVolDown, LV_STATE_DISABLED, !vol);
     lv_obj_set_state(g_btnVolUp, LV_STATE_DISABLED, !vol);
-    char buf[24] = "";
-    if (vol && vol->muted) snprintf(buf, sizeof buf, "muted");
-    else if (vol && vol->volumeType == "db") snprintf(buf, sizeof buf, "%.1f dB", vol->value);
-    else if (vol && vol->volumeType == "number") snprintf(buf, sizeof buf, "%.0f", vol->value);
-    setText(g_volLabel, buf);
+    setText(g_volLabel, volview::barText(g_s.outputs).c_str());
 }
 
 const int CV_COVER_X = X(40), CV_COVER_Y = Y(56);
@@ -876,67 +877,165 @@ lv_obj_t *fullScreen(lv_opa_t opa) {
     return o;
 }
 
-const net::OutputInfo *volumeOutput() {
+// The popup's rows follow the zone's outputs: one row each, with a slider for an absolute volume
+// ("number" / "db") or - / + for an incremental one, its value, and its own mute. One output gives
+// the box its usual height; a group grows it, and past three rows the list scrolls.
+const int VOL_ROW_H = 96, VOL_HEAD_H = 60, VOL_FOOT_H = 64, VOL_ROWS_SHOWN = 3;
+
+const net::OutputInfo *outputById(const String &id) {
     for (const net::OutputInfo &o : g_s.outputs)
-        if (o.volumeType == "number" || o.volumeType == "db") return &o;
+        if (o.id == id) return &o;
     return nullptr;
 }
 
-String volumeText(float v, const net::OutputInfo &o) {
-    char buf[24];
-    if (o.volumeType == "db") snprintf(buf, sizeof buf, "%.1f dB", v);
-    else snprintf(buf, sizeof buf, "%.0f", v);
-    return buf;
+void sendRowVolume(VolRow &r, bool released) {
+    const net::OutputInfo *o = outputById(r.id);
+    if (!o || !r.slider) return;
+    r.touchedAt = millis();
+    float v = volview::sliderToVolume(*o, lv_slider_get_value(r.slider));
+    setText(r.value, volview::text(v, *o).c_str());
+    if (released || millis() - r.sentAt >= 250) {   // at most 4 requests a second while dragging
+        r.sentAt = millis();
+        r.dirty = false;
+        if (live()) net::volumeSet(v, r.id.c_str());
+    } else {
+        r.dirty = true;
+    }
 }
 
-float sliderToVolume(const net::OutputInfo &o) {
-    float step = o.step > 0 ? o.step : 1;
-    return o.min + lv_slider_get_value(g_volSlider) * step;
+void onVolRowSlider(lv_event_t *e) {
+    VolRow &r = g_volRows[(intptr_t)lv_event_get_user_data(e)];
+    sendRowVolume(r, lv_event_get_code(e) == LV_EVENT_RELEASED);
+}
+
+void onVolRowStep(lv_event_t *e) {
+    intptr_t v = (intptr_t)lv_event_get_user_data(e);   // row * 2 + (up ? 1 : 0)
+    VolRow &r = g_volRows[v >> 1];
+    if (live()) net::volumeStep((v & 1) ? +1 : -1, r.id.c_str());
+}
+
+void onVolRowMute(lv_event_t *e) {
+    VolRow &r = g_volRows[(intptr_t)lv_event_get_user_data(e)];
+    const net::OutputInfo *o = outputById(r.id);
+    if (o && live()) net::mute(!o->muted, r.id.c_str());
+}
+
+// A small round button in a row: - / + of an incremental output, and every row's mute.
+lv_obj_t *rowButton(lv_obj_t *parent, const char *symbol, void (*cb)(lv_event_t *), intptr_t data) {
+    lv_obj_t *b = lv_button_create(parent);
+    lv_obj_set_size(b, S(52), S(52));
+    lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(0x2C2C30), 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(COL_ACCENT), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(b, lv_color_hex(COL_ACCENT), LV_STATE_CHECKED);
+    lv_obj_t *l = label(b, fonts::ui20, COL_TEXT);
+    setText(l, symbol);
+    lv_obj_center(l);
+    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, (void *)data);
+    return b;
+}
+
+void buildVolumeRows() {
+    for (VolRow &r : g_volRows) lv_obj_delete(r.row);
+    g_volRows.clear();
+    int n = 0;
+    for (const net::OutputInfo &o : g_s.outputs) if (volview::hasVolume(o)) n++;
+    int shown = n < VOL_ROWS_SHOWN ? n : VOL_ROWS_SHOWN;
+    int boxH = VOL_HEAD_H + VOL_ROW_H * (shown ? shown : 1) + VOL_FOOT_H;   // 220 for one output
+    // One output: its row is the whole box, so the value, slider and buttons sit where they
+    // always did; a group stacks a row per output under the title.
+    bool one = n == 1;
+    int rowH = one ? boxH : VOL_ROW_H;
+    lv_obj_set_height(g_volBox, Y(boxH));
+    lv_obj_set_size(g_volList, X(680), one ? Y(boxH) : Y(VOL_ROW_H * shown));
+    lv_obj_set_pos(g_volList, 0, one ? 0 : Y(VOL_HEAD_H));
+    for (const net::OutputInfo &o : g_s.outputs) {
+        if (!volview::hasVolume(o)) continue;
+        intptr_t i = g_volRows.size();
+        VolRow r;
+        r.id = o.id;
+        r.row = lv_obj_create(g_volList);
+        lv_obj_remove_style_all(r.row);
+        lv_obj_set_size(r.row, X(680), Y(rowH));
+        lv_obj_set_scrollable(r.row, false);
+        lv_obj_set_clickable(r.row, false);   // the title and the buttons under it stay reachable
+        if (n > 1) {   // alone, the title already names the output
+            r.name = label(r.row, fonts::ui16, COL_MID);
+            lv_obj_set_width(r.name, X(300));
+            lv_label_set_long_mode(r.name, LV_LABEL_LONG_MODE_DOTS);
+            lv_obj_set_pos(r.name, X(28), Y(4));
+            setText(r.name, o.name.c_str());
+        }
+        r.value = label(r.row, n > 1 ? fonts::ui20 : fonts::lyricsOther, COL_TEXT);
+        lv_obj_set_width(r.value, X(160));
+        lv_obj_set_style_text_align(r.value, LV_TEXT_ALIGN_RIGHT, 0);
+        lv_obj_align(r.value, LV_ALIGN_TOP_RIGHT, -X(28), one ? Y(14) : Y(2));
+        if (volview::hasAbsolute(o)) {
+            r.slider = lv_slider_create(r.row);
+            lv_obj_set_size(r.slider, one ? X(600) : X(520), S(22));
+            if (one) lv_obj_align(r.slider, LV_ALIGN_TOP_MID, 0, Y(90));
+            else lv_obj_align(r.slider, LV_ALIGN_LEFT_MID, X(40), Y(12));
+            lv_obj_set_style_bg_color(r.slider, lv_color_hex(COL_ACCENT), LV_PART_INDICATOR);
+            lv_obj_set_style_bg_color(r.slider, lv_color_hex(COL_TEXT), LV_PART_KNOB);
+            lv_obj_set_style_pad_all(r.slider, S(10), LV_PART_KNOB);
+            lv_slider_set_range(r.slider, 0, volview::sliderMax(o));
+            lv_obj_add_event_cb(r.slider, onVolRowSlider, LV_EVENT_VALUE_CHANGED, (void *)i);
+            lv_obj_add_event_cb(r.slider, onVolRowSlider, LV_EVENT_RELEASED, (void *)i);
+        } else {
+            lv_obj_t *down = rowButton(r.row, LV_SYMBOL_MINUS, onVolRowStep, i * 2);
+            lv_obj_t *up = rowButton(r.row, LV_SYMBOL_PLUS, onVolRowStep, i * 2 + 1);
+            if (one) {
+                lv_obj_align(down, LV_ALIGN_TOP_MID, -X(40), Y(80));
+                lv_obj_align(up, LV_ALIGN_TOP_MID, X(40), Y(80));
+            } else {
+                lv_obj_align(down, LV_ALIGN_LEFT_MID, X(40), Y(12));
+                lv_obj_align(up, LV_ALIGN_LEFT_MID, X(112), Y(12));
+            }
+        }
+        if (n > 1) {
+            r.mute = rowButton(r.row, LV_SYMBOL_MUTE, onVolRowMute, i);
+            lv_obj_align(r.mute, LV_ALIGN_RIGHT_MID, -X(28), Y(12));
+        }
+        g_volRows.push_back(r);
+    }
+    // The single-output popup keeps its Mute text button bottom-left, beside Done.
+    setHidden(lv_obj_get_child(g_volBox, 2), n != 1);
+}
+
+bool volumeRowsStale() {
+    size_t k = 0;
+    for (const net::OutputInfo &o : g_s.outputs) {
+        if (!volview::hasVolume(o)) continue;
+        if (k >= g_volRows.size() || g_volRows[k].id != o.id) return true;
+        k++;
+    }
+    return k != g_volRows.size();
 }
 
 void syncVolumePopup() {
     if (isHidden(g_volPopup)) return;
-    const net::OutputInfo *o = volumeOutput();
-    bool any = false;
-    for (const net::OutputInfo &x : g_s.outputs) any |= x.volumeType.length() > 0;
-    if (!any) {
+    if (volview::followed(g_s.outputs) < 0) {
         setHidden(g_volPopup, true);
         return;
     }
-    bool muted = false;
-    for (const net::OutputInfo &x : g_s.outputs)
-        if (x.volumeType.length() && x.muted) muted = true;
-    setText(g_muteLabel, muted ? LV_SYMBOL_VOLUME_MAX "  Unmute" : LV_SYMBOL_MUTE "  Mute");
-    setHidden(g_volSlider, !o);
-    setText(g_volTitle, o ? ("Volume  -  " + o->name).c_str() : "Volume (this zone only has - / +)");
-    if (!o) {
-        setText(g_volValue, "");
-        return;
+    if (volumeRowsStale()) buildVolumeRows();
+    bool one = g_volRows.size() == 1;
+    const net::OutputInfo *first = one ? outputById(g_volRows[0].id) : nullptr;
+    setText(g_volTitle, one && first ? ("Volume  -  " + first->name).c_str() : ("Volume  -  " + g_s.zoneName).c_str());
+    for (VolRow &r : g_volRows) {
+        const net::OutputInfo *o = outputById(r.id);
+        if (!o) continue;
+        if (r.mute) lv_obj_set_state(r.mute, LV_STATE_CHECKED, o->muted);
+        // Don't fight the finger: follow the zone only when the user is not adjusting it.
+        bool touching = r.slider && (lv_obj_has_state(r.slider, LV_STATE_PRESSED) || millis() - r.touchedAt < 1500);
+        if (touching) continue;
+        if (r.slider) lv_slider_set_value(r.slider, volview::sliderPos(*o), LV_ANIM_OFF);
+        setText(r.value, o->muted ? "muted" : volview::hasAbsolute(*o) ? volview::text(o->value, *o).c_str() : "");
     }
-    float step = o->step > 0 ? o->step : 1;
-    int32_t n = (int32_t)lroundf((o->max - o->min) / step);
-    if (lv_slider_get_max_value(g_volSlider) != n) lv_slider_set_range(g_volSlider, 0, n);
-    // Don't fight the finger: follow the zone only when the user is not adjusting it.
-    bool touching = lv_obj_has_state(g_volSlider, LV_STATE_PRESSED) || millis() - g_volTouchedAt < 1500;
-    if (!touching) {
-        lv_slider_set_value(g_volSlider, (int32_t)lroundf((o->value - o->min) / step), LV_ANIM_OFF);
-        setText(g_volValue, (muted ? String("muted") : volumeText(o->value, *o)).c_str());
-    }
-}
-
-void onVolSlider(lv_event_t *e) {
-    const net::OutputInfo *o = volumeOutput();
-    if (!o) return;
-    g_volTouchedAt = millis();
-    float v = sliderToVolume(*o);
-    setText(g_volValue, volumeText(v, *o).c_str());
-    bool released = lv_event_get_code(e) == LV_EVENT_RELEASED;
-    if (released || millis() - g_volSentAt >= 250) {   // at most 4 requests a second while dragging
-        g_volSentAt = millis();
-        g_volDirty = false;
-        if (live()) net::volumeSet(v);
-    } else {
-        g_volDirty = true;
+    if (one && first) {   // the text Mute button of the single-output popup
+        lv_obj_t *mute = lv_obj_get_child(g_volBox, 2);
+        setText(lv_obj_get_child(mute, 0), first->muted ? LV_SYMBOL_VOLUME_MAX "  Unmute" : LV_SYMBOL_MUTE "  Mute");
     }
 }
 
@@ -958,34 +1057,25 @@ lv_obj_t *popupBox(int h) {
 }
 
 void buildVolumePopup() {
-    lv_obj_t *box = popupBox(220);
-    g_volPopup = lv_obj_get_parent(box);
-    g_volTitle = label(box, fonts::ui20, COL_MID);
+    g_volBox = popupBox(VOL_HEAD_H + VOL_ROW_H + VOL_FOOT_H);   // 220: one output
+    g_volPopup = lv_obj_get_parent(g_volBox);
+    g_volTitle = label(g_volBox, fonts::ui20, COL_MID);   // child 0
     lv_obj_set_width(g_volTitle, X(460));
     lv_label_set_long_mode(g_volTitle, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_pos(g_volTitle, X(28), Y(22));
-    g_volValue = label(box, fonts::lyricsOther, COL_TEXT);
-    lv_obj_set_width(g_volValue, X(160));
-    lv_obj_set_style_text_align(g_volValue, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_align(g_volValue, LV_ALIGN_TOP_RIGHT, -X(28), Y(14));
-    g_volSlider = lv_slider_create(box);
-    lv_obj_set_size(g_volSlider, X(600), S(22));
-    lv_obj_align(g_volSlider, LV_ALIGN_TOP_MID, 0, Y(90));
-    lv_obj_set_style_bg_color(g_volSlider, lv_color_hex(COL_ACCENT), LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(g_volSlider, lv_color_hex(COL_TEXT), LV_PART_KNOB);
-    lv_obj_set_style_pad_all(g_volSlider, S(10), LV_PART_KNOB);
-    lv_obj_add_event_cb(g_volSlider, onVolSlider, LV_EVENT_VALUE_CHANGED, nullptr);
-    lv_obj_add_event_cb(g_volSlider, onVolSlider, LV_EVENT_RELEASED, nullptr);
-    lv_obj_t *mute = textButton(box, "Mute", 0x232326, [](lv_event_t *) {
-        bool muted = false;
-        for (const net::OutputInfo &x : g_s.outputs)
-            if (x.volumeType.length() && x.muted) muted = true;
-        if (live()) net::mute(!muted);
+    g_volList = lv_obj_create(g_volBox);   // child 1: the rows, scrolling past three
+    lv_obj_remove_style_all(g_volList);
+    lv_obj_set_scroll_dir(g_volList, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(g_volList, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_set_flex_flow(g_volList, LV_FLEX_FLOW_COLUMN);
+    lv_obj_t *mute = textButton(g_volBox, "Mute", 0x232326, [](lv_event_t *) {   // child 2
+        if (g_volRows.size() != 1) return;
+        const net::OutputInfo *o = outputById(g_volRows[0].id);
+        if (o && live()) net::mute(!o->muted, o->id.c_str());
     });
-    g_muteLabel = lv_obj_get_child(mute, 0);
     lv_obj_align(mute, LV_ALIGN_BOTTOM_LEFT, X(28), -Y(20));
-    lv_obj_t *done = textButton(box, "Done", COL_PRIMARY, [](lv_event_t *) { setHidden(g_volPopup, true); });
-    lv_obj_align(done, LV_ALIGN_BOTTOM_RIGHT, -X(28), -Y(20));
+    g_volDone = textButton(g_volBox, "Done", COL_PRIMARY, [](lv_event_t *) { setHidden(g_volPopup, true); });
+    lv_obj_align(g_volDone, LV_ALIGN_BOTTOM_RIGHT, -X(28), -Y(20));
 }
 
 int32_t effectiveOffset() {
@@ -1049,12 +1139,8 @@ void onLongPress(lv_event_t *) {
 
 // Sends the pending volume drag and the offset once the user paused.
 void tickPopups(uint32_t now) {
-    if (g_volDirty && now - g_volSentAt >= 250) {
-        const net::OutputInfo *o = volumeOutput();
-        g_volDirty = false;
-        g_volSentAt = now;
-        if (o && live()) net::volumeSet(sliderToVolume(*o));
-    }
+    for (VolRow &r : g_volRows)
+        if (r.dirty && now - r.sentAt >= 250) sendRowVolume(r, true);
     if (g_offsetPending && now - g_offsetChangedAt >= 800) {
         g_offsetPending = false;
         if (g_offsetTrack == trackKey() && live()) net::setOffset(g_offsetLocal);
@@ -1844,6 +1930,7 @@ void demoSlide(int percent) {
 
 bool showcase(const String &what) {
     if (what == "none") {
+        showcase::groupVolume(false);
         settingsui::close();
         wifiui::close();
         if (board::HAS_LIBRARY) libui::close();
@@ -1881,7 +1968,9 @@ bool showcase(const String &what) {
         o.latest = FW_VERSION;
         settingsui::refresh(g_s, o);
     } else if (what == "colours") settingsui::showColourTest();
-    else if (what == "volume") {
+    else if (what == "volume" || what == "volume-group") {
+        showcase::groupVolume(what == "volume-group");
+        loadShowcase();
         setHidden(g_volPopup, false);
         syncVolumePopup();
     } else if (what == "offset") {

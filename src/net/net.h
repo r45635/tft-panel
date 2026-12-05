@@ -205,10 +205,10 @@ void pause(bool on);         // hold all network calls (used while dumping a scr
 // User commands, queued to the net task (never blocks the UI). Always sent with the
 // followed zone_id; never POST /api/roon/active-zone (global to the companion).
 void control(const char *action);   // "playpause" | "next" | "previous" | "play" | "pause"
-void volumeStep(int direction);      // +1 / -1 on every output of the zone
+void volumeStep(int direction, const char *outputId = nullptr);   // +1 / -1, one step in each output's own scale: every output of the zone, or one
 void selectZone(const String &zoneId);   // pin a zone; empty = follow the playing zone
-void volumeSet(float value);         // absolute, on the zone's first output with a volume
-void mute(bool on);                  // every output of the zone
+void volumeSet(float value, const char *outputId = nullptr);      // absolute, on one output (default: the zone's first with a slider)
+void mute(bool on, const char *outputId = nullptr);               // every output of the zone, or one
 // Saves the current track's lyrics offset in the companion (> 0 = lyrics later).
 void setOffset(int32_t ms);
 void seek(int32_t ms);   // absolute position in the followed zone; the clock shows it at once

@@ -339,7 +339,8 @@ contributor's fork) gave way to `tft-core-client` `v0.1.2`, already on `main`: t
 the registration fix. The symbol fonts were regenerated with `AUDIO` added; the glyph data is
 byte-identical to his.
 - [x] 56 host tests (`test/test_queue`, `test/test_zone_group` new), three boards, the simulator
-      (`queue`, `zones`, `controls` at both sizes). Flash: **+23,328 B** on the CrowPanel
+      (`queue`, `zones`, `controls` at both sizes). Flash: **+23,328 B** on the CrowPanel, then
+      **+3,200 B** for the group volume (1,968,304 B, 63,312 B left)
       (1,941,776 → 1,965,104 B, 66,512 B left).
 - [x] VIEWE, direct mode (2026-12-04): the note button opens the Denon's queue, *Now playing* and
       *Up next* with covers, scrolls and closes; no `[queue]` error, internal heap 197 KB (min 135)
@@ -347,6 +348,17 @@ byte-identical to his.
 - [ ] The rest of `docs/HARDWARE_TEST.md` "Queue and zone grouping", direct mode (no companion with
       the music server enabled at home): playing from the queue and grouping real zones change what
       is heard, so with the owner, when nobody is listening.
+- [x] Found on the first real group (Denon 150 R + Denon Home 250, 2026-12-04): the server
+      renames a zone it groups or splits, so the followed zone seemed to vanish and the panel fell
+      back to whatever played. It now follows the zone that holds its outputs, and moves the pin.
+- [x] Volume in a group, decided the same evening: as the server's own app. The popup shows one
+      row per output - its name, its value in its own unit, its own slider (or - / + for an
+      incremental output) and its own mute; past three rows it scrolls. The bar's - / + still step
+      every output in its own scale; the bar's number is the followed output's, with `+N` for the
+      others, and *muted* only for that one. `ui::volview` (`src/app/volume_view.h`, 5 host
+      tests) decides the texts and the slider scale; the commands carry the output id in
+      `Command::arg` (empty = every output, as before). The one-output popup draws pixel for
+      pixel as before (`volume` in the simulator); `volume-group` is the new showcase screen.
 - Cosmetic: on the CrowPanel the extra button leaves the zone button less room; a name like
   *Living Room* is cut, *Denon 150 R* fits.
 

@@ -283,17 +283,17 @@ void CompanionSource::command(const Command &c) {
         if (r.code != 200) commandFailed("Seek", r);
     } else if (c.type == CmdType::VolumeSet) {
         for (const OutputInfo &o : outputs) {
-            if (o.volumeType != "number" && o.volumeType != "db") continue;
+            if (!forOutput(c, o) || (o.volumeType != "number" && o.volumeType != "db")) continue;
             body["output_id"] = o.id;
             body["how"] = "absolute";
             body["value"] = c.value;
             HttpResult r = request("/api/roon/volume", &body, resp, 4000);
             if (r.code != 200) commandFailed("Volume " + o.name, r);
-            break;   // the slider follows the first output with an absolute volume
+            break;   // one output: the named one, else the first with an absolute volume
         }
     } else if (c.type == CmdType::Mute) {
         for (const OutputInfo &o : outputs) {
-            if (!o.volumeType.length()) continue;
+            if (!forOutput(c, o) || !o.volumeType.length()) continue;
             body.clear();
             body["output_id"] = o.id;
             body["how"] = c.direction ? "mute" : "unmute";
@@ -320,7 +320,7 @@ void CompanionSource::command(const Command &c) {
     } else {
         int sent = 0;
         for (const OutputInfo &o : outputs) {
-            if (!o.volumeType.length()) continue;
+            if (!forOutput(c, o) || !o.volumeType.length()) continue;
             body.clear();
             body["output_id"] = o.id;
             body["how"] = "relative_step";
