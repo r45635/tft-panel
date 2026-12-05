@@ -758,10 +758,20 @@ void sleepSetLevels(float level) {
     }
 }
 
-// CmdType::SleepTimer: value = minutes (0 = cancel), direction = finish the song first.
+// CmdType::SleepTimer: value = minutes (0 = cancel), direction = finish the song first;
+// arg "extend" = add `value` minutes to the running timer.
 void runSleepTimer(const Command &c, uint32_t now) {
     uint32_t minutes = (uint32_t)c.value;
-    if (minutes) {
+    if (!strcmp(c.arg, "extend")) {
+        if (!g_sleep.active() || g_sleep.paused) {
+            Serial.println("[sleep] nothing to extend");
+            return;
+        }
+        if (g_sleep.extend(now, minutes).action == sleeptimer::Action::Restore) sleepSetLevels(1);
+        g_sleepLevels.clear();
+        Serial.printf("[sleep] %u min more: pause in %u min\n", (unsigned)minutes,
+                      (unsigned)((g_sleep.remainingMs(now) + 59999) / 60000));
+    } else if (minutes) {
         if (g_sleep.fading) sleepSetLevels(1);
         g_sleep.start(now, minutes, c.direction != 0);
         g_sleepLevels.clear();
@@ -1206,6 +1216,7 @@ void mute(bool on, const char *outputId) { enqueue(CmdType::Mute, outputId, on ?
 void sleepTimer(uint32_t minutes, bool finishSong) {
     enqueue(CmdType::SleepTimer, nullptr, finishSong ? 1 : 0, (float)minutes);
 }
+void sleepExtend(uint32_t minutes) { enqueue(CmdType::SleepTimer, "extend", 0, (float)minutes); }
 void setOffset(int32_t ms) { enqueue(CmdType::Offset, nullptr, 0, (float)ms); }
 void seek(int32_t ms) { enqueue(CmdType::Seek, nullptr, 0, (float)ms); }
 void library(LibOp op, int index, const String &text) {

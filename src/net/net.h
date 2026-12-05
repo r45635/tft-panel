@@ -229,6 +229,7 @@ void mute(bool on, const char *outputId = nullptr);               // every outpu
 // Sleep timer: pause the followed zone in `minutes` (0 = cancel), at once or once the song playing
 // then ends; the volume eases down over the last 30 s and comes back after the pause.
 void sleepTimer(uint32_t minutes, bool finishSong);
+void sleepExtend(uint32_t minutes);   // more time on the running timer (undoes a fade under way)
 // Saves the current track's lyrics offset in the companion (> 0 = lyrics later).
 void setOffset(int32_t ms);
 void seek(int32_t ms);   // absolute position in the followed zone; the clock shows it at once

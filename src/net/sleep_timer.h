@@ -54,6 +54,21 @@ struct Timer {
         return {wasFading ? Action::Restore : Action::None, 1};
     }
 
+    // "+15 min" from the header: more time, from the planned end or from now if that end has
+    // passed (waiting for the song, or already fading). A fade under way is undone (Restore).
+    // Too late once the pause went out.
+    Step extend(uint32_t now, uint32_t minutes) {
+        if (!endsAt || paused) return {};
+        bool restore = fading;
+        uint32_t base = waitingSongEnd || (int32_t)(endsAt - now) <= 0 ? now : endsAt;
+        endsAt = base + minutes * 60000u;
+        if (!endsAt) endsAt = 1;
+        waitingSongEnd = false;
+        songAtEnd = "";
+        fading = false;
+        return {restore ? Action::Restore : Action::None, 1};
+    }
+
     // Minutes left before the pause is due (rounded up), 0 when it is waiting for the song's end.
     uint32_t remainingMs(uint32_t now) const {
         if (!endsAt || waitingSongEnd) return 0;

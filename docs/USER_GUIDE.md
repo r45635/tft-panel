@@ -191,8 +191,12 @@ play/pause, next, volume − / +, settings.
 - **Sleep timer**: in Settings (or hold the play/pause button), *Sleep timer* pauses the music in
   15 to 90 minutes. With *Let the song finish first* on, the song playing when the time is up plays
   to its end. The volume eases down over the last 30 seconds, on every speaker of the zone, and
-  comes back to where it was once the music is paused, so the morning does not start loud. The
-  zone name in the corner says *pause in N min* while it runs; choosing *Off* cancels it.
+  comes back to where it was once the music is paused, so the morning does not start loud, and the
+  screen goes dark with the music (a touch wakes it). A reminder at the top right says *Pause in N
+  min* while it runs: **tap it for 15 more minutes** (during the fade too: the volume comes back).
+  Choosing *Off* cancels it.
+
+  ![Sleep timer reminder](images/sleep-timer.png)
 
 - **Lyrics timing**: if the lyrics run early or late for a song, **press and hold** the lyrics,
   then *Earlier* / *Later* (by 0.25 s) or *Reset*. It is saved for that song.

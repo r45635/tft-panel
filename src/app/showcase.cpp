@@ -88,6 +88,8 @@ cover::Cover g_cover;   // built once (generated art + the normal cover pipeline
 
 bool g_groupVolume = false;
 void groupVolume(bool on) { g_groupVolume = on; }
+bool g_sleepTimer = false;
+void sleepTimer(bool on) { g_sleepTimer = on; }
 
 net::Snapshot make(int32_t positionMs) {
     net::Snapshot s;
@@ -125,6 +127,11 @@ net::Snapshot make(int32_t positionMs) {
         amp.muted = true;
         s.outputs.push_back(amp);
         s.zoneName = "Living Room + 1";
+    }
+    if (g_sleepTimer) {
+        s.sleepSet = true;
+        s.sleepFinishSong = true;
+        s.sleepEndsAtMs = millis() + 23 * 60000u - 30000u;   // reads "23 min"
     }
     auto zones = std::make_shared<std::vector<net::ZoneInfo>>();
     zones->push_back({"zone-living", "Living Room", "playing", "Neon Autumn", "The Demo Lights"});

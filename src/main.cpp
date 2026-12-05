@@ -161,7 +161,7 @@ void help() {
     Serial.println("[cmd] status | portal | wifi <ssid> [password] | forget-wifi | companion <http://host:port>|auto");
     Serial.println("[cmd] source auto|companion|direct | server <host:port>|auto | lyrics auto|<url>|none | lyrics-token <t>|none | forget-pairing");
     Serial.println("[cmd] weather <town>|none | news <rss url>|none");
-    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
+    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
 }
 
 // Development console on the USB serial port (115200).
@@ -275,6 +275,9 @@ void handleCommand(String line) {
         if (arg == "off") {
             net::sleepTimer(0, false);
             Serial.println("[cmd] timer off requested");
+        } else if (arg.startsWith("+") && isNumber(arg.substring(1)) && arg.substring(1).toInt() >= 1) {
+            net::sleepExtend((uint32_t)arg.substring(1).toInt());
+            Serial.println("[cmd] timer extension requested");
         } else if (!isNumber(minutes) || minutes.toInt() < 1 || minutes.toInt() > 24 * 60) {
             Serial.println("[cmd] timer takes 1-1440 minutes, optionally followed by now or song, or off");
         } else {
