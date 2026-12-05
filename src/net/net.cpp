@@ -495,8 +495,12 @@ void currentTrack(String &title, String &artist, String &album, uint32_t *durati
     xSemaphoreGive(g_lock);
 }
 
-// The outputs of the zone followed last, to find it again once a group change renames it.
+#if BOARD_HAS_GROUPING
+// The outputs of the zone followed last, to find it again once a group change renames it, and
+// whether that zone was the pinned one (only then does the pin move with it).
 std::vector<String> g_followedOutputs;
+bool g_followedWasPinned = false;
+#endif
 
 // Picks the zone to follow: the pinned one if it exists, else keep the current zone
 // while it plays, else the first playing zone, else the first with a track, else the first.
@@ -515,13 +519,15 @@ bool publishZones(std::shared_ptr<std::vector<ZoneInfo>> zones) {
         if (!firstLoaded && z.title.length()) firstLoaded = &z;
     }
     bool isPinned = chosen != nullptr;
+#if BOARD_HAS_GROUPING
     // The followed zone was grouped or split: its id is gone, its outputs moved to another zone.
-    // Follow them there (and keep the pin on it) instead of falling back to some other zone.
+    // Follow them there instead of falling back to some other zone; the pin moves with it only
+    // if the zone that vanished was the pinned one (a pin on a zone that is simply offline stays).
     if (!chosen && !cur && g_followedOutputs.size()) {
         int i = group::successor(g_followedOutputs, *zones);
         if (i >= 0) {
             const ZoneInfo &z = (*zones)[i];
-            if (pinned.length()) {
+            if (pinned.length() && g_followedWasPinned) {
                 Serial.printf("[net] pinned zone regrouped: now \"%s\"\n", z.name.c_str());
                 settings::setZone(z.id);
                 pinned = z.id;
@@ -530,6 +536,7 @@ bool publishZones(std::shared_ptr<std::vector<ZoneInfo>> zones) {
             chosen = &z;
         }
     }
+#endif
     if (!chosen && cur && cur->state == "playing") chosen = cur;
     if (!chosen) chosen = firstPlaying;
     if (!chosen) chosen = cur;
@@ -542,7 +549,10 @@ bool publishZones(std::shared_ptr<std::vector<ZoneInfo>> zones) {
         Serial.printf("[net] WARNING: pinned zone %s not found, following another zone\n", pinned.c_str());
     }
 
+#if BOARD_HAS_GROUPING
     g_followedOutputs = chosen->outputIds;
+    g_followedWasPinned = isPinned;
+#endif
     String id = chosen->id, name = chosen->name;
     if (id != current) Serial.printf("[net] following zone \"%s\"%s\n", name.c_str(), isPinned ? " (pinned)" : "");
     update([&](Snapshot &s) {
@@ -723,17 +733,16 @@ sleeptimer::Timer g_sleep;
 struct Kept { String id, type; float value, min; };
 std::vector<Kept> g_sleepLevels;
 uint32_t g_sleepFadeSentAt = 0;
-uint32_t g_sleepSetMinutes = 0;   // a start asked from another task
-bool g_sleepSetSong = false, g_sleepRequest = false, g_sleepCancel = false;
 
 void publishSleep() {
     uint32_t ends = g_sleep.endsAt;
     bool waits = g_sleep.waitingSongEnd;
-    bool song = g_sleep.finishSong;
+    bool song = g_sleep.finishSong, pausing = g_sleep.paused;
     update([&](Snapshot &s) {
         s.sleepSet = g_sleep.active();
-        s.sleepEndsAtMs = waits ? 0 : ends;
+        s.sleepEndsAtMs = waits || pausing ? 0 : ends;
         s.sleepWaitsSong = waits;
+        s.sleepPausing = pausing;
         s.sleepFinishSong = song;
     });
 }
@@ -749,22 +758,23 @@ void sleepSetLevels(float level) {
     }
 }
 
-void tickSleep(uint32_t now) {
-    if (g_sleepRequest) {
-        g_sleepRequest = false;
+// CmdType::SleepTimer: value = minutes (0 = cancel), direction = finish the song first.
+void runSleepTimer(const Command &c, uint32_t now) {
+    uint32_t minutes = (uint32_t)c.value;
+    if (minutes) {
         if (g_sleep.fading) sleepSetLevels(1);
-        g_sleep.start(now, g_sleepSetMinutes, g_sleepSetSong);
+        g_sleep.start(now, minutes, c.direction != 0);
         g_sleepLevels.clear();
-        Serial.printf("[sleep] pause in %u min%s\n", (unsigned)g_sleepSetMinutes, g_sleepSetSong ? ", after the song playing then" : "");
-        publishSleep();
-    }
-    if (g_sleepCancel) {
-        g_sleepCancel = false;
+        Serial.printf("[sleep] pause in %u min%s\n", (unsigned)minutes, c.direction ? ", after the song playing then" : "");
+    } else {
         if (g_sleep.cancel().action == sleeptimer::Action::Restore) sleepSetLevels(1);
         g_sleepLevels.clear();
         Serial.println("[sleep] timer off");
-        publishSleep();
     }
+    publishSleep();
+}
+
+void tickSleep(uint32_t now) {
     if (!g_sleep.active()) return;
     xSemaphoreTake(g_lock, portMAX_DELAY);
     bool playing = g_snap.playing();
@@ -772,7 +782,7 @@ void tickSleep(uint32_t now) {
     uint32_t dur = g_snap.durationMs;
     std::vector<OutputInfo> outputs = g_snap.outputs;
     xSemaphoreGive(g_lock);
-    bool wasWaiting = g_sleep.waitingSongEnd;
+    bool wasWaiting = g_sleep.waitingSongEnd, wasPaused = g_sleep.paused;
     sleeptimer::Step st = g_sleep.tick(now, playing, g_trackKey, pos, dur);
     switch (st.action) {
         case sleeptimer::Action::Fade:
@@ -786,6 +796,7 @@ void tickSleep(uint32_t now) {
             break;
         case sleeptimer::Action::Pause: {
             Serial.println("[sleep] time is up: pausing");
+            publishSleep();   // the count-down is over: the screen says "pausing"
             Command c{};
             c.type = CmdType::Control;
             strlcpy(c.arg, "pause", sizeof c.arg);
@@ -798,7 +809,7 @@ void tickSleep(uint32_t now) {
             g_sleepLevels.clear();
             break;
         case sleeptimer::Action::None:
-            if (!g_sleep.active()) Serial.println("[sleep] time is up, nothing playing: timer over");
+            if (!g_sleep.active()) Serial.println(wasPaused ? "[sleep] timer over" : "[sleep] time is up, nothing playing: timer over");
             break;
     }
     if (g_sleep.waitingSongEnd && !wasWaiting) Serial.println("[sleep] time is up: pausing after this song");
@@ -822,6 +833,10 @@ void handleCommand(const Command &c) {
         return;
     }
 #endif
+    if (c.type == CmdType::SleepTimer) {
+        runSleepTimer(c, millis());
+        return;
+    }
     if (c.type == CmdType::Zone) {
         settings::setZone(String(c.arg));
         Serial.printf("[net] zone %s\n", c.arg[0] ? c.arg : "auto (follow the playing zone)");
@@ -1188,14 +1203,8 @@ void volumeStep(int direction, const char *outputId) { enqueue(CmdType::Volume, 
 void selectZone(const String &zoneId) { enqueue(CmdType::Zone, zoneId.c_str(), 0); }
 void volumeSet(float value, const char *outputId) { enqueue(CmdType::VolumeSet, outputId, 0, value); }
 void mute(bool on, const char *outputId) { enqueue(CmdType::Mute, outputId, on ? 1 : 0); }
-void sleepTimer(uint32_t minutes, bool finishSong) {   // flags: the net task owns the timer
-    if (minutes) {
-        g_sleepSetMinutes = minutes;
-        g_sleepSetSong = finishSong;
-        g_sleepRequest = true;
-    } else {
-        g_sleepCancel = true;
-    }
+void sleepTimer(uint32_t minutes, bool finishSong) {
+    enqueue(CmdType::SleepTimer, nullptr, finishSong ? 1 : 0, (float)minutes);
 }
 void setOffset(int32_t ms) { enqueue(CmdType::Offset, nullptr, 0, (float)ms); }
 void seek(int32_t ms) { enqueue(CmdType::Seek, nullptr, 0, (float)ms); }

@@ -65,6 +65,14 @@ void test_finishing_the_song_pauses_at_its_very_end_too() {
     TEST_ASSERT_EQUAL((int)Action::Pause, (int)s.action);
 }
 
+// A radio stream never changes track and has no duration: waiting for its end would wait all night.
+void test_a_song_without_an_end_is_paused_at_once() {
+    Timer t;
+    t.start(0, 1, true);
+    TEST_ASSERT_EQUAL((int)Action::None, (int)t.tick(MIN - 1, true, "radio", 5000, 0).action);
+    TEST_ASSERT_EQUAL((int)Action::Pause, (int)t.tick(MIN + 1, true, "radio", 5000, 0).action);
+}
+
 void test_cancelling_restores_only_if_the_fade_began() {
     Timer t;
     t.start(0, 1, false);
@@ -83,6 +91,7 @@ int main() {
     RUN_TEST(test_a_zone_already_paused_ends_the_timer_without_a_pause);
     RUN_TEST(test_finishing_the_song_waits_for_the_next_one);
     RUN_TEST(test_finishing_the_song_pauses_at_its_very_end_too);
+    RUN_TEST(test_a_song_without_an_end_is_paused_at_once);
     RUN_TEST(test_cancelling_restores_only_if_the_fade_began);
     return UNITY_END();
 }

@@ -86,8 +86,10 @@ struct Timer {
             songAtEnd = track;
         }
         if (track != songAtEnd) return finish(now, true);   // the song ended: the next one began
+        // A song with no end to wait for (a radio stream) is paused at once rather than all night.
+        if (!durationMs) return finish(now, true);
         // The last seconds of that song: ease down toward its end.
-        if (durationMs) {
+        {
             int32_t toEnd = (int32_t)durationMs - positionMs;
             if (toEnd <= 0) return finish(now, true);
             if (toEnd <= (int32_t)FADE_MS) {

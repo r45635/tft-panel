@@ -22,6 +22,18 @@
 
 namespace {
 
+// Digits only (a decimal point allowed once): what a console number must look like, since
+// String::toInt() of a typo is 0 and would read as a real request.
+bool isNumber(const String &t) {
+    if (!t.length()) return false;
+    bool dot = false;
+    for (char c : t) {
+        if (c == '.' && !dot) dot = true;
+        else if (c < '0' || c > '9') return false;
+    }
+    return true;
+}
+
 bool g_ok = false;
 bool g_bringup = false;
 String g_line;
@@ -89,9 +101,8 @@ void printStatus() {
                   settings::backdrop(), settings::scroll(), (int)settings::sleepMin(), (int)settings::brightness(),
                   (int)settings::warmth());
     if (s.sleepSet)
-        Serial.printf("[status] sleep timer: %s\n", s.sleepWaitsSong ? "time is up, pausing after this song"
-                                                     : (String("pause in ") + String((s.sleepEndsAtMs - millis() + 59999) / 60000) + " min" +
-                                                        (s.sleepFinishSong ? ", then the song finishes" : "")).c_str());
+        Serial.printf("[status] sleep timer: %s%s\n", s.sleepText(millis()).c_str(),
+                      s.sleepFinishSong && !s.sleepWaitsSong && !s.sleepPausing ? ", then the song finishes" : "");
     time_t now = time(nullptr);
     struct tm lt;
     localtime_r(&now, &lt);
@@ -244,6 +255,8 @@ void handleCommand(String line) {
     } else if (cmd == "volume" && arg.length()) {   // volume <0-100> (percent of each output's range) | - | +
         if (arg == "-" || arg == "+") {
             net::volumeStep(arg == "+" ? 1 : -1);
+        } else if (!isNumber(arg) || arg.toFloat() < 0 || arg.toFloat() > 100) {
+            Serial.println("[cmd] volume takes 0-100 (percent of each output's range), - or +");
         } else {
             float pct = arg.toFloat() / 100.0f;
             for (const net::OutputInfo &o : net::snapshot().outputs)
@@ -254,15 +267,20 @@ void handleCommand(String line) {
                 }
         }
     } else if (cmd == "timer" && arg.length()) {   // timer <min> [now|song] | off
+        String minutes = arg;
+        bool song = settings::timerSong();
+        if (arg.endsWith(" now")) { song = false; minutes = arg.substring(0, arg.length() - 4); }
+        else if (arg.endsWith(" song")) { song = true; minutes = arg.substring(0, arg.length() - 5); }
+        minutes.trim();
         if (arg == "off") {
             net::sleepTimer(0, false);
+            Serial.println("[cmd] timer off requested");
+        } else if (!isNumber(minutes) || minutes.toInt() < 1 || minutes.toInt() > 24 * 60) {
+            Serial.println("[cmd] timer takes 1-1440 minutes, optionally followed by now or song, or off");
         } else {
-            bool song = settings::timerSong();
-            if (arg.endsWith(" now")) song = false;
-            else if (arg.endsWith(" song")) song = true;
-            net::sleepTimer((uint32_t)arg.toInt(), song);
+            net::sleepTimer((uint32_t)minutes.toInt(), song);
+            Serial.println("[cmd] timer requested");
         }
-        Serial.println("[cmd] timer requested");
     } else if (cmd == "ota" && (arg == "check" || arg == "install")) {
         if (arg == "check") ota::requestCheck();
         else ota::requestInstall();

@@ -582,13 +582,19 @@ void refresh(const net::Snapshot &s, const ota::Status &o) {
         if (s.sleepSet != g_timerSet) {   // the console or the timer's end moved it
             g_timerSet = s.sleepSet;
             if (!s.sleepSet) lv_dropdown_set_selected(g_timer, 0);
+            else if (lv_dropdown_get_selected(g_timer) == 0) {   // started elsewhere: show the nearest choice, so Off can stop it
+                int32_t left = (int32_t)(s.sleepEndsAtMs - millis());
+                int minutes = left > 0 ? (left + 59999) / 60000 : 0, best = 1;
+                for (int i = 1; i < 6; i++)
+                    if (abs(TIMER_CHOICES[i] - minutes) < abs(TIMER_CHOICES[best] - minutes)) best = i;
+                lv_dropdown_set_selected(g_timer, best);
+            }
         }
         String sub = "Pauses the music; the volume eases down over the last 30 s.";
         if (s.sleepWaitsSong) sub = "Time is up: pausing once this song ends.";
+        else if (s.sleepPausing) sub = "Pausing now; the volume comes back in a moment.";
         else if (s.sleepSet) {
-            uint32_t left = s.sleepEndsAtMs - millis();
-            sub = "Pausing in " + String((left + 59999) / 60000) + " min" +
-                  (s.sleepFinishSong ? ", then the song playing finishes." : ".");
+            sub = "P" + s.sleepText(millis()).substring(1) + (s.sleepFinishSong ? ", then the song playing finishes." : ".");
         }
         setText(g_timerSub, sub);
     }

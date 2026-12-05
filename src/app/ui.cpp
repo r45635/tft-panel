@@ -1591,8 +1591,7 @@ void applySnapshot() {
     }
 
     String zoneText = g_s.zoneName.length() ? g_s.zoneName + (g_s.zonePinned ? "" : "  (auto)") : String();
-    if (g_s.sleepWaitsSong) zoneText += "   -   pause after this song";
-    else if (g_s.sleepSet) zoneText += "   -   pause in " + String((g_s.sleepEndsAtMs - millis() + 59999) / 60000) + " min";
+    if (g_s.sleepSet) zoneText += "   -   " + g_s.sleepText(millis());
     setText(g_zone, zoneText.c_str());
     bool bad = g_s.phase == net::Phase::WifiFailed || g_s.phase == net::Phase::CompanionError;
     g_errorShown = g_s.commandError.length() && millis() - g_s.commandErrorAt < COMMAND_ERROR_MS;
