@@ -373,7 +373,9 @@ sent every 2 s), the zone is paused, the levels come back 2.5 s later so the mor
 start loud. *Let the song finish first* is a saved preference; the timer itself is not.
 - [x] Host tests, three boards, the simulator (`settings` shows the row). Flash: **+4,720 B** on
       the CrowPanel (1,973,024 B, 58,592 B left).
-- [ ] `docs/HARDWARE_TEST.md` "Sleep timer" on a board.
+- [x] VIEWE (2026-12-04, zone paused for dinner): `timer 1 now` → `status` and the header say
+      *pause in 1 min*; at the minute the timer ends without a pause (case 5), nothing sent.
+- [ ] `docs/HARDWARE_TEST.md` "Sleep timer" cases 1-4 need the zone playing: with the owner.
 
 Two design questions from the review, both decided on 2026-11-18:
 
