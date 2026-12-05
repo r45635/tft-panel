@@ -388,7 +388,8 @@ once the time is up (waiting for the song, or fading — the fade is undone): `T
 more host tests), console `timer +<min>`. When the timer's pause goes out the screen turns off
 with it (even with *Screen off* on never), until a touch or the music playing again. *No light*
 (the owner's "fall asleep without the light", a saved preference `timer_dark`, console `timer
-dark on|off`): while a timer runs, the screen is black 10 s after the last touch.
+dark on|off`): while a timer runs, the screen is black 10 s after the last touch, and once black
+only a touch lights it (the timer's end must not wake anyone).
 - [x] Host tests, the simulator (`show sleep`, `show sleep-page`), three boards.
 - [ ] VIEWE: `HARDWARE_TEST.md` "Sleep timer" cases 1, 4, 6 and 7.
 

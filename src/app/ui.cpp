@@ -69,6 +69,7 @@ constexpr uint32_t SLEEP_DARK_MS = 10000;   // "no light": black this long after
 constexpr int SLEEP_CHOICES_MIN[] = {15, 30, 45, 60, 90};
 // Set when the sleep timer pauses the zone: the screen goes off with the music, until a touch.
 uint32_t g_sleepOffAt = 0, g_touchAt = 0;
+uint32_t g_darkAt = 0;   // "no light" made the screen black: it stays so until a touch
 bool g_sawSleepPausing = false;
 // "Playing" in the brand's own hand: the five bars of the TextFromTrack mark (assets/brand/
 // icon.svg), dancing. A word in 16 px in a corner is not read from a sofa - two panels side by
@@ -2061,9 +2062,16 @@ void tickSleep(uint32_t now) {
     if (offAfter && idle >= offAfter && g_hookedIndev) want = Screen::Off;
     if (g_sleepOffAt && g_hookedIndev) want = Screen::Off;
     // "No light": falling asleep with the music, the screen goes black 10 s after the last touch
-    // for as long as the timer runs; a touch lights it again, then the 10 s start over.
-    if (settings::timerDark() && g_s.sleepSet && !g_demo && g_hookedIndev && now - g_touchAt >= SLEEP_DARK_MS)
-        want = Screen::Off;
+    // while the timer runs, and then only a touch lights it: not the timer's end, not a `timer
+    // off`, not the music starting again - nobody wants to be woken by the screen. After a touch,
+    // 10 s on, it goes black again if the timer still runs.
+    if (!g_darkAt && settings::timerDark() && g_s.sleepSet && !g_demo && g_hookedIndev &&
+        now - g_touchAt >= SLEEP_DARK_MS) {
+        g_darkAt = now ? now : 1;
+        Serial.println("[ui] no light: the screen stays black until a touch");
+    }
+    if (g_darkAt && ((int32_t)(g_touchAt - g_darkAt) > 0 || g_demo || !g_hookedIndev)) g_darkAt = 0;
+    if (g_darkAt) want = Screen::Off;
     if (want == g_screen) return;
     Serial.printf("[ui] screen %s\n", want == Screen::On ? "on" : want == Screen::Dimmed ? "dimmed" : "off");
     if (want == Screen::Off) {

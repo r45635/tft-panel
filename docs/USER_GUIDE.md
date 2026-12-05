@@ -196,8 +196,9 @@ play/pause, next, volume − / +, settings.
   to where it was once the music is paused, so the morning does not start loud; the screen goes
   dark with the music (a touch wakes it). While it runs, the ring in the header shows the minutes
   left and empties as they pass. **No light** is for falling asleep to the music: while the timer
-  runs the screen goes black 10 seconds after the last touch; a touch lights it, and 10 seconds
-  later it is black again. It stays chosen for the next nights.
+  runs the screen goes black 10 seconds after the last touch, and once black only a touch lights it
+  again: not the timer's end, not the music starting again, so it never wakes you. After a touch it
+  goes black again 10 seconds later while the timer still runs. It stays chosen for the next nights.
 
   ![Sleep timer](images/sleep-timer.png)
 
