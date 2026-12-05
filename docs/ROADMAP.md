@@ -353,8 +353,9 @@ byte-identical to his.
 - [x] Volume in a group, decided the same evening: as the server's own app. The popup shows one
       row per output - its name, its value in its own unit, its own slider (or - / + for an
       incremental output) and its own mute; past three rows it scrolls. The bar's - / + still step
-      every output in its own scale; the bar's number is the followed output's, with `+N` for the
-      others, and *muted* only for that one. `ui::volview` (`src/app/volume_view.h`, 5 host
+      every output in its own scale; the bar's number is the followed output's alone (a first cut
+      added "+1" for the others, which read as arithmetic on the glass - the zone's name says it),
+      and *muted* only for that one. `ui::volview` (`src/app/volume_view.h`, 5 host
       tests) decides the texts and the slider scale; the commands carry the output id in
       `Command::arg` (empty = every output, as before). The one-output popup draws pixel for
       pixel as before (`volume` in the simulator); `volume-group` is the new showcase screen.

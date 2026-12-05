@@ -221,9 +221,9 @@ playing and more tracks queued, and at least two other zones.
    split, the followed one plays on.
 7. With the group of two: tap the bar's number. The popup lists both outputs with their own
    values; move one slider: only that output changes (the other panel's `status` prints both
-   `outputs`); its mute button mutes it alone and the bar reads *muted +1* only if it is the
-   followed one; the bar's − steps both by one, each in its own unit; the number reads the
-   followed output `+1`.
+   `outputs`); its mute button mutes it alone and the bar reads *muted* only if it is the
+   followed one; the bar's − steps both by one, each in its own unit; the number stays the
+   followed output's.
 8. CrowPanel: after 10 min with the queue open in direct mode, `status` reports `heap int … (min …)`:
    the minimum stays above 30 KB.
 

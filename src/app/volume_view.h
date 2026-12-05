@@ -40,24 +40,20 @@ String text(float value, const Output &o) {
     return buf;
 }
 
-// The bar's number: the followed output ("muted" when it is), then " +N" for the N other outputs
-// that have a volume of their own, so a group reads "42 +1". An incremental followed output has
-// no number: "+1" alone, or nothing.
+// The bar's number: the followed output's value in its own unit, or "muted" when it is. In a
+// group the other outputs do not show here: the zone's name already says "+ 1", and the popup
+// lists them (a "+1" after the number was read as arithmetic, 2026-12-04).
 template <class Outputs>
 String barText(const Outputs &outputs) {
     int f = followed(outputs);
     if (f < 0) return "";
-    int others = 0, i = 0;
-    String out;
+    int i = 0;
     for (const auto &o : outputs) {
-        if (i == f) {
-            if (o.muted) out = "muted";
-            else if (hasAbsolute(o)) out = text(o.value, o);
-        } else if (hasVolume(o)) others++;
-        i++;
+        if (i++ != f) continue;
+        if (o.muted) return "muted";
+        return hasAbsolute(o) ? text(o.value, o) : String("");
     }
-    if (others) out += (out.length() ? " +" : "+") + String(others);
-    return out;
+    return "";
 }
 
 // The slider's range is 0..sliderMax, one position per step.

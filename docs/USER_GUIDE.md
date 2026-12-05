@@ -182,7 +182,7 @@ play/pause, next, volume − / +, settings.
 - **Volume**: tap the number between − and + for a slider and **Mute**. In a group, every speaker
   gets its own slider and its own mute (a big amplifier and a small speaker rarely want the same
   level); the bar's − and + still step all of them together, each in its own scale, and the bar's
-  number is the zone you grouped from, with `+1` for the other.
+  number is the speaker you grouped from.
 
   ![Volume](images/volume.png)
 
