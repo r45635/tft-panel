@@ -4,6 +4,8 @@
 using net::group::canJoin;
 using net::group::joinOutputs;
 using net::group::splitOutputs;
+using net::group::successor;
+struct Z { std::vector<String> outputIds; };
 using Ids = std::vector<String>;
 
 void setUp() {}
@@ -25,6 +27,17 @@ void test_joining_a_zone_already_in_the_group_does_nothing() {
     assertIds({}, joinOutputs({"out-living", "out-kitchen"}, {"out-kitchen"}));
     assertIds({}, joinOutputs({}, {"out-kitchen"}));
     assertIds({}, joinOutputs({"out-living"}, {}));
+}
+
+// Grouping and splitting give zones new ids; the followed zone is found again by its outputs.
+void test_a_regrouped_zone_is_found_by_its_outputs() {
+    std::vector<Z> grouped = {{{"out-tv"}}, {{"out-denon", "out-home"}}};
+    TEST_ASSERT_EQUAL(1, successor({"out-denon"}, grouped));              // joined: the group
+    std::vector<Z> split = {{{"out-home"}}, {{"out-tv"}}, {{"out-denon"}}};
+    TEST_ASSERT_EQUAL(2, successor({"out-denon", "out-home"}, split));    // split: the first output's zone
+    TEST_ASSERT_EQUAL(0, successor({"out-gone", "out-home"}, split));     // else any of them
+    TEST_ASSERT_EQUAL(-1, successor({"out-gone"}, split));
+    TEST_ASSERT_EQUAL(-1, successor({}, split));
 }
 
 void test_only_a_group_can_be_split() {
@@ -64,6 +77,7 @@ int main() {
     RUN_TEST(test_joining_puts_the_followed_zones_outputs_first);
     RUN_TEST(test_joining_a_zone_already_in_the_group_does_nothing);
     RUN_TEST(test_only_a_group_can_be_split);
+    RUN_TEST(test_a_regrouped_zone_is_found_by_its_outputs);
     RUN_TEST(test_a_zone_is_offered_only_if_the_server_says_its_outputs_can_join);
     RUN_TEST(test_a_source_that_does_not_say_offers_every_zone);
     RUN_TEST(test_a_grouped_zone_can_take_in_only_what_every_output_lists);

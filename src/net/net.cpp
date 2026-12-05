@@ -494,6 +494,9 @@ void currentTrack(String &title, String &artist, String &album, uint32_t *durati
     xSemaphoreGive(g_lock);
 }
 
+// The outputs of the zone followed last, to find it again once a group change renames it.
+std::vector<String> g_followedOutputs;
+
 // Picks the zone to follow: the pinned one if it exists, else keep the current zone
 // while it plays, else the first playing zone, else the first with a track, else the first.
 bool publishZones(std::shared_ptr<std::vector<ZoneInfo>> zones) {
@@ -511,6 +514,21 @@ bool publishZones(std::shared_ptr<std::vector<ZoneInfo>> zones) {
         if (!firstLoaded && z.title.length()) firstLoaded = &z;
     }
     bool isPinned = chosen != nullptr;
+    // The followed zone was grouped or split: its id is gone, its outputs moved to another zone.
+    // Follow them there (and keep the pin on it) instead of falling back to some other zone.
+    if (!chosen && !cur && g_followedOutputs.size()) {
+        int i = group::successor(g_followedOutputs, *zones);
+        if (i >= 0) {
+            const ZoneInfo &z = (*zones)[i];
+            if (pinned.length()) {
+                Serial.printf("[net] pinned zone regrouped: now \"%s\"\n", z.name.c_str());
+                settings::setZone(z.id);
+                pinned = z.id;
+                isPinned = true;
+            }
+            chosen = &z;
+        }
+    }
     if (!chosen && cur && cur->state == "playing") chosen = cur;
     if (!chosen) chosen = firstPlaying;
     if (!chosen) chosen = cur;
@@ -520,6 +538,7 @@ bool publishZones(std::shared_ptr<std::vector<ZoneInfo>> zones) {
     if (pinned.length() && !isPinned)
         Serial.printf("[net] WARNING: pinned zone %s not found, following another zone\n", pinned.c_str());
 
+    g_followedOutputs = chosen->outputIds;
     String id = chosen->id, name = chosen->name;
     if (id != current) Serial.printf("[net] following zone \"%s\"%s\n", name.c_str(), isPinned ? " (pinned)" : "");
     update([&](Snapshot &s) {
