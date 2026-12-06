@@ -281,6 +281,29 @@ Any board, a zone playing with a volume the panel can set (an output with `numbe
 10. *Night screen* *From 22:00* (or `night <this hour>`): within a second `[ui] night screen on:
    dimmer and warmer`, the screen dims to 25 % and warms; `night off` brings it back.
 
+### Flash headroom
+
+**LVGL cut to what the panel draws** — any board; the simulator already proved every screen
+byte-identical, so this is about what only the glass shows.
+
+1. The cover view with a real cover: the dithered backdrop and the thumbnail look as before.
+2. `portal` (or a first run): the QR codes scan.
+3. A keyboard (Wi-Fi password, library search): keys and pressed state draw.
+4. Settings, colour test (*Show*): the grey ramp runs smoothly from black to white.
+
+**Framework trims, CrowPanel only** — flash it over USB the first time, never OTA.
+
+1. Wi-Fi joins the home network and holds; `status` shows it connected after a few minutes.
+2. `portal`: the access point appears and its page opens from a phone (saving the same network
+   is enough; it reconnects).
+3. The settings page opens from a browser on the LAN.
+4. HTTPS: lyrics from an `https://` server, the weather, the news; `ota check` finds the latest
+   release on GitHub. This is the way out: it must pass before anything else counts.
+5. Upload the same image through the settings page: the panel restarts on it and, 90 s later,
+   logs `[ota] … confirmed working, rollback cancelled` (the way back without a cable).
+6. Companion mode and direct mode: play, pause, volume with the sound low. After 24 h of normal
+   use, `status`: heap stable, no restart.
+
 ## Results block
 
 Copy once per board, fill in, paste into the pull request.

@@ -11,10 +11,11 @@ else to run.**
 TFT Panel is open firmware for 7" ESP32 touch screens — the **Elecrow CrowPanel 7.0"**, the
 **Waveshare ESP32-P4 7B** and the **VIEWE ESP32-P4 7"** (see [Hardware](#hardware)). Give it your
 Wi-Fi and it finds your music server by itself. Then it is a remote you never have to unlock: the
-cover and the title of what is playing, the lyrics in time with the song, play/pause, skip, a
-volume slider and the choice of zone under your finger, and your whole library to search and start
-from the screen. When the music stops it becomes a clock, with the weather and the day's headlines
-if you want them.
+cover and the title of what is playing, the lyrics in time with the song, play/pause, skip, the
+play queue, a volume slider per speaker, zones grouped and split under your finger, and your whole
+library to search and start from the screen. A sleep timer pauses the music when you go to bed,
+easing the volume down first. When the music stops it becomes a clock, with the weather and the
+day's headlines if you want them.
 
 No computer left running, no app to launch, no account, no cloud. It talks only to machines on
 your own network.
