@@ -194,7 +194,7 @@ play/pause, next, volume − / +, settings.
   the top right (it shows, faint, while the controls are up), from a **hold on play/pause**, or
   from Settings. **Turn the big ring with a finger** like a kitchen timer (once round is 2 hours,
   in 5-minute steps; the number follows your finger and the timer starts when you let go, back to
-  0 stops it), or tap a duration; *+15 min* for more time, *Stop* to cancel. While it runs the
+  0 stops it; faint dots mark 15, 30, 60 and 90 minutes), or tap a duration; *+15 min* for more time, *Stop* to cancel. While it runs the
   ring shows the minutes left on that 2-hour face. With *Let the song finish first* on, the song playing when the time is up plays to its
   end. The volume eases down over the last 30 seconds, on every speaker of the zone, and comes back
   to where it was once the music is paused, so the morning does not start loud; the screen goes

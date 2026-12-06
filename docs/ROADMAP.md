@@ -442,6 +442,8 @@ The page's ring is now LVGL's own arc with its knob: once round is 2 hours, 5-mi
 number follows the finger and the release starts the timer (0 stops it); a touch that does not
 move it changes nothing, and the middle of the ring does not take touches. While a timer runs the
 ring shows the minutes left on that 2-hour face instead of the share of the duration left.
+Faint dots inside the band mark 15, 30, 60 and 90 minutes, so the duration reads while turning
+(dots, not ticks: `LV_USE_LINE` is off since the flash study).
 - [x] Simulator (`sleep-page`), three boards, host tests.
 - [ ] `docs/HARDWARE_TEST.md` *Sleep timer dial* on a real panel (a finger on glass).
 

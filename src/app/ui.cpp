@@ -1292,6 +1292,23 @@ void buildSleepPage() {
     };
     lv_obj_add_event_cb(g_slpArc, dialDone, LV_EVENT_RELEASED, nullptr);
     lv_obj_add_event_cb(g_slpArc, dialDone, LV_EVENT_PRESS_LOST, nullptr);
+    // Graduations just inside the band, at 15, 30, 60 and 90 minutes: the duration reads at a
+    // glance while turning, without aiming at the number. Dots, not lines (LV_USE_LINE is off).
+    // The four marks are fixed angles on the 2-hour face (45, 90, 180 and 270 degrees clockwise from
+    // the top), so their offsets are written out rather than computed with trigonometry.
+    const int32_t r = S(75) - S(10) - S(8), rd = r * 707 / 1000, d = S(5);
+    const lv_point_t marks[] = {{rd, -rd}, {r, 0}, {0, r}, {-r, 0}};   // 15, 30, 60, 90 min
+    static_assert(SLEEP_DIAL_MAX_MIN == 120, "the marks assume a 2-hour face");
+    for (const lv_point_t &m : marks) {
+        lv_obj_t *dot = lv_obj_create(ring);
+        lv_obj_remove_style_all(dot);
+        lv_obj_remove_flag(dot, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_size(dot, d, d);
+        lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(dot, lv_color_hex(0x6A6A70), 0);
+        lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+        lv_obj_align(dot, LV_ALIGN_CENTER, m.x, m.y);
+    }
     g_slpBig = label(ring, fonts::lyricsCurrent, COL_TEXT);
     lv_obj_align(g_slpBig, LV_ALIGN_CENTER, 0, -S(8));
     g_slpUnit = label(ring, fonts::ui16, COL_MID);

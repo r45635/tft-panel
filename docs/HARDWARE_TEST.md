@@ -293,6 +293,7 @@ timer simply ends at its time).
 3. A tap in the middle of the ring (on the number) does nothing; a touch on the ring that does not
    move it leaves a running timer as it was.
 4. Dragging past the top does not jump from 120 to 0 (LVGL holds the end).
+5. The four dots inside the ring sit where the knob stops at 15, 30, 60 and 90.
 
 ### Flash headroom
 
