@@ -15,6 +15,8 @@ volatile bool g_backdrop = true;
 volatile bool g_scroll = true;
 volatile bool g_timerSong = true;
 volatile bool g_timerDark = false;
+volatile uint16_t g_timerFade = 30, g_timerLast = 0;
+volatile int8_t g_nightFrom = -1;
 volatile int32_t g_sleepMin = 10;
 volatile uint8_t g_view = 0;
 volatile uint8_t g_brightness = 100;
@@ -64,6 +66,12 @@ void begin() {
     g_timerSong = g_s.timerSong;
     g_s.timerDark = g_prefs.getBool("timer_dark", false);
     g_timerDark = g_s.timerDark;
+    g_s.timerFadeS = g_prefs.getUShort("timer_fade", 30);
+    g_timerFade = g_s.timerFadeS;
+    g_s.timerLastMin = g_prefs.getUShort("timer_last", 0);
+    g_timerLast = g_s.timerLastMin;
+    g_s.nightFrom = g_prefs.getChar("night_from", -1);
+    g_nightFrom = g_s.nightFrom;
     g_s.sleepMin = g_prefs.isKey("sleep") ? g_prefs.getInt("sleep", 10) : 10;
     g_sleepMin = g_s.sleepMin;
     g_s.view = g_prefs.isKey("view") ? g_prefs.getUChar("view", 0) : 0;
@@ -323,6 +331,52 @@ void setTimerDark(bool on) {
 }
 
 bool timerDark() { return g_timerDark; }
+
+void setTimerFade(uint16_t seconds) {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.timerFadeS = seconds;
+    g_timerFade = seconds;
+    xSemaphoreGive(g_lock);
+    g_prefs.begin(NS, false);
+    g_prefs.putUShort("timer_fade", seconds);
+    g_prefs.end();
+}
+
+uint16_t timerFade() { return g_timerFade; }
+
+void setTimerLast(uint16_t minutes) {
+    if (minutes == g_timerLast) return;   // no flash write for the same choice
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.timerLastMin = minutes;
+    g_timerLast = minutes;
+    xSemaphoreGive(g_lock);
+    g_prefs.begin(NS, false);
+    g_prefs.putUShort("timer_last", minutes);
+    g_prefs.end();
+}
+
+uint16_t timerLast() { return g_timerLast; }
+
+void setNightFrom(int8_t hour) {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.nightFrom = hour;
+    g_nightFrom = hour;
+    xSemaphoreGive(g_lock);
+    g_prefs.begin(NS, false);
+    g_prefs.putChar("night_from", hour);
+    g_prefs.end();
+}
+
+int8_t nightFrom() { return g_nightFrom; }
+
+void setSleepLevels(const String &blob) { putString("sleep_levels", blob); }
+
+String sleepLevels() {
+    g_prefs.begin(NS, true);
+    String v = g_prefs.isKey("sleep_levels") ? g_prefs.getString("sleep_levels", "") : String();
+    g_prefs.end();
+    return v;
+}
 
 void setWarmth(uint8_t percent) {
     if (percent > 100) percent = 100;

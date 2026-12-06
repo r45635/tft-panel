@@ -391,7 +391,14 @@ with it (even with *Screen off* on never), until a touch or the music playing ag
 dark on|off`): while a timer runs, the screen is black 10 s after the last touch, and once black
 only a touch lights it (the timer's end must not wake anyone).
 - [x] Host tests, the simulator (`show sleep`, `show sleep-page`), three boards.
-- [ ] VIEWE: `HARDWARE_TEST.md` "Sleep timer" cases 1, 4, 6 and 7.
+Then the three follow-ups proposed after it and picked by the owner: a **longer fade** (30 s, 5 or
+10 min, `timer fade 30|300|600`; the fade never longer than the time left), with the volumes put
+back **checked** (3 s later, sent again up to 3 times, a red line if one never comes back) and
+**kept in flash** from the first fade step, so a restart mid-fade still restores them once the zone
+is quiet; the **last duration remembered** (outlined on the page, a hold on the header's ring or
+`timer again` starts it); and a **night screen** (Settings, `night <hour>|off`): from that hour to
+7:00 the awake screen is at most 25 % and at least 80 % warm. `status` prints all four.
+- [ ] VIEWE: `HARDWARE_TEST.md` "Sleep timer" cases 1, 4, 6-10.
 
 Two design questions from the review, both decided on 2026-11-18:
 

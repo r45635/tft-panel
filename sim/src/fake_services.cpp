@@ -62,6 +62,14 @@ void setTimerSong(bool on) { g.timerSong = on; }
 bool timerSong() { return g.timerSong; }
 void setTimerDark(bool on) { g.timerDark = on; }
 bool timerDark() { return g.timerDark; }
+void setTimerFade(uint16_t s) { g.timerFadeS = s; }
+uint16_t timerFade() { return g.timerFadeS; }
+void setTimerLast(uint16_t m) { g.timerLastMin = m; }
+uint16_t timerLast() { return g.timerLastMin; }
+void setSleepLevels(const String &) {}
+void setNightFrom(int8_t h) { g.nightFrom = h; }
+int8_t nightFrom() { return g.nightFrom; }
+String sleepLevels() { return ""; }
 void setWarmth(uint8_t percent) { g.warmth = percent; }
 uint8_t warmth() { return g.warmth; }
 void setTz(const String &tz) { g.tz = tz; }

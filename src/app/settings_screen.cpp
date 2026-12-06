@@ -38,12 +38,13 @@ const TzChoice TZ_CHOICES[] = {
 };
 constexpr int TZ_COUNT = sizeof TZ_CHOICES / sizeof TZ_CHOICES[0];
 const int SLEEP_CHOICES[] = {0, 5, 10, 30, 60};   // minutes, 0 = never
+const int8_t NIGHT_CHOICES[] = {-1, 21, 22, 23, 0};   // the night screen's first hour, -1 = off
 
 Hooks g_hooks{};
 lv_obj_t *g_root = nullptr, *g_list = nullptr;
 lv_obj_t *g_leadValue = nullptr, *g_wifiTitle = nullptr, *g_fwTitle = nullptr, *g_fwStatus = nullptr;
 lv_obj_t *g_fwButton = nullptr, *g_fwButtonLabel = nullptr, *g_about = nullptr;
-lv_obj_t *g_brightness = nullptr, *g_warmth = nullptr, *g_sleep = nullptr, *g_tz = nullptr;
+lv_obj_t *g_brightness = nullptr, *g_warmth = nullptr, *g_sleep = nullptr, *g_tz = nullptr, *g_night = nullptr;
 lv_obj_t *g_swBackdrop = nullptr, *g_swScroll = nullptr, *g_swClock = nullptr;
 lv_obj_t *g_timerSub = nullptr;
 bool g_updateAvailable = false;
@@ -310,6 +311,16 @@ void buildRows() {
     r = row("Sleep timer", nullptr, &g_timerSub);
     lv_label_set_text(g_timerSub, "Off");
     button(r, "Open", [](lv_event_t *) { g_hooks.openSleepTimer(); });
+
+    // Night screen: dimmer and warmer in the evening, until the morning.
+    r = row("Night screen", nullptr, &sub);
+    lv_label_set_text(sub, "Dimmer and warmer from that hour until 7:00.");
+    int nsel = 0;
+    for (int i = 0; i < 5; i++)
+        if (NIGHT_CHOICES[i] == settings::nightFrom()) nsel = i;
+    g_night = dropdown(r, "Off\nFrom 21:00\nFrom 22:00\nFrom 23:00\nFrom 0:00", nsel, [](lv_event_t *) {
+        settings::setNightFrom(NIGHT_CHOICES[lv_dropdown_get_selected(g_night)]);
+    });
 
     // Screen off after (it always dims after a minute without playback).
     r = row("Screen off after", nullptr, &sub);

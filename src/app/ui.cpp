@@ -63,10 +63,12 @@ lv_obj_t *g_zone = nullptr, *g_status = nullptr;
 // while it runs and, faint, while the controls are up; a tap opens its page.
 lv_obj_t *g_sleepBtn = nullptr, *g_sleepArc = nullptr, *g_sleepBtnLabel = nullptr;
 lv_obj_t *g_slpPopup = nullptr, *g_slpArc = nullptr, *g_slpBig = nullptr, *g_slpUnit = nullptr, *g_slpState = nullptr;
+lv_obj_t *g_slpChips[5] = {}, *g_slpFade = nullptr, *g_slpFadeLabel = nullptr;
 lv_obj_t *g_slpSong = nullptr, *g_slpDark = nullptr, *g_slpMore = nullptr, *g_slpStop = nullptr;
 constexpr uint32_t SLEEP_EXTEND_MIN = 15;
 constexpr uint32_t SLEEP_DARK_MS = 10000;   // "no light": black this long after the last touch
 constexpr int SLEEP_CHOICES_MIN[] = {15, 30, 45, 60, 90};
+constexpr uint16_t SLEEP_FADES_S[] = {30, 300, 600};   // the fade: 30 s, 5 min, 10 min
 // Set when the sleep timer pauses the zone: the screen goes off with the music, until a touch.
 uint32_t g_sleepOffAt = 0, g_touchAt = 0;
 uint32_t g_darkAt = 0;   // "no light" made the screen black: it stays so until a touch
@@ -133,6 +135,26 @@ int32_t g_scrollFrom = 0;
 enum class Screen : uint8_t { On, Dimmed, Off };
 constexpr uint32_t DIM_AFTER_MS = 60 * 1000;
 constexpr uint8_t BRIGHT_DIM = 12;   // awake level: settings::brightness()
+// The night screen (settings::nightFrom() to 7:00): awake no brighter than this, and warmer.
+constexpr uint8_t NIGHT_BRIGHT = 25, NIGHT_WARMTH = 80, NIGHT_UNTIL = 7;
+bool g_night = false;
+
+// Whether the night screen applies now: the hour is in [from, 7:00) and the clock is set.
+bool nightNow() {
+    int8_t from = settings::nightFrom();
+    if (from < 0) return false;
+    time_t t = time(nullptr);
+    struct tm lt;
+    localtime_r(&t, &lt);
+    if (lt.tm_year + 1900 < 2025) return false;   // SNTP has not answered: no idea what time it is
+    int h = lt.tm_hour;
+    return from >= NIGHT_UNTIL ? (h >= from || h < NIGHT_UNTIL) : (h >= from && h < NIGHT_UNTIL);
+}
+
+uint8_t awakeBrightness() {
+    uint8_t b = settings::brightness();
+    return g_night && b > NIGHT_BRIGHT ? NIGHT_BRIGHT : b;
+}
 Screen g_screen = Screen::On;
 uint32_t g_activeAt = 0;
 int32_t g_backlight = 100;        // current level, animated
@@ -1181,7 +1203,17 @@ void buildSleepButton() {
     g_sleepArc = ringArc(g_sleepBtn, S(30), S(3));
     g_sleepBtnLabel = label(g_sleepBtn, fonts::ui16, COL_TEXT);
     lv_obj_center(g_sleepBtnLabel);
-    lv_obj_add_event_cb(g_sleepBtn, [](lv_event_t *) { openSleepPage(); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(g_sleepBtn, [](lv_event_t *) { openSleepPage(); }, LV_EVENT_SHORT_CLICKED, nullptr);
+    // A hold starts last night's timer again (its duration; the options are saved anyway), without
+    // looking: the ring fills, nothing opens.
+    lv_obj_add_event_cb(g_sleepBtn, [](lv_event_t *) {
+        lv_indev_t *indev = lv_indev_active();
+        if (indev) lv_indev_wait_release(indev);
+        uint16_t last = settings::timerLast();
+        if (g_s.sleepSet || !last || !live()) return;
+        net::sleepTimer(last, settings::timerSong());
+        Serial.printf("[ui] sleep timer: %u min again\n", (unsigned)last);
+    }, LV_EVENT_LONG_PRESSED, nullptr);
     lv_obj_set_hidden(g_sleepBtn, true);
 }
 
@@ -1201,6 +1233,19 @@ void buildSleepPage() {
     lv_obj_align(g_slpBig, LV_ALIGN_CENTER, 0, -S(8));
     g_slpUnit = label(ring, fonts::ui16, COL_MID);
     lv_obj_align(g_slpUnit, LV_ALIGN_CENTER, 0, S(26));
+    // Under the ring: the fade's length, one tap to the next (30 s, 5 min, 10 min).
+    g_slpFade = textButton(box, "", 0x232326, [](lv_event_t *) {
+        uint16_t cur = settings::timerFade();
+        int i = 0;
+        while (i < 3 && SLEEP_FADES_S[i] != cur) i++;
+        settings::setTimerFade(SLEEP_FADES_S[i >= 2 ? 0 : i + 1]);   // an unknown value starts over
+        syncSleepTimer();
+    });
+    g_slpFadeLabel = lv_obj_get_child(g_slpFade, 0);
+    lv_obj_set_style_pad_hor(g_slpFade, 0, 0);
+    lv_obj_set_style_pad_ver(g_slpFade, Y(8), 0);
+    lv_obj_set_width(g_slpFade, S(150));
+    lv_obj_set_pos(g_slpFade, X(36), Y(232));
     // Right: what it will do, the durations, the song switch.
     const int32_t rx = X(226), rw = X(680) - rx - X(28);
     g_slpState = label(box, fonts::ui20, COL_TEXT);
@@ -1214,11 +1259,17 @@ void buildSleepPage() {
     lv_obj_set_scrollable(chips, false);
     lv_obj_set_flex_flow(chips, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(chips, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    for (int m : SLEEP_CHOICES_MIN) {
+    for (int i = 0; i < 5; i++) {
+        int m = SLEEP_CHOICES_MIN[i];
         lv_obj_t *c = textButton(chips, String(m).c_str(), 0x232326, [](lv_event_t *e) {
             int minutes = (int)(intptr_t)lv_obj_get_user_data((lv_obj_t *)lv_event_get_current_target(e));
-            if (live()) net::sleepTimer(minutes, settings::timerSong());
+            if (!live()) return;
+            net::sleepTimer(minutes, settings::timerSong());
+            settings::setTimerLast((uint16_t)minutes);   // what a hold on the header's ring starts again
         });
+        g_slpChips[i] = c;
+        lv_obj_set_style_border_color(c, lv_color_hex(COL_ACCENT), 0);
+        lv_obj_set_style_border_width(c, 0, 0);
         lv_obj_set_style_pad_hor(c, 0, 0);
         lv_obj_set_width(c, (rw - 4 * X(10)) / 5);
         lv_obj_set_user_data(c, (void *)(intptr_t)m);
@@ -1305,7 +1356,13 @@ void syncSleepTimer() {
     lv_arc_set_value(g_slpArc, set ? (g_s.sleepWaitsSong || g_s.sleepPausing ? 1000 : frac) : 0);
     setText(g_slpBig, !set ? "Off" : g_s.sleepPausing ? LV_SYMBOL_PAUSE : g_s.sleepWaitsSong ? LV_SYMBOL_AUDIO : mins.c_str());
     setText(g_slpUnit, set && !g_s.sleepPausing && !g_s.sleepWaitsSong ? "min" : "");
-    String state = !set                 ? String("Pause the music in...")
+    uint16_t last = settings::timerLast();
+    for (int i = 0; i < 5; i++)
+        lv_obj_set_style_border_width(g_slpChips[i], SLEEP_CHOICES_MIN[i] == last ? S(2) : 0, 0);
+    uint16_t fade = settings::timerFade();
+    setText(g_slpFadeLabel, fade >= 60 ? ("Fade " + String(fade / 60) + " min").c_str() : ("Fade " + String(fade) + " s").c_str());
+    String state = !set && last      ? "Off. Last time: " + String(last) + " min."
+                   : !set            ? String("Pause the music in...")
                    : g_s.sleepPausing   ? String("Pausing; the volume comes back in a moment.")
                    : g_s.sleepWaitsSong ? String("Pausing once this song ends.")
                    : g_s.sleepFinishSong ? "Pause in " + mins + " min, after that song."
@@ -2084,7 +2141,7 @@ void tickSleep(uint32_t now) {
     }
     g_screen = want;
     tickClock();   // show / hide the idle clock with the dim, not up to a frame later
-    fadeBacklight(want == Screen::On ? settings::brightness() : want == Screen::Dimmed ? BRIGHT_DIM : 0,
+    fadeBacklight(want == Screen::On ? awakeBrightness() : want == Screen::Dimmed ? BRIGHT_DIM : 0,
                   want == Screen::On ? 250 : 1500);
 }
 
@@ -2300,6 +2357,14 @@ void tick() {
     if (now - lastSleep >= 1000) {   // the ring and the page count down
         lastSleep = now;
         syncSleepTimer();
+        bool night = nightNow() && !g_demo;
+        if (night != g_night) {   // evening or morning: the light changes with the hour
+            g_night = night;
+            Serial.printf("[ui] night screen %s\n", night ? "on: dimmer and warmer" : "off");
+            uint8_t w = settings::warmth();
+            board::setWarmth(night && w < NIGHT_WARMTH ? NIGHT_WARMTH : w);
+            if (g_screen == Screen::On) fadeBacklight(awakeBrightness(), 3000);
+        }
     }
     if (board::HAS_LIBRARY) libui::tick(now);
     if (board::HAS_QUEUE) queueui::tick(now);

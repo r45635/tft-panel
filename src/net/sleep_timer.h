@@ -11,7 +11,7 @@
 
 namespace net::sleeptimer {
 
-constexpr uint32_t FADE_MS = 30000;      // the volume slides down over the last 30 s
+constexpr uint32_t FADE_MS = 30000;      // the default fade: the volume slides down over the last 30 s
 constexpr uint32_t RESTORE_AFTER_MS = 2500;   // the pause has taken; then the levels go back
 
 enum class Action : uint8_t {
@@ -30,6 +30,8 @@ struct Timer {
     // What the user asked for; `endsAt` = 0 means no timer.
     uint32_t endsAt = 0;
     bool finishSong = false;
+    uint32_t fadeMs = FADE_MS;   // how long the volume takes to slide down (30 s, 5 or 10 min)
+    uint32_t fadeSpan = FADE_MS; // this run's fade: fadeMs, or less when less time is left
 
     // Progress.
     bool fading = false;      // the volumes are below their original levels
@@ -40,11 +42,13 @@ struct Timer {
 
     bool active() const { return endsAt != 0; }
 
-    void start(uint32_t now, uint32_t minutes, bool finishTheSong) {
+    void start(uint32_t now, uint32_t minutes, bool finishTheSong, uint32_t fade = FADE_MS) {
         *this = Timer();
         endsAt = now + minutes * 60000u;
         if (!endsAt) endsAt = 1;   // 0 min: stops at the next tick, still "on" until then
         finishSong = finishTheSong;
+        fadeMs = fade ? fade : FADE_MS;
+        fadeSpan = spanFor(minutes * 60000u);
     }
 
     // Cancelled by the user: the volumes go back if a fade had begun, else nothing to do.
@@ -66,6 +70,7 @@ struct Timer {
         waitingSongEnd = false;
         songAtEnd = "";
         fading = false;
+        fadeSpan = spanFor(endsAt - now);
         return {restore ? Action::Restore : Action::None, 1};
     }
 
@@ -89,9 +94,9 @@ struct Timer {
         // Until the time is up: a fade in the last FADE_MS, only for a stop at once.
         int32_t left = (int32_t)(endsAt - now);
         if (left > 0 && !waitingSongEnd) {
-            if (finishSong || left > (int32_t)FADE_MS || !playing) return {};
+            if (finishSong || left > (int32_t)fadeSpan || !playing) return {};
             fading = true;
-            return {Action::Fade, (float)left / FADE_MS};
+            return {Action::Fade, (float)left / fadeSpan};
         }
         // Time is up.
         if (!playing) return finish(now, false);   // nothing to stop: over, levels back if touched
@@ -99,6 +104,9 @@ struct Timer {
         if (!waitingSongEnd) {
             waitingSongEnd = true;
             songAtEnd = track;
+            // The fade runs to the song's end: fadeMs, or what is left of the song if shorter.
+            int32_t toEnd = durationMs ? (int32_t)durationMs - positionMs : 0;
+            fadeSpan = spanFor(toEnd > 0 ? (uint32_t)toEnd : 0);
         }
         if (track != songAtEnd) return finish(now, true);   // the song ended: the next one began
         // A song with no end to wait for (a radio stream) is paused at once rather than all night.
@@ -107,15 +115,22 @@ struct Timer {
         {
             int32_t toEnd = (int32_t)durationMs - positionMs;
             if (toEnd <= 0) return finish(now, true);
-            if (toEnd <= (int32_t)FADE_MS) {
+            if (toEnd <= (int32_t)fadeSpan) {
                 fading = true;
-                return {Action::Fade, (float)toEnd / FADE_MS};
+                return {Action::Fade, (float)toEnd / fadeSpan};
             }
         }
         return {};
     }
 
 private:
+    // A fade never longer than the time there is (a 5 min fade on a 1 min timer starts at once,
+    // from the full level, rather than at 20 %); never zero.
+    uint32_t spanFor(uint32_t available) const {
+        uint32_t span = available && available < fadeMs ? available : fadeMs;
+        return span ? span : 1;
+    }
+
     Step finish(uint32_t now, bool pause) {
         if (pause) {
             paused = true;

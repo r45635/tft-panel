@@ -730,10 +730,36 @@ void runGroup(const String &arg, bool join) {
 
 sleeptimer::Timer g_sleep;
 uint32_t g_sleepFrom = 0;   // when the span the header's ring empties over began
-// The levels to go back to after the pause: one per output that has an absolute volume.
-struct Kept { String id, type; float value, min; };
+// The levels to go back to after the pause: one per output that has an absolute volume. Kept in
+// flash too (settings::sleepLevels) from the first fade step until they are verified back, so a
+// restart mid-fade still restores them - the next play must not start at a whisper.
+struct Kept { String id; float value, min, step, sent; };
 std::vector<Kept> g_sleepLevels;
 uint32_t g_sleepFadeSentAt = 0;
+uint32_t g_restoreCheckAt = 0;   // when to check the levels came back; 0 = no check due
+uint8_t g_restoreTries = 0;
+bool g_bootRestore = false;      // levels from before a restart, put back once the zone is quiet
+constexpr uint8_t RESTORE_TRIES = 3;
+constexpr uint32_t RESTORE_CHECK_MS = 3000;
+
+void saveSleepLevels() {
+    String blob;
+    for (const Kept &k : g_sleepLevels) blob += k.id + "\t" + String(k.value, 2) + "\n";
+    settings::setSleepLevels(blob);
+}
+
+void loadSleepLevels() {
+    String blob = settings::sleepLevels();
+    int at = 0;
+    while (at < (int)blob.length()) {
+        int tab = blob.indexOf('\t', at), nl = blob.indexOf('\n', at);
+        if (tab < 0 || nl < 0 || tab > nl) break;
+        g_sleepLevels.push_back({blob.substring(at, tab), blob.substring(tab + 1, nl).toFloat(), 0, 0, NAN});
+        at = nl + 1;
+    }
+    g_bootRestore = !g_sleepLevels.empty();
+    if (g_bootRestore) Serial.printf("[sleep] %u volume(s) to put back from before the restart\n", (unsigned)g_sleepLevels.size());
+}
 
 void publishSleep() {
     uint32_t ends = g_sleep.endsAt;
@@ -749,15 +775,72 @@ void publishSleep() {
     });
 }
 
-void sleepSetLevels(float level) {
-    Serial.printf("[sleep] volume at %d %% of its level on %u output(s)\n", (int)lroundf(level * 100), (unsigned)g_sleepLevels.size());
-    for (const Kept &k : g_sleepLevels) {
+// Sends each output its share of its kept level, on its own step; an output whose value would
+// not change is left alone (a 10 min fade ticks every 2 s, most ticks move nothing).
+void sleepSetLevels(float level, bool force = false) {
+    int sent = 0;
+    for (Kept &k : g_sleepLevels) {
+        float v = level >= 1 ? k.value : k.min + (k.value - k.min) * level;
+        if (level < 1 && k.step > 0) v = k.min + roundf((v - k.min) / k.step) * k.step;
+        if (!force && v == k.sent) continue;
+        k.sent = v;
         Command c{};
         c.type = CmdType::VolumeSet;
-        c.value = k.min + (k.value - k.min) * level;
+        c.value = v;
         strlcpy(c.arg, k.id.c_str(), sizeof c.arg);
         source().command(c);
+        sent++;
     }
+    if (sent) Serial.printf("[sleep] volume at %d %% of its level on %d output(s)\n", (int)lroundf(level * 100), sent);
+}
+
+// The levels go back, then are checked a few seconds later (and sent again if one did not take).
+void sleepRestore(uint32_t now) {
+    sleepSetLevels(1, true);
+    g_restoreTries = 1;
+    g_restoreCheckAt = now + RESTORE_CHECK_MS;
+    if (!g_restoreCheckAt) g_restoreCheckAt = 1;
+}
+
+void checkRestore(uint32_t now, const std::vector<OutputInfo> &outputs, bool playing) {
+    if (g_bootRestore && !g_sleep.active() && !playing && !outputs.empty()) {
+        for (const Kept &k : g_sleepLevels)
+            for (const OutputInfo &o : outputs)
+                if (o.id == k.id) {
+                    g_bootRestore = false;
+                    Serial.println("[sleep] putting back the volumes from before the restart");
+                    sleepRestore(now);
+                    return;
+                }
+    }
+    if (!g_restoreCheckAt || (int32_t)(now - g_restoreCheckAt) < 0) return;
+    std::vector<Kept> wrong;
+    for (const Kept &k : g_sleepLevels)
+        for (const OutputInfo &o : outputs)
+            if (o.id == k.id && fabsf(o.value - k.value) > (o.step > 0 ? o.step : 1) / 2 + 0.01f) wrong.push_back(k);
+    if (wrong.empty()) {
+        Serial.println("[sleep] volumes checked: back where they were");
+    } else if (g_restoreTries < RESTORE_TRIES) {
+        g_restoreTries++;
+        Serial.printf("[sleep] %u volume(s) not back yet: sending again (%u/%u)\n", (unsigned)wrong.size(),
+                      (unsigned)g_restoreTries, (unsigned)RESTORE_TRIES);
+        std::vector<Kept> all = g_sleepLevels;
+        g_sleepLevels = wrong;
+        sleepSetLevels(1, true);
+        g_sleepLevels = all;
+        g_restoreCheckAt = now + RESTORE_CHECK_MS;
+        return;
+    } else {
+        String msg = "Sleep timer: volume not put back";
+        Serial.printf("[sleep] %s on %u output(s)\n", msg.c_str(), (unsigned)wrong.size());
+        update([&](Snapshot &s) {
+            s.commandError = msg;
+            s.commandErrorAt = millis();
+        });
+    }
+    g_restoreCheckAt = 0;
+    if (!g_sleep.active() || !g_sleep.fading) g_sleepLevels.clear();
+    settings::setSleepLevels("");
 }
 
 // CmdType::SleepTimer: value = minutes (0 = cancel), direction = finish the song first;
@@ -772,39 +855,50 @@ void runSleepTimer(const Command &c, uint32_t now) {
             return;
         }
         if (!g_sleep.remainingMs(now)) g_sleepFrom = now;   // counted from now: a new span
-        if (g_sleep.extend(now, minutes).action == sleeptimer::Action::Restore) sleepSetLevels(1);
-        g_sleepLevels.clear();
+        if (g_sleep.extend(now, minutes).action == sleeptimer::Action::Restore) sleepRestore(now);
         Serial.printf("[sleep] %u min more: pause in %u min\n", (unsigned)minutes,
                       (unsigned)((g_sleep.remainingMs(now) + 59999) / 60000));
     } else if (minutes) {
-        if (g_sleep.fading) sleepSetLevels(1);
-        g_sleep.start(now, minutes, c.direction != 0);
+        if (g_sleep.fading) sleepRestore(now);
+        g_sleep.start(now, minutes, c.direction != 0, settings::timerFade() * 1000u);
         g_sleepFrom = now;
-        g_sleepLevels.clear();
-        Serial.printf("[sleep] pause in %u min%s\n", (unsigned)minutes, c.direction ? ", after the song playing then" : "");
+        Serial.printf("[sleep] pause in %u min%s, %u s fade\n", (unsigned)minutes,
+                      c.direction ? ", after the song playing then" : "", (unsigned)(g_sleep.fadeMs / 1000));
     } else {
-        if (g_sleep.cancel().action == sleeptimer::Action::Restore) sleepSetLevels(1);
-        g_sleepLevels.clear();
+        if (g_sleep.cancel().action == sleeptimer::Action::Restore) sleepRestore(now);
         Serial.println("[sleep] timer off");
     }
     publishSleep();
 }
 
 void tickSleep(uint32_t now) {
-    if (!g_sleep.active()) return;
+    if (!g_sleep.active() && !g_restoreCheckAt && !g_bootRestore) return;
     xSemaphoreTake(g_lock, portMAX_DELAY);
     bool playing = g_snap.playing();
     int32_t pos = g_snap.positionAt(now);
     uint32_t dur = g_snap.durationMs;
     std::vector<OutputInfo> outputs = g_snap.outputs;
     xSemaphoreGive(g_lock);
+    checkRestore(now, outputs, playing);
+    if (!g_sleep.active()) return;
     bool wasWaiting = g_sleep.waitingSongEnd, wasPaused = g_sleep.paused;
     sleeptimer::Step st = g_sleep.tick(now, playing, g_trackKey, pos, dur);
     switch (st.action) {
         case sleeptimer::Action::Fade:
-            if (g_sleepLevels.empty())   // the first step: remember where every output stood
+            if (g_sleepLevels.empty()) {   // the first step: remember where every output stood
                 for (const OutputInfo &o : outputs)
-                    if (o.volumeType == "number" || o.volumeType == "db") g_sleepLevels.push_back({o.id, o.volumeType, o.value, o.min});
+                    if (o.volumeType == "number" || o.volumeType == "db")
+                        g_sleepLevels.push_back({o.id, o.value, o.min, o.step, o.value});
+                saveSleepLevels();
+            } else {
+                for (Kept &k : g_sleepLevels)   // levels from before a restart: learn each range
+                    for (const OutputInfo &o : outputs)
+                        if (o.id == k.id && k.step == 0) {
+                            k.min = o.min;
+                            k.step = o.step > 0 ? o.step : 1;
+                        }
+                g_bootRestore = false;   // this fade's restore puts them back
+            }
             if (now - g_sleepFadeSentAt >= 2000) {
                 g_sleepFadeSentAt = now;
                 sleepSetLevels(st.level);
@@ -821,8 +915,7 @@ void tickSleep(uint32_t now) {
         }
         case sleeptimer::Action::Restore:
             Serial.println("[sleep] volume put back, timer over");
-            sleepSetLevels(1);
-            g_sleepLevels.clear();
+            sleepRestore(now);
             break;
         case sleeptimer::Action::None:
             if (!g_sleep.active()) Serial.println(wasPaused ? "[sleep] timer over" : "[sleep] time is up, nothing playing: timer over");
@@ -934,6 +1027,7 @@ void task(void *) {
         board::restart();
     }
     WiFi.setAutoReconnect(true);
+    loadSleepLevels();
     WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t info) {
         g_lastDisconnectReason = info.wifi_sta_disconnected.reason;
     }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);

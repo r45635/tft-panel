@@ -100,6 +100,9 @@ void printStatus() {
                   settings::view() >= 2 ? "clock" : settings::view() == 1 ? "cover" : "lyrics",
                   settings::backdrop(), settings::scroll(), (int)settings::sleepMin(), (int)settings::brightness(),
                   (int)settings::warmth());
+    Serial.printf("[status] night screen %s; sleep timer fade %u s, last %u min, no light %s\n",
+                  settings::nightFrom() < 0 ? "off" : (String("from ") + settings::nightFrom() + ":00 to 7:00").c_str(),
+                  (unsigned)settings::timerFade(), (unsigned)settings::timerLast(), settings::timerDark() ? "on" : "off");
     if (s.sleepSet)
         Serial.printf("[status] sleep timer: %s%s\n", s.sleepText(millis()).c_str(),
                       s.sleepFinishSong && !s.sleepWaitsSong && !s.sleepPausing ? ", then the song finishes" : "");
@@ -161,7 +164,7 @@ void help() {
     Serial.println("[cmd] status | portal | wifi <ssid> [password] | forget-wifi | companion <http://host:port>|auto");
     Serial.println("[cmd] source auto|companion|direct | server <host:port>|auto | lyrics auto|<url>|none | lyrics-token <t>|none | forget-pairing");
     Serial.println("[cmd] weather <town>|none | news <rss url>|none");
-    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|dark on|off|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
+    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|again|fade 30|300|600|dark on|off|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
 }
 
 // Development console on the USB serial port (115200).
@@ -269,6 +272,24 @@ void handleCommand(String line) {
     } else if (cmd == "timer" && (arg == "dark on" || arg == "dark off")) {   // the "no light" preference
         settings::setTimerDark(arg == "dark on");
         Serial.printf("[cmd] timer: no light %s\n", settings::timerDark() ? "on" : "off");
+    } else if (cmd == "night") {   // night <hour 0-23>|off: dimmer and warmer from then until 7:00
+        if (arg == "off") settings::setNightFrom(-1);
+        else if (isNumber(arg) && arg.toInt() >= 0 && arg.toInt() <= 23) settings::setNightFrom((int8_t)arg.toInt());
+        else Serial.println("[cmd] night takes an hour 0-23, or off");
+        Serial.printf("[cmd] night screen %s\n", settings::nightFrom() < 0 ? "off" : (String("from ") + settings::nightFrom() + ":00 to 7:00").c_str());
+    } else if (cmd == "timer" && arg == "again") {   // what a hold on the header's ring does
+        if (!settings::timerLast()) Serial.println("[cmd] no timer started from the screen yet");
+        else {
+            net::sleepTimer(settings::timerLast(), settings::timerSong());
+            Serial.printf("[cmd] timer %u min again requested\n", (unsigned)settings::timerLast());
+        }
+    } else if (cmd == "timer" && arg.startsWith("fade ")) {   // the fade's length: 30, 300 or 600 s
+        long sec = arg.substring(5).toInt();
+        if (sec != 30 && sec != 300 && sec != 600) Serial.println("[cmd] timer fade takes 30, 300 or 600 (seconds)");
+        else {
+            settings::setTimerFade((uint16_t)sec);
+            Serial.printf("[cmd] timer: fade %ld s from the next timer\n", sec);
+        }
     } else if (cmd == "timer" && arg.length()) {   // timer <min> [now|song] | off
         String minutes = arg;
         bool song = settings::timerSong();
