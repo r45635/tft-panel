@@ -281,6 +281,20 @@ Any board, a zone playing with a volume the panel can set (an output with `numbe
 10. *Night screen* *From 22:00* (or `night <this hour>`): within a second `[ui] night screen on:
    dimmer and warmer`, the screen dims to 25 % and warms; `night off` brings it back.
 
+### Sleep timer dial
+
+Any board, on the sleep timer's page, a zone playing with the sound low (or paused: then the
+timer simply ends at its time).
+
+1. Drag the big ring clockwise from the top: the knob and the number follow the finger in 5-minute
+   steps; let go at 45: `[ui] sleep timer dialled: 45 min`, the page says *Pause in 45 min.*, the
+   header's ring appears.
+2. Drag it back to 0 and let go: the timer stops (`Off`).
+3. A tap in the middle of the ring (on the number) does nothing; a touch on the ring that does not
+   move it leaves a running timer as it was.
+4. Dragging past the top does not jump from 120 to 0 (LVGL holds the end).
+5. The four dots inside the ring sit where the knob stops at 15, 30, 60 and 90.
+
 ### Flash headroom
 
 **LVGL cut to what the panel draws** — any board; the simulator already proved every screen

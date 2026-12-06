@@ -435,6 +435,18 @@ Two design questions from the review, both decided on 2026-11-18:
   what all three test panels run. `subscribe_queue` and grouping go into the library, and
   then both modes gain them. The detour is accepted rather than merging a companion-only version.
 
+### Sleep timer: the ring turns with a finger (2026-12-06)
+
+Asked for once the page was in use: set the timer by turning the circle, like a kitchen timer.
+The page's ring is now LVGL's own arc with its knob: once round is 2 hours, 5-minute steps, the
+number follows the finger and the release starts the timer (0 stops it); a touch that does not
+move it changes nothing, and the middle of the ring does not take touches. While a timer runs the
+ring shows the minutes left on that 2-hour face instead of the share of the duration left.
+Faint dots inside the band mark 15, 30, 60 and 90 minutes, so the duration reads while turning
+(dots, not ticks: `LV_USE_LINE` is off since the flash study).
+- [x] Simulator (`sleep-page`), three boards, host tests.
+- [ ] `docs/HARDWARE_TEST.md` *Sleep timer dial* on a real panel (a finger on glass).
+
 ### Flash headroom on the CrowPanel (study 2026-12-06)
 
 The CrowPanel was the board deciding what the firmware could still grow: 24,688 B left in its

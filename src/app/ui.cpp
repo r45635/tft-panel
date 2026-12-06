@@ -79,6 +79,10 @@ lv_obj_t *g_slpSong = nullptr, *g_slpDark = nullptr, *g_slpMore = nullptr, *g_sl
 constexpr uint32_t SLEEP_EXTEND_MIN = 15;
 constexpr uint32_t SLEEP_DARK_MS = 10000;   // "no light": black this long after the last touch
 constexpr int SLEEP_CHOICES_MIN[] = {15, 30, 45, 60, 90};
+// The page's ring is a dial: once round is two hours, a finger sets it in 5-minute steps.
+constexpr int32_t SLEEP_DIAL_MAX_MIN = 120, SLEEP_DIAL_STEP_MIN = 5;
+bool g_slpDialing = false, g_slpDialMoved = false;
+int32_t dialMinutes(int32_t v) { return (v + SLEEP_DIAL_STEP_MIN / 2) / SLEEP_DIAL_STEP_MIN * SLEEP_DIAL_STEP_MIN; }
 // Set when the sleep timer pauses the zone: the screen goes off with the music, until a touch.
 uint32_t g_sleepOffAt = 0, g_touchAt = 0;
 uint32_t g_darkAt = 0;   // "no light" made the screen black: it stays so until a touch
@@ -1248,6 +1252,63 @@ void buildSleepPage() {
     lv_obj_set_size(ring, S(150), S(150));
     lv_obj_set_pos(ring, X(36), Y(66));
     g_slpArc = ringArc(ring, S(150), S(10));
+    // Turned with a finger: the band of the ring and a finger's width around it take the touch,
+    // the minutes in the middle do not. The number follows the finger; the release sets the timer
+    // (back to 0 stops it). A touch that does not move the dial changes nothing.
+    lv_obj_add_flag(g_slpArc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(g_slpArc, S(22));
+    lv_arc_set_range(g_slpArc, 0, SLEEP_DIAL_MAX_MIN);
+    lv_obj_set_style_bg_color(g_slpArc, lv_color_hex(COL_TEXT), LV_PART_KNOB);
+    lv_obj_set_style_bg_opa(g_slpArc, LV_OPA_COVER, LV_PART_KNOB);
+    lv_obj_set_style_radius(g_slpArc, LV_RADIUS_CIRCLE, LV_PART_KNOB);
+    lv_obj_set_style_pad_all(g_slpArc, S(4), LV_PART_KNOB);
+    lv_obj_add_event_cb(g_slpArc, [](lv_event_t *) {
+        g_slpDialing = true;
+        g_slpDialMoved = false;
+    }, LV_EVENT_PRESSED, nullptr);
+    lv_obj_add_event_cb(g_slpArc, [](lv_event_t *) {
+        g_slpDialMoved = true;
+        int32_t m = dialMinutes(lv_arc_get_value(g_slpArc));
+        setText(g_slpBig, m ? String(m).c_str() : "Off");
+        setText(g_slpUnit, m ? "min" : "");
+        setText(g_slpState, m ? ("Pause in " + String(m) + " min.").c_str() : "Off.");
+    }, LV_EVENT_VALUE_CHANGED, nullptr);
+    auto dialDone = [](lv_event_t *) {
+        if (!g_slpDialing) return;
+        g_slpDialing = false;
+        if (!g_slpDialMoved || !live() || g_s.sleepPausing) {
+            syncSleepTimer();
+            return;
+        }
+        int32_t m = dialMinutes(lv_arc_get_value(g_slpArc));
+        lv_arc_set_value(g_slpArc, m);
+        if (m) {
+            net::sleepTimer((uint16_t)m, settings::timerSong());
+            settings::setTimerLast((uint16_t)m);   // what a hold on the header's ring starts again
+        } else if (g_s.sleepSet) {
+            net::sleepTimer(0, false);
+        }
+        Serial.printf("[ui] sleep timer dialled: %ld min\n", (long)m);
+    };
+    lv_obj_add_event_cb(g_slpArc, dialDone, LV_EVENT_RELEASED, nullptr);
+    lv_obj_add_event_cb(g_slpArc, dialDone, LV_EVENT_PRESS_LOST, nullptr);
+    // Graduations just inside the band, at 15, 30, 60 and 90 minutes: the duration reads at a
+    // glance while turning, without aiming at the number. Dots, not lines (LV_USE_LINE is off).
+    // The four marks are fixed angles on the 2-hour face (45, 90, 180 and 270 degrees clockwise from
+    // the top), so their offsets are written out rather than computed with trigonometry.
+    const int32_t r = S(75) - S(10) - S(8), rd = r * 707 / 1000, d = S(5);
+    const lv_point_t marks[] = {{rd, -rd}, {r, 0}, {0, r}, {-r, 0}};   // 15, 30, 60, 90 min
+    static_assert(SLEEP_DIAL_MAX_MIN == 120, "the marks assume a 2-hour face");
+    for (const lv_point_t &m : marks) {
+        lv_obj_t *dot = lv_obj_create(ring);
+        lv_obj_remove_style_all(dot);
+        lv_obj_remove_flag(dot, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_size(dot, d, d);
+        lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(dot, lv_color_hex(0x6A6A70), 0);
+        lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+        lv_obj_align(dot, LV_ALIGN_CENTER, m.x, m.y);
+    }
     g_slpBig = label(ring, fonts::lyricsCurrent, COL_TEXT);
     lv_obj_align(g_slpBig, LV_ALIGN_CENTER, 0, -S(8));
     g_slpUnit = label(ring, fonts::ui16, COL_MID);
@@ -1606,15 +1667,19 @@ void syncSleepTimer() {
 
     // The page.
     if (isHidden(g_slpPopup)) return;
-    lv_arc_set_value(g_slpArc, set ? (g_s.sleepWaitsSong || g_s.sleepPausing ? 1000 : frac) : 0);
+    setText(g_slpWakeLabel, ("Wake-up " + wakeText()).c_str());
+    if (g_slpDialing) return;   // the finger's number stays until the release
+    // The dial shows the minutes left on its two-hour face (a 90-minute timer starts three
+    // quarters round); time up and waiting for the song's end, it is empty.
+    int32_t dial = set && !g_s.sleepWaitsSong && !g_s.sleepPausing ? (left + 59999) / 60000 : 0;
+    lv_arc_set_value(g_slpArc, dial > SLEEP_DIAL_MAX_MIN ? SLEEP_DIAL_MAX_MIN : dial);
     setText(g_slpBig, !set ? "Off" : g_s.sleepPausing ? LV_SYMBOL_PAUSE : g_s.sleepWaitsSong ? LV_SYMBOL_AUDIO : mins.c_str());
     setText(g_slpUnit, set && !g_s.sleepPausing && !g_s.sleepWaitsSong ? "min" : "");
-    setText(g_slpWakeLabel, ("Wake-up " + wakeText()).c_str());
     uint16_t last = settings::timerLast();
     for (int i = 0; i < 5; i++)
         lv_obj_set_style_border_width(g_slpChips[i], SLEEP_CHOICES_MIN[i] == last ? S(2) : 0, 0);
     String state = !set && last      ? "Off. Last time: " + String(last) + " min."
-                   : !set            ? String("Pause the music in...")
+                   : !set            ? String("Turn the ring, or pause the music in...")
                    : g_s.sleepPausing   ? String("Pausing; the volume comes back in a moment.")
                    : g_s.sleepWaitsSong ? String("Pausing once this song ends.")
                    : g_s.sleepFinishSong ? "Pause in " + mins + " min, after that song."
