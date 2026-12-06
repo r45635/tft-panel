@@ -460,9 +460,16 @@ left with step 1). Silent assertions (no file:line in an abort message; the back
 coredump stay), no mbedTLS or ESP-IDF error strings, TLS client only (both of the panel's servers
 are plain HTTP on port 80: the portal and the settings page), no Wi-Fi FTM, NAPT or Enterprise,
 no Camellia, ARIA, EC-JPAKE or rare curves (P-256, P-384, P-521, X25519 kept).
-- [ ] Before it: the CrowPanel's board error prints the hex code next to `esp_err_to_name()`
-      (it reads *UNKNOWN ERROR* without the lookup table).
-- [ ] First flash over USB, never OTA, then `docs/HARDWARE_TEST.md` *Flash headroom* cases 1-6.
+- [x] The CrowPanel's board errors print the hex code next to `esp_err_to_name()` (it reads
+      *UNKNOWN ERROR* without the lookup table).
+- [x] With PR #4 and step 1 merged: CrowPanel **1,807,600 B, 224,016 B left** (89 % of the slot).
+- [x] CrowPanel, 2026-12-06 (flash backed up, then USB): Wi-Fi joins and holds; weather and
+      `ota check` (GitHub) answer over HTTPS; the settings page answers; the same image uploaded
+      through it restarts and logs *confirmed working, rollback cancelled* 90 s later; direct mode
+      follows its zone; `portal` brings its access point up. LRCLIB, the public lyrics server,
+      GitHub and Open-Meteo all sign with P-256, which stays.
+- [ ] Left for the maintainer: the portal page from a phone, an `https://` lyrics answer on a
+      song the companion lacks, companion mode, and `status` after 24 h.
       🪤 The one failure rollback cannot catch: HTTPS broken while Wi-Fi holds. Then the panel
       can no longer fetch the next image from GitHub, so `ota check` and an upload through the
       settings page (plain HTTP, the way back without a cable) are proved before any release.
