@@ -190,10 +190,12 @@ play/pause, next, volume − / +, settings.
 
   ![Volume of a group](images/volume-group.png)
 
-- **Sleep timer**: pauses the music in 15 to 90 minutes. Its page opens from the small ring at
+- **Sleep timer**: pauses the music in 5 minutes to 2 hours. Its page opens from the small ring at
   the top right (it shows, faint, while the controls are up), from a **hold on play/pause**, or
-  from Settings. Tap a duration to start it (or to change it), *+15 min* for more time, *Stop* to
-  cancel. With *Let the song finish first* on, the song playing when the time is up plays to its
+  from Settings. **Turn the big ring with a finger** like a kitchen timer (once round is 2 hours,
+  in 5-minute steps; the number follows your finger and the timer starts when you let go, back to
+  0 stops it), or tap a duration; *+15 min* for more time, *Stop* to cancel. While it runs the
+  ring shows the minutes left on that 2-hour face. With *Let the song finish first* on, the song playing when the time is up plays to its
   end. The volume eases down over the last 30 seconds, on every speaker of the zone, and comes back
   to where it was once the music is paused, so the morning does not start loud; the screen goes
   dark with the music (a touch wakes it). While it runs, the ring in the header shows the minutes
