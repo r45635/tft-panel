@@ -12,5 +12,6 @@ namespace net::lib {
 
 void run(LibOp op, int index, const String &text);   // a queued UI command
 void tick();                                          // loads the next thumbnail while open
+bool playByName(const String &name);                  // the wake-up's music; true if it plays
 
 }  // namespace net::lib

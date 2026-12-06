@@ -8,6 +8,7 @@
 #include <esp_heap_caps.h>
 
 #include "../net/settings.h"
+#include "../net/wake_alarm.h"
 #include "../board/board.h"
 #include "../board/board_pins.h"
 #include "../version.h"
@@ -38,16 +39,15 @@ const TzChoice TZ_CHOICES[] = {
 };
 constexpr int TZ_COUNT = sizeof TZ_CHOICES / sizeof TZ_CHOICES[0];
 const int SLEEP_CHOICES[] = {0, 5, 10, 30, 60};   // minutes, 0 = never
-const int TIMER_CHOICES[] = {0, 15, 30, 45, 60, 90};   // sleep timer minutes, 0 = off
+const int8_t NIGHT_CHOICES[] = {-1, 21, 22, 23, 0};   // the night screen's first hour, -1 = off
 
 Hooks g_hooks{};
 lv_obj_t *g_root = nullptr, *g_list = nullptr;
 lv_obj_t *g_leadValue = nullptr, *g_wifiTitle = nullptr, *g_fwTitle = nullptr, *g_fwStatus = nullptr;
 lv_obj_t *g_fwButton = nullptr, *g_fwButtonLabel = nullptr, *g_about = nullptr;
-lv_obj_t *g_brightness = nullptr, *g_warmth = nullptr, *g_sleep = nullptr, *g_tz = nullptr;
+lv_obj_t *g_brightness = nullptr, *g_warmth = nullptr, *g_sleep = nullptr, *g_tz = nullptr, *g_night = nullptr;
 lv_obj_t *g_swBackdrop = nullptr, *g_swScroll = nullptr, *g_swClock = nullptr;
-lv_obj_t *g_timer = nullptr, *g_timerSub = nullptr, *g_swTimerSong = nullptr;
-bool g_timerSet = false;   // what the snapshot last said, to redraw the dropdown only on a change
+lv_obj_t *g_timerSub = nullptr, *g_wakeSub = nullptr;
 bool g_updateAvailable = false;
 lv_obj_t *g_colourTest = nullptr, *g_ctSlider = nullptr, *g_ctValue = nullptr;
 
@@ -307,15 +307,24 @@ void buildRows() {
     lv_obj_add_event_cb(g_warmth, [](lv_event_t *) { settings::setWarmth(lv_slider_get_value(g_warmth)); },
                         LV_EVENT_RELEASED, nullptr);
 
-    // Sleep timer: pause the music in a while. Not saved: it is for tonight.
+    // Sleep timer: its own page (also the header's ring and a hold on play/pause).
     lv_obj_t *sub = nullptr;
     r = row("Sleep timer", nullptr, &g_timerSub);
-    lv_label_set_text(g_timerSub, "Pauses the music; the volume eases down over the last 30 s.");
-    g_timer = dropdown(r, "Off\n15 min\n30 min\n45 min\n60 min\n90 min", 0, [](lv_event_t *) {
-        net::sleepTimer(TIMER_CHOICES[lv_dropdown_get_selected(g_timer)], settings::timerSong());
+    lv_label_set_text(g_timerSub, "Off");
+    button(r, "Open", [](lv_event_t *) { g_hooks.openSleepTimer(); });
+    r = row("Wake-up", nullptr, &g_wakeSub);
+    lv_label_set_text(g_wakeSub, "Off");
+    button(r, "Open", [](lv_event_t *) { g_hooks.openWake(); });
+
+    // Night screen: dimmer and warmer in the evening, until the morning.
+    r = row("Night screen", nullptr, &sub);
+    lv_label_set_text(sub, "Dimmer and warmer from that hour until 7:00.");
+    int nsel = 0;
+    for (int i = 0; i < 5; i++)
+        if (NIGHT_CHOICES[i] == settings::nightFrom()) nsel = i;
+    g_night = dropdown(r, "Off\nFrom 21:00\nFrom 22:00\nFrom 23:00\nFrom 0:00", nsel, [](lv_event_t *) {
+        settings::setNightFrom(NIGHT_CHOICES[lv_dropdown_get_selected(g_night)]);
     });
-    g_swTimerSong = switchRow("Let the song finish first", settings::timerSong(),
-                              [](lv_event_t *e) { settings::setTimerSong(checked(e)); });
 
     // Screen off after (it always dims after a minute without playback).
     r = row("Screen off after", nullptr, &sub);
@@ -578,18 +587,19 @@ void showColourTest() {
 
 void refresh(const net::Snapshot &s, const ota::Status &o) {
     if (!isOpen()) return;
-    if (g_timer) {
-        if (s.sleepSet != g_timerSet) {   // the console or the timer's end moved it
-            g_timerSet = s.sleepSet;
-            if (!s.sleepSet) lv_dropdown_set_selected(g_timer, 0);
-        }
-        String sub = "Pauses the music; the volume eases down over the last 30 s.";
-        if (s.sleepWaitsSong) sub = "Time is up: pausing once this song ends.";
-        else if (s.sleepSet) {
-            uint32_t left = s.sleepEndsAtMs - millis();
-            sub = "Pausing in " + String((left + 59999) / 60000) + " min" +
-                  (s.sleepFinishSong ? ", then the song playing finishes." : ".");
-        }
+    if (g_wakeSub) {
+        char buf[40];
+        if (!settings::wakeOn()) snprintf(buf, sizeof buf, "Off");
+        else snprintf(buf, sizeof buf, "%u:%02u, %s%s", (unsigned)(settings::wakeMinute() / 60),
+                      (unsigned)(settings::wakeMinute() % 60), net::wake::daysText(settings::wakeDays()),
+                      settings::wakeSkip() ? ", next one skipped" : "");
+        String sub = buf;
+        if (settings::wakeOn() && settings::wakeZoneName().length()) sub += ", " + settings::wakeZoneName();
+        setText(g_wakeSub, sub);
+    }
+    if (g_timerSub) {
+        String sub = s.sleepSet ? s.sleepText(millis()) : String("off");
+        sub = String((char)toupper(sub[0])) + sub.substring(1);
         setText(g_timerSub, sub);
     }
     settings::Settings st = settings::get();

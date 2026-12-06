@@ -381,6 +381,47 @@ start loud. *Let the song finish first* is a saved preference; the timer itself 
       song* at the minute, the fade over the song's last 30 s, the pause as the next one began,
       levels back). Case 4 (the settings row, the hold on play/pause) not yet by finger.
 
+### Sleep timer: its own page, a ring in the header, the screen off with the music (2026-12-05)
+
+The follow-ups the owner picked after trying it. A small ring at the header's right (the minutes
+left inside, the arc emptying; faint while the controls are up, to start one) opens the timer's
+page: a big ring, 15/30/45/60/90, *Let the song finish first* (it now changes the running timer
+too), *+15 min* and *Stop*. The page replaced the dropdown and switch in Settings (a row with
+*Open*), and a hold on play/pause opens it. *+15 min* counts from the planned end, or from now
+once the time is up (waiting for the song, or fading — the fade is undone): `Timer::extend` (3
+more host tests), console `timer +<min>`. When the timer's pause goes out the screen turns off
+with it (even with *Screen off* on never), until a touch or the music playing again. *No light*
+(the owner's "fall asleep without the light", a saved preference `timer_dark`, console `timer
+dark on|off`): while a timer runs, the screen is black 10 s after the last touch, and once black
+only a touch lights it (the timer's end must not wake anyone).
+- [x] Host tests, the simulator (`show sleep`, `show sleep-page`), three boards.
+Then the follow-ups proposed after it and picked by the owner (a longer fade, 5 or 10 min, was
+built and then dropped by him: 30 s is enough): the volumes put back **checked** (3 s later, sent again up to 3 times, a red line if one never comes back) and
+**kept in flash** from the first fade step, so a restart mid-fade still restores them once the zone
+is quiet; the **last duration remembered** (outlined on the page, a hold on the header's ring or
+`timer again` starts it); and a **night screen** (Settings, `night <hour>|off`): from that hour to
+7:00 the awake screen is at most 25 % and at least 80 % warm. `status` prints all four.
+*No light* is now on by default (the owner: "simply leave it on"). Then the **wake-up**, the
+timer's morning half: an hour, minutes and days (every day, Mon-Fri, weekends), a page of its own
+(Settings, or *Wake-up* on the timer's page), console `wake HH:MM [daily|weekdays|weekends]|on|
+off|now`. `net::wake` (`src/net/wake_alarm.h`, pure, 5 host tests) rings once a day, up to 5 min
+late, never without a clock; the net task sets each absolute output to 15 % of its usual level,
+plays, and climbs back over 2 min. A pause ends it with the usual level put back, a hand on the
+volume ends it where the hand left it; the usual levels are kept in flash like the timer's. The
+idle clock shows *wake-up 7:30* when it rings within a day. Then, at the owner's word ("which zone,
+and easy to cancel"): the wake-up has **its own zone** (chosen on its page, else the one followed
+when it is turned on; found again by name after a regroup, `wake::findZone`, 1 more host test),
+followed for the time it rings and the pin put back after; **Skip the next one**; and a *Good
+morning* banner with **Stop** (pause first, the usual volume 2.5 s later). Then the two picked
+next: **its music by name** (`wake music <name>|none`, typed on its page): at the ring
+`lib::playByName` searches it and runs Play Now (Shuffle / Start Radio for an artist) on the first
+of Playlists, Albums, Artists, Tracks holding the same title, else one containing it; nothing
+found, what the zone had. Browse keys do not survive a session, hence a name, not a saved item.
+And the **sunrise**: over the 10 min before it rings (`wake::msToRing` / `sunrise`, host-tested)
+the screen comes out of the night, warm, 1 % up to the awake level, on the idle clock - the one
+light allowed through a *No light* night.
+- [ ] VIEWE: `HARDWARE_TEST.md` "Sleep timer" cases 1, 4, 6-11.
+
 Two design questions from the review, both decided on 2026-11-18:
 
 - **Batch 3, the first run: the grace delay becomes symmetric.** `choose()` let a music server win

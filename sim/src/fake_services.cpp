@@ -60,6 +60,25 @@ void setClock(bool on) { g.clock = on; }
 bool clock() { return g.clock; }
 void setTimerSong(bool on) { g.timerSong = on; }
 bool timerSong() { return g.timerSong; }
+void setTimerDark(bool on) { g.timerDark = on; }
+bool timerDark() { return g.timerDark; }
+void setTimerLast(uint16_t m) { g.timerLastMin = m; }
+uint16_t timerLast() { return g.timerLastMin; }
+void setSleepLevels(const String &) {}
+void setNightFrom(int8_t h) { g.nightFrom = h; }
+int8_t nightFrom() { return g.nightFrom; }
+void setWake(bool on, uint16_t m, uint8_t d) { g.wakeOn = on; g.wakeMinute = m; g.wakeDays = d; }
+bool wakeOn() { return g.wakeOn; }
+uint16_t wakeMinute() { return g.wakeMinute; }
+uint8_t wakeDays() { return g.wakeDays; }
+void setWakeZone(const String &id, const String &name) { g.wakeZoneId = id; g.wakeZoneName = name; }
+String wakeZoneId() { return g.wakeZoneId; }
+String wakeZoneName() { return g.wakeZoneName; }
+void setWakeSkip(bool s) { g.wakeSkip = s; }
+void setWakeMusic(const String &n) { g.wakeMusic = n; }
+String wakeMusic() { return g.wakeMusic; }
+bool wakeSkip() { return g.wakeSkip; }
+String sleepLevels() { return ""; }
 void setWarmth(uint8_t percent) { g.warmth = percent; }
 uint8_t warmth() { return g.warmth; }
 void setTz(const String &tz) { g.tz = tz; }
@@ -93,6 +112,10 @@ void selectZone(const String &) {}
 void volumeSet(float, const char *) {}
 void mute(bool, const char *) {}
 void sleepTimer(uint32_t, bool) {}
+void sleepExtend(uint32_t) {}
+void sleepFinishSong(bool) {}
+void wakeNow() {}
+void wakeStop() {}
 void setOffset(int32_t) {}
 void seek(int32_t) {}
 void library(LibOp, int, const String &) {}

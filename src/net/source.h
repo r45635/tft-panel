@@ -18,7 +18,7 @@
 
 namespace net {
 
-enum class CmdType : uint8_t { Control, Volume, Zone, VolumeSet, Mute, Offset, Library, Seek, Queue, Group };
+enum class CmdType : uint8_t { Control, Volume, Zone, VolumeSet, Mute, Offset, Library, Seek, Queue, Group, SleepTimer };
 
 // A user action, queued from the UI so a tap never blocks it.
 struct Command {

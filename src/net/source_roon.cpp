@@ -272,7 +272,7 @@ HttpResult DirectSource::queue(const String &zoneId, QueueItems &out) {
     if constexpr (!board::HAS_QUEUE) return Source::queue(zoneId, out);
     uint32_t now = millis();
     if (strcmp(g_client.queueTarget(), zoneId.c_str())) {   // another zone: ask for its own queue
-        if (!g_client.followQueue(zoneId.c_str(), 20)) return {500, "", "no queue with this source"};
+        if (!g_client.followQueue(zoneId.c_str(), 20)) return {503, "", "not connected to the music server yet"};
         queueAskedAt_ = now;
         return {202, "", ""};
     }

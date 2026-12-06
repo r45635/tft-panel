@@ -190,11 +190,43 @@ play/pause, next, volume − / +, settings.
 
   ![Volume of a group](images/volume-group.png)
 
-- **Sleep timer**: in Settings (or hold the play/pause button), *Sleep timer* pauses the music in
-  15 to 90 minutes. With *Let the song finish first* on, the song playing when the time is up plays
-  to its end. The volume eases down over the last 30 seconds, on every speaker of the zone, and
-  comes back to where it was once the music is paused, so the morning does not start loud. The
-  zone name in the corner says *pause in N min* while it runs; choosing *Off* cancels it.
+- **Sleep timer**: pauses the music in 15 to 90 minutes. Its page opens from the small ring at
+  the top right (it shows, faint, while the controls are up), from a **hold on play/pause**, or
+  from Settings. Tap a duration to start it (or to change it), *+15 min* for more time, *Stop* to
+  cancel. With *Let the song finish first* on, the song playing when the time is up plays to its
+  end. The volume eases down over the last 30 seconds, on every speaker of the zone, and comes back
+  to where it was once the music is paused, so the morning does not start loud; the screen goes
+  dark with the music (a touch wakes it). While it runs, the ring in the header shows the minutes
+  left and empties as they pass. **No light** is for falling asleep to the music: while the timer
+  runs the screen goes black 10 seconds after the last touch, and once black only a touch lights it
+  again: not the timer's end, not the music starting again, so it never wakes you. After a touch it
+  goes black again 10 seconds later while the timer still runs. It is on unless you turn it off,
+  and stays as you leave it.
+  Every speaker is put back to its own level after the pause and checked a few seconds later (sent again if one did not take; if the panel restarted in
+  the middle, it puts them back as soon as the music is stopped), so the next play starts at the
+  usual volume. The page remembers the last duration you picked (it is outlined), and a **hold on
+  the ring** in the header starts it again without opening anything.
+
+- **Wake-up**: from Settings, or *Wake-up* at the top of the sleep timer's page. Pick the hour,
+  the minutes, the days (every day, Mon-Fri, weekends) and **the zone** it plays in (the one
+  followed when you turn it on, until you choose another; a zone renamed by grouping is found again
+  by its name), and turn it on. *Skip the next one* lets a day off go by without turning it off.
+  **Music** names what to wake up to (a playlist, an album, an artist or a track, typed once): at
+  that time the panel searches the library for it and plays it, or plays what the zone had when
+  nothing is found or nothing is named. The panel follows that zone, the music starting low and
+  rising to its usual level over 2 minutes; if the zone already plays, it is left alone. During
+  the 10 minutes before, the screen comes out of the night like a **sunrise**: warm, from black to
+  its usual brightness, on the clock. A *Good morning* banner
+  offers **Stop** (pause, and the usual volume back for the next play) and *Let it play*. Pausing
+  it, or touching the volume, also ends the rise. Afterwards the panel follows the zone it followed
+  before. The idle clock shows *wake-up 7:30* when it rings within a day. It needs the clock set.
+
+  ![Wake-up](images/wake-up.png)
+
+- **Night screen**: in Settings, *Night screen* makes the screen dimmer (25 % at most) and warmer
+  from 21:00, 22:00, 23:00 or midnight until 7:00, timer or not. It needs the clock to be set.
+
+  ![Sleep timer](images/sleep-timer.png)
 
 - **Lyrics timing**: if the lyrics run early or late for a song, **press and hold** the lyrics,
   then *Earlier* / *Later* (by 0.25 s) or *Reset*. It is saved for that song.

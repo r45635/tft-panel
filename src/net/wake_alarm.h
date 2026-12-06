@@ -1,0 +1,83 @@
+// The wake-up: at a chosen time on chosen days the followed zone plays, its volume starting low
+// and rising to where it was over a couple of minutes. Pure (no clock, no network): the net task
+// feeds it the local time and asks for the volume level. Host-tested in test/test_wake_alarm.
+#pragma once
+
+#include <Arduino.h>
+
+#include <cstdint>
+#include <cstring>
+#include <ctime>
+
+namespace net::wake {
+
+constexpr uint32_t RAMP_MS = 120000;       // the volume rises over 2 min
+constexpr float START_LEVEL = 0.15f;       // from 15 % of the way between the floor and the usual level
+constexpr int LATE_MIN = 5;                // a panel busy reconnecting at the minute still rings within 5 min
+constexpr uint32_t SUNRISE_MS = 600000;    // the screen lights up over the 10 min before it rings
+constexpr uint8_t EVERY_DAY = 0x7F, WEEKDAYS = 0x3E, WEEKENDS = 0x41;   // bit n = tm_wday n (0 = Sunday)
+
+// Rings once a day, at `minute` (after midnight) or up to LATE_MIN later, on the days of `days`.
+struct Alarm {
+    int firedOn = -1;   // tm_yday it last rang, so a day rings once
+
+    bool due(const tm &t, bool on, uint16_t minute, uint8_t days) {
+        if (!on || t.tm_year + 1900 < 2025) return false;   // no clock yet: never guess
+        if (!(days >> t.tm_wday & 1)) return false;
+        int now = t.tm_hour * 60 + t.tm_min, late = now - (int)minute;
+        if (late < 0 || late >= LATE_MIN) return false;
+        if (t.tm_yday == firedOn) return false;
+        firedOn = t.tm_yday;
+        return true;
+    }
+};
+
+// Milliseconds until it next rings, if that is within a day; -1 otherwise (off, no clock, not
+// today nor tomorrow).
+inline int32_t msToRing(const tm &t, bool on, uint16_t minute, uint8_t days) {
+    if (!on || t.tm_year + 1900 < 2025) return -1;
+    int32_t nowMs = ((t.tm_hour * 60 + t.tm_min) * 60 + t.tm_sec) * 1000, ringMs = (int32_t)minute * 60000;
+    if (ringMs > nowMs && (days >> t.tm_wday & 1)) return ringMs - nowMs;
+    if (ringMs <= nowMs && (days >> ((t.tm_wday + 1) % 7) & 1)) return ringMs + 86400000 - nowMs;
+    return -1;
+}
+
+// The sunrise before it rings: 0 at SUNRISE_MS before, 1 at the minute; -1 outside that window.
+inline float sunrise(int32_t msToRing) {
+    if (msToRing < 0 || msToRing > (int32_t)SUNRISE_MS) return -1;
+    return 1 - (float)msToRing / SUNRISE_MS;
+}
+
+// The volume while it rises: a share of each output's usual level (1 = the usual level).
+inline float rampLevel(uint32_t elapsedMs) {
+    if (elapsedMs >= RAMP_MS) return 1;
+    return START_LEVEL + (1 - START_LEVEL) * (float)elapsedMs / RAMP_MS;
+}
+
+// The zone to wake in: the one with the saved id; else, as a group change renames zones (a new id,
+// "Bedroom + 1" for "Bedroom"), the one with the saved name, or the same name before " + ".
+// -1 when it is gone.
+inline String baseName(const String &n) {
+    const char *plus = strstr(n.c_str(), " + ");
+    return plus && plus != n.c_str() ? n.substring(0, plus - n.c_str()) : n;
+}
+
+template <class Zones>
+int findZone(const Zones &zones, const String &id, const String &name) {
+    int i = 0, byName = -1, byBase = -1;
+    for (const auto &z : zones) {
+        if (z.id == id) return i;
+        if (byName < 0 && name.length() && z.name == name) byName = i;
+        if (byBase < 0 && name.length() && baseName(z.name) == baseName(name)) byBase = i;
+        i++;
+    }
+    return byName >= 0 ? byName : byBase;
+}
+
+// "7:30, Mon-Fri" and the like, for the settings row, the page and the clock face.
+inline const char *daysText(uint8_t days) {
+    days &= EVERY_DAY;
+    return days == EVERY_DAY ? "every day" : days == WEEKDAYS ? "Mon-Fri" : days == WEEKENDS ? "weekends" : "some days";
+}
+
+}  // namespace net::wake

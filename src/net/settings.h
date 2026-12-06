@@ -35,6 +35,15 @@ struct Settings {
     uint8_t brightness = 100;  // backlight when awake, 10..100 %
     bool clock = true;     // big clock on the dimmed screen when nothing plays
     bool timerSong = true; // sleep timer: let the song playing when the time is up finish first
+    bool timerDark = true;  // sleep timer: the screen goes black 10 s after a touch while it runs
+    uint16_t timerLastMin = 0; // sleep timer: the last duration started (0 = none yet)
+    int8_t nightFrom = -1;     // night screen: dimmer and warmer from this hour until 7:00 (-1 = off)
+    bool wakeOn = false;       // wake-up: play the zone at wakeMinute on wakeDays
+    uint16_t wakeMinute = 7 * 60;   // minutes after midnight
+    uint8_t wakeDays = 0x3E;
+    String wakeZoneId, wakeZoneName;   // the zone the wake-up plays (empty = the followed one)
+    bool wakeSkip = false;     // the next ring is skipped (then it rings again as usual)
+    String wakeMusic;          // a playlist, album, artist or track to wake to; empty = what the zone had   // bit n = tm_wday n (0 = Sunday): 0x7F every day, 0x3E Mon-Fri, 0x41 weekends
     uint8_t warmth = board::DEFAULT_WARMTH;   // colour warmth 0..100 %, against a bluish panel white
     String tz;             // POSIX TZ string; empty = DEFAULT_TZ
 };
@@ -77,6 +86,27 @@ void setClock(bool on);
 bool clock();
 void setTimerSong(bool on);   // the sleep timer's "finish the song" preference
 bool timerSong();
+void setTimerDark(bool on);   // the sleep timer's "no light" preference
+bool timerDark();
+void setTimerLast(uint16_t minutes);   // the last duration started, for "again"
+uint16_t timerLast();
+// The volumes a sleep timer's fade is to put back ("id\tvalue\n" per output), kept in flash from
+// the first fade step until they are verified back, so a restart mid-fade still restores them.
+void setSleepLevels(const String &blob);
+void setNightFrom(int8_t hour);   // the night screen's first hour, -1 = off
+int8_t nightFrom();
+void setWake(bool on, uint16_t minute, uint8_t days);   // the wake-up alarm
+bool wakeOn();
+uint16_t wakeMinute();
+uint8_t wakeDays();
+void setWakeZone(const String &id, const String &name);
+String wakeZoneId();
+String wakeZoneName();
+void setWakeMusic(const String &name);
+String wakeMusic();
+void setWakeSkip(bool skip);
+bool wakeSkip();
+String sleepLevels();
 void setWarmth(uint8_t percent);
 uint8_t warmth();
 void setTz(const String &tz);

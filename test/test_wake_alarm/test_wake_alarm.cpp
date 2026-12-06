@@ -1,0 +1,100 @@
+#include <net/wake_alarm.h>
+#include <unity.h>
+
+#include <vector>
+
+using namespace net::wake;
+
+void setUp() {}
+void tearDown() {}
+
+tm at(int yday, int wday, int hour, int minute) {
+    tm t{};
+    t.tm_year = 2026 - 1900;
+    t.tm_yday = yday;
+    t.tm_wday = wday;
+    t.tm_hour = hour;
+    t.tm_min = minute;
+    return t;
+}
+
+void test_it_rings_once_at_its_minute_on_its_days() {
+    Alarm a;
+    TEST_ASSERT_FALSE(a.due(at(100, 1, 7, 29), true, 7 * 60 + 30, WEEKDAYS));
+    TEST_ASSERT_TRUE(a.due(at(100, 1, 7, 30), true, 7 * 60 + 30, WEEKDAYS));    // Monday 7:30
+    TEST_ASSERT_FALSE(a.due(at(100, 1, 7, 30), true, 7 * 60 + 30, WEEKDAYS));   // once
+    TEST_ASSERT_FALSE(a.due(at(100, 1, 7, 31), true, 7 * 60 + 30, WEEKDAYS));
+    TEST_ASSERT_TRUE(a.due(at(101, 2, 7, 30), true, 7 * 60 + 30, WEEKDAYS));    // Tuesday again
+}
+
+void test_not_on_other_days_off_or_without_a_clock() {
+    Alarm a;
+    TEST_ASSERT_FALSE(a.due(at(105, 6, 7, 30), true, 7 * 60 + 30, WEEKDAYS));   // Saturday
+    TEST_ASSERT_TRUE(a.due(at(105, 6, 7, 30), true, 7 * 60 + 30, WEEKENDS));
+    Alarm b;
+    TEST_ASSERT_FALSE(b.due(at(100, 1, 7, 30), false, 7 * 60 + 30, EVERY_DAY));
+    tm noClock = at(0, 4, 7, 30);
+    noClock.tm_year = 70;   // 1970: SNTP has not answered
+    TEST_ASSERT_FALSE(b.due(noClock, true, 7 * 60 + 30, EVERY_DAY));
+}
+
+// A panel busy at the minute (Wi-Fi coming back) still rings a little late, not an hour late.
+void test_a_few_minutes_late_still_rings_not_later() {
+    Alarm a;
+    TEST_ASSERT_TRUE(a.due(at(100, 1, 7, 34), true, 7 * 60 + 30, EVERY_DAY));
+    Alarm b;
+    TEST_ASSERT_FALSE(b.due(at(100, 1, 7, 35), true, 7 * 60 + 30, EVERY_DAY));
+}
+
+void test_the_volume_rises_from_low_to_the_usual_level() {
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, START_LEVEL, rampLevel(0));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, START_LEVEL + (1 - START_LEVEL) / 2, rampLevel(RAMP_MS / 2));
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, rampLevel(RAMP_MS));
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, rampLevel(RAMP_MS * 3));
+}
+
+void test_the_days_read_as_words() {
+    TEST_ASSERT_EQUAL_STRING("every day", daysText(EVERY_DAY));
+    TEST_ASSERT_EQUAL_STRING("Mon-Fri", daysText(WEEKDAYS));
+    TEST_ASSERT_EQUAL_STRING("weekends", daysText(WEEKENDS));
+}
+
+struct Z {
+    String id, name;
+};
+
+void test_the_zone_is_found_by_id_then_by_name_after_a_regroup() {
+    std::vector<Z> zones = {{"z1", "Kitchen"}, {"z9", "Bedroom + 1"}, {"z3", "Office"}};
+    TEST_ASSERT_EQUAL(2, findZone(zones, "z3", "Office"));
+    TEST_ASSERT_EQUAL(1, findZone(zones, "z2", "Bedroom"));          // grouped since: a new id, "+ 1"
+    TEST_ASSERT_EQUAL(0, findZone(zones, "z0", "Kitchen + 1"));      // split since
+    TEST_ASSERT_EQUAL(-1, findZone(zones, "z5", "Garden"));
+    TEST_ASSERT_EQUAL(-1, findZone(zones, "z5", ""));
+}
+
+void test_the_time_to_the_next_ring_and_the_sunrise_before_it() {
+    tm t = at(100, 1, 7, 20);   // Monday 7:20:00
+    TEST_ASSERT_EQUAL(10 * 60000, msToRing(t, true, 7 * 60 + 30, WEEKDAYS));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, sunrise(msToRing(t, true, 7 * 60 + 30, WEEKDAYS)));
+    t.tm_min = 25;
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.5f, sunrise(msToRing(t, true, 7 * 60 + 30, WEEKDAYS)));
+    t.tm_min = 10;
+    TEST_ASSERT_TRUE(sunrise(msToRing(t, true, 7 * 60 + 30, WEEKDAYS)) < 0);   // too early
+    tm fri = at(104, 5, 23, 0);   // Friday 23:00: the next weekday ring is Monday, not within a day
+    TEST_ASSERT_EQUAL(-1, msToRing(fri, true, 7 * 60 + 30, WEEKDAYS));
+    tm sun = at(106, 0, 23, 0);   // Sunday 23:00: Monday 7:30 is 8 h 30 away
+    TEST_ASSERT_EQUAL((8 * 60 + 30) * 60000, msToRing(sun, true, 7 * 60 + 30, WEEKDAYS));
+    TEST_ASSERT_EQUAL(-1, msToRing(sun, false, 7 * 60 + 30, WEEKDAYS));
+}
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(test_it_rings_once_at_its_minute_on_its_days);
+    RUN_TEST(test_not_on_other_days_off_or_without_a_clock);
+    RUN_TEST(test_a_few_minutes_late_still_rings_not_later);
+    RUN_TEST(test_the_volume_rises_from_low_to_the_usual_level);
+    RUN_TEST(test_the_days_read_as_words);
+    RUN_TEST(test_the_zone_is_found_by_id_then_by_name_after_a_regroup);
+    RUN_TEST(test_the_time_to_the_next_ring_and_the_sunrise_before_it);
+    return UNITY_END();
+}

@@ -10,7 +10,7 @@ sim/shoot.sh /tmp/shots lyrics,volume,zones    # another folder, other screens
 ```
 
 A screen name is anything the console's `show` command takes: `lyrics`, `cover`, `clockview`,
-`controls`, `settings`, `colours`, `volume`, `volume-group`, `offset`, `zones`, `clock`, `update`, `confirm`,
+`controls`, `settings`, `colours`, `volume`, `volume-group`, `sleep`, `sleep-page`, `wake`, `wake-ring`, `offset`, `zones`, `clock`, `update`, `confirm`,
 `progress`, `seek`, `setup`, `searching`, `found-companion`, `pairing`, `pairing-hint`, `library`, `library-actions`,
 `queue`, `zones`, `wifi`, `wifi-password`, `code`.
 Files are named `<screen>-<width>x<height>.png`. An unknown name fails the run (exit code 1),

@@ -11,11 +11,13 @@
 #include "../net/ota.h"
 #include "../net/web_update.h"
 #include "../net/settings.h"
+#include "../net/wake_alarm.h"
 #include "../net/zone_group.h"
 #include "../board/board.h"
 #include "../board/board_pins.h"
 #include "../layout.h"
 #include "fonts.h"
+#include "keyboard.h"
 #include "settings_screen.h"
 #include "library_screen.h"
 #include "queue_screen.h"
@@ -59,6 +61,28 @@ const int THUMB_GAP = X(14);
 
 // Header
 lv_obj_t *g_zone = nullptr, *g_status = nullptr;
+// The sleep timer: a small ring in the header (the minutes left inside, the arc emptying), shown
+// while it runs and, faint, while the controls are up; a tap opens its page.
+lv_obj_t *g_sleepBtn = nullptr, *g_sleepArc = nullptr, *g_sleepBtnLabel = nullptr;
+lv_obj_t *g_slpPopup = nullptr, *g_slpArc = nullptr, *g_slpBig = nullptr, *g_slpUnit = nullptr, *g_slpState = nullptr;
+lv_obj_t *g_slpChips[5] = {}, *g_slpWakeLabel = nullptr;
+// The wake-up's page: on/off, the hour and minutes, the days.
+lv_obj_t *g_wakePopup = nullptr, *g_wakeOn = nullptr, *g_wakeHour = nullptr, *g_wakeMin = nullptr, *g_wakeDayBtn[3] = {};
+lv_obj_t *g_wakeZone = nullptr, *g_wakeSkipLabel = nullptr, *g_wakeMusicLabel = nullptr;
+lv_obj_t *g_musicEdit = nullptr, *g_musicTa = nullptr;   // typing the wake-up's music
+std::vector<String> g_wakeZoneIds;   // the dropdown's zones, in its order
+// While the wake-up rings: "Good morning", Stop / Let it play.
+lv_obj_t *g_ringPopup = nullptr;
+bool g_sawRinging = false;
+constexpr uint8_t WAKE_DAYS[] = {net::wake::EVERY_DAY, net::wake::WEEKDAYS, net::wake::WEEKENDS};
+lv_obj_t *g_slpSong = nullptr, *g_slpDark = nullptr, *g_slpMore = nullptr, *g_slpStop = nullptr;
+constexpr uint32_t SLEEP_EXTEND_MIN = 15;
+constexpr uint32_t SLEEP_DARK_MS = 10000;   // "no light": black this long after the last touch
+constexpr int SLEEP_CHOICES_MIN[] = {15, 30, 45, 60, 90};
+// Set when the sleep timer pauses the zone: the screen goes off with the music, until a touch.
+uint32_t g_sleepOffAt = 0, g_touchAt = 0;
+uint32_t g_darkAt = 0;   // "no light" made the screen black: it stays so until a touch
+bool g_sawSleepPausing = false;
 // "Playing" in the brand's own hand: the five bars of the TextFromTrack mark (assets/brand/
 // icon.svg), dancing. A word in 16 px in a corner is not read from a sofa - two panels side by
 // side, both playing, looked equally idle. Inside the 24 px header mark each bar would be under
@@ -121,6 +145,27 @@ int32_t g_scrollFrom = 0;
 enum class Screen : uint8_t { On, Dimmed, Off };
 constexpr uint32_t DIM_AFTER_MS = 60 * 1000;
 constexpr uint8_t BRIGHT_DIM = 12;   // awake level: settings::brightness()
+// The night screen (settings::nightFrom() to 7:00): awake no brighter than this, and warmer.
+constexpr uint8_t NIGHT_BRIGHT = 25, NIGHT_WARMTH = 80, NIGHT_UNTIL = 7;
+bool g_night = false;
+bool g_sunrise = false;   // the 10 min before the wake-up: the screen lights up from black
+
+// Whether the night screen applies now: the hour is in [from, 7:00) and the clock is set.
+bool nightNow() {
+    int8_t from = settings::nightFrom();
+    if (from < 0) return false;
+    time_t t = time(nullptr);
+    struct tm lt;
+    localtime_r(&t, &lt);
+    if (lt.tm_year + 1900 < 2025) return false;   // SNTP has not answered: no idea what time it is
+    int h = lt.tm_hour;
+    return from >= NIGHT_UNTIL ? (h >= from || h < NIGHT_UNTIL) : (h >= from && h < NIGHT_UNTIL);
+}
+
+uint8_t awakeBrightness() {
+    uint8_t b = settings::brightness();
+    return g_night && b > NIGHT_BRIGHT ? NIGHT_BRIGHT : b;
+}
 Screen g_screen = Screen::On;
 uint32_t g_activeAt = 0;
 int32_t g_backlight = 100;        // current level, animated
@@ -176,6 +221,9 @@ uint32_t g_lastProgress = 0;
 String g_qrWifiData, g_qrUrlData;
 
 void syncVolumePopup();
+void syncSleepTimer();
+void openSleepPage();
+void openWakePage();
 
 // Showcase (console "demo"): invented content through the normal UI path; nothing is ever sent
 // to the companion while it is on (live() guards every command).
@@ -397,6 +445,7 @@ void touchControls() { g_controlsShownAt = millis(); }
 void showControls(bool on) {
     setHidden(g_controls, !on);
     if (on) touchControls();
+    syncSleepTimer();   // the header's ring shows, faint, with the controls
 }
 
 lv_obj_t *roundButton(lv_obj_t *parent, const char *symbol, lv_obj_t **iconOut, void (*cb)(lv_event_t *)) {
@@ -561,11 +610,11 @@ void buildControls() {
 
     g_btnPrev = roundButton(g_controls, LV_SYMBOL_PREV, nullptr, onPrev);
     g_btnPlay = roundButton(g_controls, LV_SYMBOL_PLAY, &g_playIcon, onPlay);
-    lv_obj_add_event_cb(g_btnPlay, [](lv_event_t *) {   // hold: the sleep timer, in the settings
+    lv_obj_add_event_cb(g_btnPlay, [](lv_event_t *) {   // hold: the sleep timer's page
         lv_indev_t *indev = lv_indev_active();
         if (indev) lv_indev_wait_release(indev);   // no play/pause at the release
         showControls(false);
-        settingsui::open();
+        openSleepPage();
     }, LV_EVENT_LONG_PRESSED, nullptr);
     g_btnNext = roundButton(g_controls, LV_SYMBOL_NEXT, nullptr, onNext);
     g_btnVolDown = roundButton(g_controls, LV_SYMBOL_MINUS, nullptr, onVolDown);
@@ -763,7 +812,7 @@ bool overlayOpen() {
     return settingsui::isOpen() || wifiui::isOpen() || (board::HAS_LIBRARY && libui::isOpen()) ||
            (board::HAS_QUEUE && queueui::isOpen()) ||
            !isHidden(g_picker) || !isHidden(g_volPopup) || !isHidden(g_offPopup) || !isHidden(g_codePopup) ||
-           !isHidden(g_otaConfirm) || !isHidden(g_otaProgress);
+           !isHidden(g_slpPopup) || !isHidden(g_wakePopup) || !isHidden(g_ringPopup) || !isHidden(g_musicEdit) || !isHidden(g_otaConfirm) || !isHidden(g_otaProgress);
 }
 
 // The clock face is shown when the panel has gone quiet, and whenever it is the chosen view.
@@ -1131,6 +1180,454 @@ void buildOffsetPopup() {
     textButton(row, "Done", COL_PRIMARY, [](lv_event_t *) { setHidden(g_offPopup, true); });
 }
 
+// ---- Sleep timer: the header's ring and its page ----
+
+lv_obj_t *ringArc(lv_obj_t *parent, int32_t size, int32_t width) {
+    lv_obj_t *a = lv_arc_create(parent);
+    lv_obj_set_size(a, size, size);
+    lv_obj_remove_style(a, nullptr, LV_PART_KNOB);
+    lv_obj_remove_flag(a, LV_OBJ_FLAG_CLICKABLE);
+    lv_arc_set_rotation(a, 270);
+    lv_arc_set_bg_angles(a, 0, 360);
+    lv_arc_set_range(a, 0, 1000);
+    lv_arc_set_value(a, 0);
+    lv_obj_set_style_arc_width(a, width, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(a, width, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(a, lv_color_hex(0x3A3A3E), LV_PART_MAIN);
+    lv_obj_set_style_arc_color(a, lv_color_hex(COL_ACCENT), LV_PART_INDICATOR);
+    lv_obj_set_style_pad_all(a, 0, 0);
+    lv_obj_center(a);
+    return a;
+}
+
+void openSleepPage() {
+    showControls(false);
+    setHidden(g_slpPopup, false);
+    syncSleepTimer();
+}
+
+void buildSleepButton() {
+    g_sleepBtn = lv_obj_create(g_scr);
+    lv_obj_remove_style_all(g_sleepBtn);
+    lv_obj_set_size(g_sleepBtn, S(30), S(30));
+    lv_obj_set_scrollable(g_sleepBtn, false);
+    lv_obj_set_ext_click_area(g_sleepBtn, S(14));   // a finger, not a fingertip
+    g_sleepArc = ringArc(g_sleepBtn, S(30), S(3));
+    g_sleepBtnLabel = label(g_sleepBtn, fonts::ui16, COL_TEXT);
+    lv_obj_center(g_sleepBtnLabel);
+    lv_obj_add_event_cb(g_sleepBtn, [](lv_event_t *) { openSleepPage(); }, LV_EVENT_SHORT_CLICKED, nullptr);
+    // A hold starts last night's timer again (its duration; the options are saved anyway), without
+    // looking: the ring fills, nothing opens.
+    lv_obj_add_event_cb(g_sleepBtn, [](lv_event_t *) {
+        lv_indev_t *indev = lv_indev_active();
+        if (indev) lv_indev_wait_release(indev);
+        uint16_t last = settings::timerLast();
+        if (g_s.sleepSet || !last || !live()) return;
+        net::sleepTimer(last, settings::timerSong());
+        Serial.printf("[ui] sleep timer: %u min again\n", (unsigned)last);
+    }, LV_EVENT_LONG_PRESSED, nullptr);
+    lv_obj_set_hidden(g_sleepBtn, true);
+}
+
+void buildSleepPage() {
+    lv_obj_t *box = popupBox(340);
+    g_slpPopup = lv_obj_get_parent(box);
+    lv_obj_t *t = label(box, fonts::ui20, COL_MID);
+    setText(t, "Sleep timer");
+    lv_obj_set_pos(t, X(28), Y(22));
+    // Bedtime in one place: the morning's wake-up, one tap away.
+    lv_obj_t *wake = textButton(box, "", 0x232326, [](lv_event_t *) { openWakePage(); });
+    lv_obj_set_style_pad_ver(wake, Y(6), 0);
+    lv_obj_set_style_pad_hor(wake, X(16), 0);
+    g_slpWakeLabel = lv_obj_get_child(wake, 0);
+    lv_obj_set_style_text_font(g_slpWakeLabel, fonts::ui16, 0);
+    lv_obj_align(wake, LV_ALIGN_TOP_RIGHT, -X(28), Y(14));
+    // Left: the ring, the minutes left in it.
+    lv_obj_t *ring = lv_obj_create(box);
+    lv_obj_remove_style_all(ring);
+    lv_obj_set_size(ring, S(150), S(150));
+    lv_obj_set_pos(ring, X(36), Y(66));
+    g_slpArc = ringArc(ring, S(150), S(10));
+    g_slpBig = label(ring, fonts::lyricsCurrent, COL_TEXT);
+    lv_obj_align(g_slpBig, LV_ALIGN_CENTER, 0, -S(8));
+    g_slpUnit = label(ring, fonts::ui16, COL_MID);
+    lv_obj_align(g_slpUnit, LV_ALIGN_CENTER, 0, S(26));
+    // Right: what it will do, the durations, the song switch.
+    const int32_t rx = X(226), rw = X(680) - rx - X(28);
+    g_slpState = label(box, fonts::ui20, COL_TEXT);
+    lv_obj_set_width(g_slpState, rw);
+    lv_label_set_long_mode(g_slpState, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_pos(g_slpState, rx, Y(66));
+    lv_obj_t *chips = lv_obj_create(box);
+    lv_obj_remove_style_all(chips);
+    lv_obj_set_size(chips, rw, S(52));
+    lv_obj_set_pos(chips, rx, Y(106));
+    lv_obj_set_scrollable(chips, false);
+    lv_obj_set_flex_flow(chips, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(chips, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    for (int i = 0; i < 5; i++) {
+        int m = SLEEP_CHOICES_MIN[i];
+        lv_obj_t *c = textButton(chips, String(m).c_str(), 0x232326, [](lv_event_t *e) {
+            int minutes = (int)(intptr_t)lv_obj_get_user_data((lv_obj_t *)lv_event_get_current_target(e));
+            if (!live()) return;
+            net::sleepTimer(minutes, settings::timerSong());
+            settings::setTimerLast((uint16_t)minutes);   // what a hold on the header's ring starts again
+        });
+        g_slpChips[i] = c;
+        lv_obj_set_style_border_color(c, lv_color_hex(COL_ACCENT), 0);
+        lv_obj_set_style_border_width(c, 0, 0);
+        lv_obj_set_style_pad_hor(c, 0, 0);
+        lv_obj_set_width(c, (rw - 4 * X(10)) / 5);
+        lv_obj_set_user_data(c, (void *)(intptr_t)m);
+    }
+    lv_obj_t *songText = label(box, fonts::ui16, COL_MID);
+    setText(songText, "Let the song finish first");
+    lv_obj_set_pos(songText, rx, Y(186));
+    auto sw = [](lv_obj_t *box, int y) {
+        lv_obj_t *w = lv_switch_create(box);
+        lv_obj_set_size(w, S(56), S(30));
+        lv_obj_set_style_bg_color(w, lv_color_hex(COL_ACCENT), LV_PART_INDICATOR | LV_STATE_CHECKED);
+        lv_obj_align(w, LV_ALIGN_TOP_RIGHT, -X(28), Y(y));
+        return w;
+    };
+    lv_obj_t *darkText = label(box, fonts::ui16, COL_MID);
+    setText(darkText, "No light: black 10 s after a touch");
+    lv_obj_set_pos(darkText, rx, Y(232));
+    g_slpDark = sw(box, 226);
+    lv_obj_set_state(g_slpDark, LV_STATE_CHECKED, settings::timerDark());
+    lv_obj_add_event_cb(g_slpDark, [](lv_event_t *e) {
+        settings::setTimerDark(lv_obj_has_state((lv_obj_t *)lv_event_get_target(e), LV_STATE_CHECKED));
+    }, LV_EVENT_VALUE_CHANGED, nullptr);
+    g_slpSong = sw(box, 180);
+    lv_obj_add_event_cb(g_slpSong, [](lv_event_t *e) {
+        bool on = lv_obj_has_state((lv_obj_t *)lv_event_get_target(e), LV_STATE_CHECKED);
+        settings::setTimerSong(on);   // the next timers
+        if (g_s.sleepSet) net::sleepFinishSong(on);   // and this one
+    }, LV_EVENT_VALUE_CHANGED, nullptr);
+    // Bottom: more time, stop, done.
+    g_slpMore = textButton(box, "+15 min", 0x232326, [](lv_event_t *) {
+        if (live()) net::sleepExtend(SLEEP_EXTEND_MIN);
+    });
+    lv_obj_align(g_slpMore, LV_ALIGN_BOTTOM_LEFT, rx, -Y(20));
+    g_slpStop = textButton(box, "Stop", 0x232326, [](lv_event_t *) {
+        if (live()) net::sleepTimer(0, false);
+    });
+    lv_obj_align_to(g_slpStop, g_slpMore, LV_ALIGN_OUT_RIGHT_MID, X(12), 0);
+    lv_obj_t *done = textButton(box, "Done", COL_PRIMARY, [](lv_event_t *) { setHidden(g_slpPopup, true); });
+    lv_obj_align(done, LV_ALIGN_BOTTOM_RIGHT, -X(28), -Y(20));
+}
+
+// "7:30, Mon-Fri" or "off".
+String wakeText() {
+    if (!settings::wakeOn()) return "off";
+    char buf[32];
+    snprintf(buf, sizeof buf, "%u:%02u%s", (unsigned)(settings::wakeMinute() / 60),
+             (unsigned)(settings::wakeMinute() % 60), settings::wakeSkip() ? " skipped" : "");
+    return buf;
+}
+
+// The wake-up's next ring if it is within a day ("7:30"), for the clock face; "" otherwise.
+String wakeSoon(const struct tm &lt) {
+    if (!settings::wakeOn()) return "";
+    uint16_t m = settings::wakeMinute();
+    uint8_t days = settings::wakeDays();
+    bool today = (days >> lt.tm_wday & 1) && m > lt.tm_hour * 60 + lt.tm_min;
+    bool tomorrow = (days >> ((lt.tm_wday + 1) % 7) & 1) && m <= lt.tm_hour * 60 + lt.tm_min;
+    if (!today && !tomorrow) return "";
+    char buf[24];
+    snprintf(buf, sizeof buf, "%u:%02u%s", (unsigned)(m / 60), (unsigned)(m % 60), settings::wakeSkip() ? " (skipped)" : "");
+    return buf;
+}
+
+void saveWake() {
+    uint16_t minute = (uint16_t)(lv_roller_get_selected(g_wakeHour) * 60 + lv_roller_get_selected(g_wakeMin) * 5);
+    uint8_t days = settings::wakeDays();
+    for (int i = 0; i < 3; i++)
+        if (lv_obj_has_state(g_wakeDayBtn[i], LV_STATE_CHECKED)) days = WAKE_DAYS[i];
+    bool on = lv_obj_has_state(g_wakeOn, LV_STATE_CHECKED);
+    settings::setWake(on, minute, days);
+    if (on && !settings::wakeZoneId().length() && g_s.zoneId.length())   // none chosen: this zone
+        settings::setWakeZone(g_s.zoneId, g_s.zoneName);
+    Serial.printf("[ui] wake-up %s, %s, zone \"%s\"\n", wakeText().c_str(), net::wake::daysText(days),
+                  settings::wakeZoneName().c_str());
+}
+
+void syncWakeSkip() {
+    setText(g_wakeSkipLabel, settings::wakeSkip() ? "Next one skipped: undo" : "Skip the next one");
+    String m = settings::wakeMusic();
+    setText(g_wakeMusicLabel, (m.length() ? LV_SYMBOL_AUDIO "  " + m : String(LV_SYMBOL_AUDIO "  What the zone had")).c_str());
+}
+
+void closeMusicEdit(bool save) {
+    if (save) {
+        String m = lv_textarea_get_text(g_musicTa);
+        m.trim();
+        settings::setWakeMusic(m);
+        Serial.printf("[ui] wake-up music: %s\n", m.length() ? m.c_str() : "what the zone had");
+    }
+    keyboard::focus(g_musicTa, false);
+    setHidden(g_musicEdit, true);
+    syncWakeSkip();
+}
+
+void buildMusicEdit() {
+    g_musicEdit = fullScreen(LV_OPA_COVER);
+    lv_obj_t *t = label(g_musicEdit, fonts::ui20, COL_MID);
+    setText(t, "Music to wake up to: a playlist, an album, an artist or a track");
+    lv_obj_set_pos(t, X(28), Y(22));
+    g_musicTa = lv_textarea_create(g_musicEdit);
+    lv_textarea_set_one_line(g_musicTa, true);
+    lv_textarea_set_placeholder_text(g_musicTa, "Empty: what the zone had");
+    lv_obj_set_width(g_musicTa, SCREEN_W - 2 * X(28));
+    lv_obj_set_pos(g_musicTa, X(28), Y(64));
+    lv_obj_set_style_text_font(g_musicTa, fonts::ui20, 0);
+    lv_obj_t *kb = keyboard::create(g_musicEdit, g_musicTa, Y(260));
+    lv_obj_add_event_cb(kb, [](lv_event_t *) { closeMusicEdit(true); }, LV_EVENT_READY, nullptr);
+    lv_obj_add_event_cb(kb, [](lv_event_t *) { closeMusicEdit(false); }, LV_EVENT_CANCEL, nullptr);
+}
+
+void openMusicEdit() {
+    lv_textarea_set_text(g_musicTa, settings::wakeMusic().c_str());
+    setHidden(g_musicEdit, false);
+    keyboard::focus(g_musicTa, true);
+}
+
+// The zones the wake-up can play: the server's, with the chosen one selected (or the followed one).
+void fillWakeZones() {
+    g_wakeZoneIds.clear();
+    String opts;
+    int sel = -1;
+    String id = settings::wakeZoneId(), name = settings::wakeZoneName();
+    if (g_s.zones) {
+        int found = net::wake::findZone(*g_s.zones, id.length() ? id : g_s.zoneId, id.length() ? name : g_s.zoneName);
+        for (const net::ZoneInfo &z : *g_s.zones) {
+            if ((int)g_wakeZoneIds.size() == found) sel = found;
+            opts += (opts.length() ? "\n" : "") + z.name;
+            g_wakeZoneIds.push_back(z.id);
+        }
+    }
+    if (sel < 0 && name.length()) {   // gone for now (offline): still shown, still chosen
+        opts += (opts.length() ? "\n" : "") + name + " (not found)";
+        g_wakeZoneIds.push_back(id);
+        sel = (int)g_wakeZoneIds.size() - 1;
+    }
+    if (!opts.length()) opts = "No zone";
+    lv_dropdown_set_options(g_wakeZone, opts.c_str());
+    if (sel >= 0) lv_dropdown_set_selected(g_wakeZone, sel);
+}
+
+void syncWakePage() {
+    lv_obj_set_state(g_wakeOn, LV_STATE_CHECKED, settings::wakeOn());
+    lv_roller_set_selected(g_wakeHour, settings::wakeMinute() / 60, LV_ANIM_OFF);
+    lv_roller_set_selected(g_wakeMin, (settings::wakeMinute() % 60 + 2) / 5 % 12, LV_ANIM_OFF);
+    for (int i = 0; i < 3; i++)
+        lv_obj_set_state(g_wakeDayBtn[i], LV_STATE_CHECKED, settings::wakeDays() == WAKE_DAYS[i]);
+    fillWakeZones();
+    syncWakeSkip();
+}
+
+void openWakePage() {
+    showControls(false);
+    syncWakePage();
+    setHidden(g_wakePopup, false);
+}
+
+lv_obj_t *wakeRoller(lv_obj_t *box, const char *options, int32_t x) {
+    lv_obj_t *r = lv_roller_create(box);
+    lv_roller_set_options(r, options, LV_ROLLER_MODE_INFINITE);
+    lv_roller_set_visible_row_count(r, 3);
+    lv_obj_set_width(r, X(96));
+    lv_obj_set_pos(r, x, Y(66));
+    lv_obj_set_style_text_font(r, fonts::lyricsOther, 0);
+    lv_obj_set_style_text_color(r, lv_color_hex(COL_DIM), 0);
+    lv_obj_set_style_bg_color(r, lv_color_hex(0x18181B), 0);
+    lv_obj_set_style_border_width(r, 0, 0);
+    lv_obj_set_style_bg_color(r, lv_color_hex(0x232326), LV_PART_SELECTED);
+    lv_obj_set_style_text_color(r, lv_color_hex(COL_TEXT), LV_PART_SELECTED);
+    lv_obj_set_style_text_font(r, fonts::lyricsOther, LV_PART_SELECTED);
+    lv_obj_set_style_radius(r, S(12), LV_PART_SELECTED);
+    lv_obj_add_event_cb(r, [](lv_event_t *) { saveWake(); }, LV_EVENT_VALUE_CHANGED, nullptr);
+    return r;
+}
+
+void buildWakePage() {
+    lv_obj_t *box = popupBox(340);
+    g_wakePopup = lv_obj_get_parent(box);
+    lv_obj_t *t = label(box, fonts::ui20, COL_MID);
+    setText(t, "Wake-up");
+    lv_obj_set_pos(t, X(28), Y(22));
+    g_wakeOn = lv_switch_create(box);
+    lv_obj_set_size(g_wakeOn, S(56), S(30));
+    lv_obj_set_style_bg_color(g_wakeOn, lv_color_hex(COL_ACCENT), LV_PART_INDICATOR | LV_STATE_CHECKED);
+    lv_obj_align(g_wakeOn, LV_ALIGN_TOP_RIGHT, -X(28), Y(18));
+    lv_obj_add_event_cb(g_wakeOn, [](lv_event_t *) { saveWake(); }, LV_EVENT_VALUE_CHANGED, nullptr);
+    String hours, minutes;   // the rollers copy their options
+    for (int h = 0; h < 24; h++) hours += (h ? "\n" : "") + String(h);
+    for (int m = 0; m < 60; m += 5) minutes += String(m ? "\n" : "") + (m < 10 ? "0" : "") + String(m);
+    g_wakeHour = wakeRoller(box, hours.c_str(), X(36));
+    lv_obj_t *colon = label(box, fonts::lyricsCurrent, COL_TEXT);
+    setText(colon, ":");
+    g_wakeMin = wakeRoller(box, minutes.c_str(), X(36) + X(96) + X(28));
+    lv_obj_align_to(colon, g_wakeHour, LV_ALIGN_OUT_RIGHT_MID, X(8), -S(4));
+    // The days, and what it does.
+    const int32_t rx = X(300), rw = X(680) - rx - X(28);
+    lv_obj_t *row = lv_obj_create(box);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, rw, S(52));
+    lv_obj_set_pos(row, rx, Y(70));
+    lv_obj_set_scrollable(row, false);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    const char *names[] = {"Every day", "Mon-Fri", "Weekends"};
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *b = textButton(row, names[i], 0x232326, [](lv_event_t *e) {
+            lv_obj_t *me = (lv_obj_t *)lv_event_get_current_target(e);
+            for (lv_obj_t *o : g_wakeDayBtn) lv_obj_set_state(o, LV_STATE_CHECKED, o == me);
+            saveWake();
+        });
+        lv_obj_set_style_pad_hor(b, 0, 0);
+        lv_obj_set_width(b, (rw - 2 * X(10)) / 3);
+        lv_obj_set_style_bg_color(b, lv_color_hex(COL_PRIMARY), LV_STATE_CHECKED);
+        lv_obj_set_style_text_font(lv_obj_get_child(b, 0), fonts::ui16, 0);
+        g_wakeDayBtn[i] = b;
+    }
+    // The zone it plays in.
+    g_wakeZone = lv_dropdown_create(box);
+    lv_obj_set_size(g_wakeZone, rw, LV_SIZE_CONTENT);
+    lv_obj_set_pos(g_wakeZone, rx, Y(134));
+    lv_obj_set_style_text_font(g_wakeZone, fonts::ui20, 0);
+    lv_obj_set_style_bg_color(g_wakeZone, lv_color_hex(0x232326), 0);
+    lv_obj_set_style_text_color(g_wakeZone, lv_color_hex(COL_TEXT), 0);
+    lv_obj_set_style_border_width(g_wakeZone, 0, 0);
+    lv_obj_set_style_radius(g_wakeZone, S(12), 0);
+    lv_obj_t *list = lv_dropdown_get_list(g_wakeZone);
+    lv_obj_set_style_text_font(list, fonts::ui20, 0);
+    lv_obj_set_style_bg_color(list, lv_color_hex(0x232326), 0);
+    lv_obj_set_style_text_color(list, lv_color_hex(COL_TEXT), 0);
+    lv_obj_add_event_cb(g_wakeZone, [](lv_event_t *) {
+        uint32_t i = lv_dropdown_get_selected(g_wakeZone);
+        if (i >= g_wakeZoneIds.size() || !g_s.zones) return;
+        for (const net::ZoneInfo &z : *g_s.zones)
+            if (z.id == g_wakeZoneIds[i]) {
+                settings::setWakeZone(z.id, z.name);
+                Serial.printf("[ui] wake-up zone \"%s\"\n", z.name.c_str());
+            }
+    }, LV_EVENT_VALUE_CHANGED, nullptr);
+    // What it plays: found by name at the time, else what the zone had.
+    lv_obj_t *music = textButton(box, "", 0x232326, [](lv_event_t *) { openMusicEdit(); });
+    lv_obj_set_width(music, rw);
+    lv_obj_set_style_pad_hor(music, X(16), 0);
+    lv_obj_set_pos(music, rx, Y(192));
+    g_wakeMusicLabel = lv_obj_get_child(music, 0);
+    lv_obj_set_width(g_wakeMusicLabel, rw - 2 * X(16));
+    lv_label_set_long_mode(g_wakeMusicLabel, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_style_text_font(g_wakeMusicLabel, fonts::ui16, 0);
+    // Not tomorrow (a day off), without turning it off.
+    lv_obj_t *skip = textButton(box, "", 0x232326, [](lv_event_t *) {
+        settings::setWakeSkip(!settings::wakeSkip());
+        syncWakeSkip();
+    });
+    g_wakeSkipLabel = lv_obj_get_child(skip, 0);
+    lv_obj_set_style_text_font(g_wakeSkipLabel, fonts::ui16, 0);
+    lv_obj_align(skip, LV_ALIGN_BOTTOM_LEFT, X(36), -Y(20));
+    lv_obj_t *done = textButton(box, "Done", COL_PRIMARY, [](lv_event_t *) {
+        setHidden(g_wakePopup, true);
+        syncSleepTimer();
+    });
+    lv_obj_align(done, LV_ALIGN_BOTTOM_RIGHT, -X(28), -Y(20));
+}
+
+void buildRingPopup() {
+    lv_obj_t *box = popupBox(200);
+    g_ringPopup = lv_obj_get_parent(box);
+    lv_obj_t *t = label(box, fonts::lyricsCurrent, COL_TEXT);
+    setText(t, "Good morning");
+    lv_obj_set_pos(t, X(28), Y(22));
+    lv_obj_t *sub = label(box, fonts::ui16, COL_MID);
+    setText(sub, "The wake-up is playing, the volume rising.");
+    lv_obj_set_pos(sub, X(30), Y(84));
+    lv_obj_t *stop = textButton(box, "Stop", COL_PRIMARY, [](lv_event_t *) {
+        net::wakeStop();
+        setHidden(g_ringPopup, true);
+    });
+    lv_obj_align(stop, LV_ALIGN_BOTTOM_RIGHT, -X(28), -Y(20));
+    lv_obj_t *keep = textButton(box, "Let it play", 0x232326, [](lv_event_t *) { setHidden(g_ringPopup, true); });
+    lv_obj_align_to(keep, stop, LV_ALIGN_OUT_LEFT_MID, -X(12), 0);
+}
+
+// The banner comes with the wake-up and goes with it.
+void syncRing() {
+    if (g_s.wakeRinging == g_sawRinging) return;
+    g_sawRinging = g_s.wakeRinging;
+    if (g_demo) return;
+    if (g_s.wakeRinging) showControls(false);
+    setHidden(g_ringPopup, !g_s.wakeRinging);
+}
+
+// Header ring and page from the snapshot; every second while anything shows.
+void syncSleepTimer() {
+    if (!g_sleepBtn) return;
+    uint32_t now = millis();
+    bool set = g_s.sleepSet;
+    int32_t left = set && g_s.sleepEndsAtMs ? (int32_t)(g_s.sleepEndsAtMs - now) : 0;
+    if (left < 0) left = 0;
+    int32_t span = (int32_t)(g_s.sleepEndsAtMs - g_s.sleepFromMs);
+    int32_t frac = set && !g_s.sleepWaitsSong && !g_s.sleepPausing && span > 0 ? (int32_t)((int64_t)left * 1000 / span) : 0;
+    String mins = String((left + 59999) / 60000);
+    const char *inRing = !set                ? "zz"
+                         : g_s.sleepPausing   ? LV_SYMBOL_PAUSE
+                         : g_s.sleepWaitsSong ? LV_SYMBOL_AUDIO
+                                              : mins.c_str();
+
+    // The header: while a timer runs, or faint while the controls are up (to start one). An error
+    // or the pairing hint has the header's right side to itself for a few seconds.
+    bool on = (set || !isHidden(g_controls)) && !g_s.portalActive && !g_errorShown && !g_hintShown;
+    setHidden(g_sleepBtn, !on);
+    if (on) {
+        lv_arc_set_value(g_sleepArc, frac);
+        setText(g_sleepBtnLabel, inRing);
+        setTextColour(g_sleepBtnLabel, set ? COL_TEXT : COL_DIM);
+        lv_obj_set_style_opa(g_sleepBtn, set ? LV_OPA_COVER : LV_OPA_70, 0);
+        // On the right, left of the bars or of the status words ("paused"): the middle has the
+        // page dots and the left the zone's name, which can be long.
+        int32_t right = X(24);
+        if (!lv_obj_has_flag(g_eq, LV_OBJ_FLAG_HIDDEN)) {
+            right += lv_obj_get_width(g_eq) + S(14);
+        } else if (const char *st = lv_label_get_text(g_status); st && *st) {
+            lv_point_t size;
+            lv_text_get_size(&size, st, lv_obj_get_style_text_font(g_status, LV_PART_MAIN), 0, 0,
+                             LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            right += size.x + S(14);
+        }
+        lv_obj_update_layout(g_zone);
+        lv_obj_align(g_sleepBtn, LV_ALIGN_TOP_RIGHT, -right,
+                     lv_obj_get_y(g_zone) + (lv_obj_get_height(g_zone) - S(30)) / 2);
+    }
+
+    // The page.
+    if (isHidden(g_slpPopup)) return;
+    lv_arc_set_value(g_slpArc, set ? (g_s.sleepWaitsSong || g_s.sleepPausing ? 1000 : frac) : 0);
+    setText(g_slpBig, !set ? "Off" : g_s.sleepPausing ? LV_SYMBOL_PAUSE : g_s.sleepWaitsSong ? LV_SYMBOL_AUDIO : mins.c_str());
+    setText(g_slpUnit, set && !g_s.sleepPausing && !g_s.sleepWaitsSong ? "min" : "");
+    setText(g_slpWakeLabel, ("Wake-up " + wakeText()).c_str());
+    uint16_t last = settings::timerLast();
+    for (int i = 0; i < 5; i++)
+        lv_obj_set_style_border_width(g_slpChips[i], SLEEP_CHOICES_MIN[i] == last ? S(2) : 0, 0);
+    String state = !set && last      ? "Off. Last time: " + String(last) + " min."
+                   : !set            ? String("Pause the music in...")
+                   : g_s.sleepPausing   ? String("Pausing; the volume comes back in a moment.")
+                   : g_s.sleepWaitsSong ? String("Pausing once this song ends.")
+                   : g_s.sleepFinishSong ? "Pause in " + mins + " min, after that song."
+                                         : "Pause in " + mins + " min.";
+    setText(g_slpState, state.c_str());
+    setHidden(g_slpMore, !set || g_s.sleepPausing);
+    setHidden(g_slpStop, !set || g_s.sleepPausing);
+    bool song = set ? g_s.sleepFinishSong : settings::timerSong();
+    if (lv_obj_has_state(g_slpSong, LV_STATE_CHECKED) != song) lv_obj_set_state(g_slpSong, LV_STATE_CHECKED, song);
+    if (lv_obj_has_state(g_slpDark, LV_STATE_CHECKED) != settings::timerDark())
+        lv_obj_set_state(g_slpDark, LV_STATE_CHECKED, settings::timerDark());
+}
+
 void onLongPress(lv_event_t *) {
     lv_indev_t *indev = lv_indev_active();
     if (g_view != View::Lyrics || g_s.portalActive || !isHidden(g_picker) || settingsui::isOpen() || wifiui::isOpen() || libui::isOpen() ||
@@ -1381,6 +1878,7 @@ void build() {
     lv_obj_set_clickable(mark, false);
     g_zone = label(g_scr, fonts::ui16, COL_MID);
     lv_obj_set_pos(g_zone, X(24) + tft_icon.header.w + S(8), Y(12));
+    buildSleepButton();
     g_status = label(g_scr, fonts::ui16, COL_DIM);
     lv_obj_set_width(g_status, X(460));
     lv_obj_set_style_text_align(g_status, LV_TEXT_ALIGN_RIGHT, 0);
@@ -1477,12 +1975,18 @@ void build() {
         []() { onZone(nullptr); },
         []() { setHidden(g_otaConfirm, false); },
         []() { wifiui::open(); },
+        []() { openSleepPage(); },
+        []() { openWakePage(); },
     });
     if (board::HAS_LIBRARY) libui::build(g_scr);
     if (board::HAS_QUEUE) queueui::build(g_scr);
     wifiui::build(g_scr);
     buildVolumePopup();
     buildOffsetPopup();
+    buildSleepPage();
+    buildWakePage();
+    buildRingPopup();
+    buildMusicEdit();
     buildClock();
     buildCodePopup();
     buildOta();
@@ -1590,10 +2094,7 @@ void applySnapshot() {
         return;
     }
 
-    String zoneText = g_s.zoneName.length() ? g_s.zoneName + (g_s.zonePinned ? "" : "  (auto)") : String();
-    if (g_s.sleepWaitsSong) zoneText += "   -   pause after this song";
-    else if (g_s.sleepSet) zoneText += "   -   pause in " + String((g_s.sleepEndsAtMs - millis() + 59999) / 60000) + " min";
-    setText(g_zone, zoneText.c_str());
+    setText(g_zone, g_s.zoneName.length() ? (g_s.zoneName + (g_s.zonePinned ? "" : "  (auto)")).c_str() : "");
     bool bad = g_s.phase == net::Phase::WifiFailed || g_s.phase == net::Phase::CompanionError;
     g_errorShown = g_s.commandError.length() && millis() - g_s.commandErrorAt < COMMAND_ERROR_MS;
     setTextColour(g_status, bad || g_errorShown ? COL_ERROR : COL_DIM);
@@ -1612,6 +2113,8 @@ void applySnapshot() {
                       : g_hintShown ? g_s.pairingHint.c_str()
                       : eqOn        ? ""
                                     : g_s.status.c_str());
+    syncSleepTimer();
+    syncRing();
     updateControls();
 
     bool track = g_s.phase == net::Phase::Playing || (g_s.title.length() && bad);
@@ -1779,6 +2282,7 @@ void fadeBacklight(int32_t to, uint32_t ms) {
 void onIndevEvent(lv_event_t *e) {
     lv_event_code_t code = lv_event_get_code(e);
     g_activeAt = millis();
+    g_touchAt = g_activeAt;
     if (code == LV_EVENT_PRESSED && g_screen == Screen::Off) g_swallowTouch = true;
     if (g_swallowTouch) {
         lv_indev_stop_processing(lv_indev_active());
@@ -1830,7 +2334,8 @@ void fillClock(bool force) {
     static const char *months[] = {"January", "February", "March", "April", "May", "June", "July",
                                    "August", "September", "October", "November", "December"};
     snprintf(buf, sizeof buf, "%s %d %s", days[lt.tm_wday], lt.tm_mday, months[lt.tm_mon]);
-    setText(g_clockDate, buf);
+    String soon = wakeSoon(lt);
+    setText(g_clockDate, soon.length() ? (String(buf) + "   \u00B7   wake-up " + soon).c_str() : buf);
     String track = g_s.title.length() ? (g_s.state == "paused" ? "Paused  -  " : "") + g_s.title +
                                             (g_s.artist.length() ? "  -  " + g_s.artist : "")
                                       : String();
@@ -1852,14 +2357,65 @@ void tickSleep(uint32_t now) {
     hookTouch();
     bool busy = g_demo || g_s.portalActive || g_s.playing() || !isHidden(g_picker) || g_swallowTouch ||
                 !isHidden(g_otaConfirm) || !isHidden(g_otaProgress) || settingsui::isOpen() || wifiui::isOpen() || libui::isOpen() ||
-                !isHidden(g_volPopup) || !isHidden(g_offPopup) || !isHidden(g_codePopup);
+                !isHidden(g_volPopup) || !isHidden(g_offPopup) || !isHidden(g_codePopup) || !isHidden(g_slpPopup) || !isHidden(g_wakePopup) || !isHidden(g_ringPopup) || !isHidden(g_musicEdit);
     if (busy) g_activeAt = now;
+    // The sleep timer paused the zone: the screen goes off with the music (with a touch to wake
+    // it; without one it could not come back but by playback, so it only dims as usual). A touch,
+    // or the music playing again a few seconds on, gives the usual rules back.
+    if (g_s.sleepPausing && !g_sawSleepPausing && !g_demo) {
+        g_sleepOffAt = now ? now : 1;
+        Serial.println("[ui] sleep timer: the screen goes off with the music");
+    }
+    g_sawSleepPausing = g_s.sleepPausing;
+    if (g_sleepOffAt && ((int32_t)(g_touchAt - g_sleepOffAt) > 0 || (g_s.playing() && now - g_sleepOffAt > 5000)))
+        g_sleepOffAt = 0;
     uint32_t idle = now - g_activeAt;
     uint32_t offAfter = (uint32_t)settings::sleepMin() * 60000u;
     Screen want = Screen::On;
     if (idle >= DIM_AFTER_MS) want = Screen::Dimmed;
     // Without touch nothing could wake it but playback: dim only.
     if (offAfter && idle >= offAfter && g_hookedIndev) want = Screen::Off;
+    if (g_sleepOffAt && g_hookedIndev) want = Screen::Off;
+    // "No light": falling asleep with the music, the screen goes black 10 s after the last touch
+    // while the timer runs, and then only a touch lights it: not the timer's end, not a `timer
+    // off`, not the music starting again - nobody wants to be woken by the screen. After a touch,
+    // 10 s on, it goes black again if the timer still runs.
+    if (!g_darkAt && settings::timerDark() && g_s.sleepSet && !g_demo && g_hookedIndev &&
+        now - g_touchAt >= SLEEP_DARK_MS) {
+        g_darkAt = now ? now : 1;
+        Serial.println("[ui] no light: the screen stays black until a touch");
+    }
+    if (g_darkAt && ((int32_t)(g_touchAt - g_darkAt) > 0 || g_demo || !g_hookedIndev)) g_darkAt = 0;
+    if (g_darkAt) want = Screen::Off;
+    // The sunrise: over the 10 min before the wake-up the screen comes out of the night (a black
+    // "no light" screen too: this light is the one asked for), warm, from 1 % to the awake level,
+    // on the idle clock.
+    static float sun = -1;
+    static uint32_t lastSun = 0;
+    if (now - lastSun >= 1000) {
+        lastSun = now;
+        time_t t = time(nullptr);
+        struct tm lt;
+        localtime_r(&t, &lt);
+        sun = g_demo || settings::wakeSkip() || g_s.portalActive
+                  ? -1
+                  : net::wake::sunrise(net::wake::msToRing(lt, settings::wakeOn(), settings::wakeMinute(), settings::wakeDays()));
+        if ((sun >= 0) != g_sunrise) {
+            g_sunrise = sun >= 0;
+            Serial.printf("[ui] sunrise %s\n", g_sunrise ? "begins: the screen lights up before the wake-up" : "over");
+            uint8_t w = settings::warmth();
+            board::setWarmth((g_sunrise || g_night) && w < NIGHT_WARMTH ? NIGHT_WARMTH : w);
+        }
+        if (g_sunrise && g_screen == Screen::Dimmed && !g_s.playing()) {
+            int32_t pct = 1 + (int32_t)lroundf((awakeBrightness() - 1) * sun);
+            lv_anim_delete(&g_backlight, backlightExec);
+            if (pct != g_backlight) backlightExec(&g_backlight, pct);
+        }
+    }
+    if (g_sunrise && !g_s.playing()) {
+        g_darkAt = g_sleepOffAt = 0;
+        want = Screen::Dimmed;
+    }
     if (want == g_screen) return;
     Serial.printf("[ui] screen %s\n", want == Screen::On ? "on" : want == Screen::Dimmed ? "dimmed" : "off");
     if (want == Screen::Off) {
@@ -1868,10 +2424,14 @@ void tickSleep(uint32_t now) {
         settingsui::close();
         setHidden(g_volPopup, true);
         setHidden(g_offPopup, true);
+        setHidden(g_slpPopup, true);
+        setHidden(g_wakePopup, true);
+        setHidden(g_musicEdit, true);
     }
     g_screen = want;
     tickClock();   // show / hide the idle clock with the dim, not up to a frame later
-    fadeBacklight(want == Screen::On ? settings::brightness() : want == Screen::Dimmed ? BRIGHT_DIM : 0,
+    if (g_sunrise && want == Screen::Dimmed) return;   // the sunrise sets the light itself
+    fadeBacklight(want == Screen::On ? awakeBrightness() : want == Screen::Dimmed ? BRIGHT_DIM : 0,
                   want == Screen::On ? 250 : 1500);
 }
 
@@ -1938,11 +2498,12 @@ void demoSlide(int percent) {
 bool showcase(const String &what) {
     if (what == "none") {
         showcase::groupVolume(false);
+        showcase::sleepTimer(false);
         settingsui::close();
         wifiui::close();
         if (board::HAS_LIBRARY) libui::close();
         if (board::HAS_QUEUE) queueui::close();
-        for (lv_obj_t *o : {g_volPopup, g_offPopup, g_codePopup, g_otaConfirm, g_otaProgress, g_otaBadge, g_clock})
+        for (lv_obj_t *o : {g_volPopup, g_offPopup, g_slpPopup, g_wakePopup, g_ringPopup, g_musicEdit, g_codePopup, g_otaConfirm, g_otaProgress, g_otaBadge, g_clock})
             setHidden(o, true);
         closePicker();
         showControls(false);
@@ -1975,7 +2536,15 @@ bool showcase(const String &what) {
         o.latest = FW_VERSION;
         settingsui::refresh(g_s, o);
     } else if (what == "colours") settingsui::showColourTest();
-    else if (what == "volume" || what == "volume-group") {
+    else if (what == "sleep" || what == "sleep-page") {   // a timer running: the header's ring, its page
+        showcase::sleepTimer(true);
+        loadShowcase();
+        if (what == "sleep-page") openSleepPage();
+    } else if (what == "wake") {
+        openWakePage();
+    } else if (what == "wake-ring") {
+        setHidden(g_ringPopup, false);
+    } else if (what == "volume" || what == "volume-group") {
         showcase::groupVolume(what == "volume-group");
         loadShowcase();
         setHidden(g_volPopup, false);
@@ -2078,6 +2647,19 @@ void tick() {
         settingsui::refresh(g_s, g_ota);
     }
     tickPopups(now);
+    static uint32_t lastSleep = 0;
+    if (now - lastSleep >= 1000) {   // the ring and the page count down
+        lastSleep = now;
+        syncSleepTimer();
+        bool night = nightNow() && !g_demo;
+        if (night != g_night) {   // evening or morning: the light changes with the hour
+            g_night = night;
+            Serial.printf("[ui] night screen %s\n", night ? "on: dimmer and warmer" : "off");
+            uint8_t w = settings::warmth();
+            board::setWarmth(night && w < NIGHT_WARMTH ? NIGHT_WARMTH : w);
+            if (g_screen == Screen::On) fadeBacklight(awakeBrightness(), 3000);
+        }
+    }
     if (board::HAS_LIBRARY) libui::tick(now);
     if (board::HAS_QUEUE) queueui::tick(now);
     if (!isHidden(g_controls) && isHidden(g_picker) && now - g_controlsShownAt > CONTROLS_HIDE_MS)

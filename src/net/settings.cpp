@@ -14,6 +14,13 @@ volatile int32_t g_leadMs = 250;
 volatile bool g_backdrop = true;
 volatile bool g_scroll = true;
 volatile bool g_timerSong = true;
+volatile bool g_timerDark = false;
+volatile uint16_t g_timerLast = 0;
+volatile int8_t g_nightFrom = -1;
+volatile bool g_wakeOn = false;
+volatile uint16_t g_wakeMinute = 7 * 60;
+volatile uint8_t g_wakeDays = 0x3E;
+volatile bool g_wakeSkip = false;
 volatile int32_t g_sleepMin = 10;
 volatile uint8_t g_view = 0;
 volatile uint8_t g_brightness = 100;
@@ -61,6 +68,23 @@ void begin() {
     g_scroll = g_s.scroll;
     g_s.timerSong = g_prefs.isKey("timer_song") ? g_prefs.getBool("timer_song", true) : true;
     g_timerSong = g_s.timerSong;
+    g_s.timerDark = g_prefs.getBool("timer_dark", true);
+    g_timerDark = g_s.timerDark;
+    g_s.timerLastMin = g_prefs.getUShort("timer_last", 0);
+    g_timerLast = g_s.timerLastMin;
+    g_s.nightFrom = g_prefs.getChar("night_from", -1);
+    g_nightFrom = g_s.nightFrom;
+    g_s.wakeOn = g_prefs.getBool("wake_on", false);
+    g_s.wakeMinute = g_prefs.getUShort("wake_min", 7 * 60);
+    g_s.wakeDays = g_prefs.getUChar("wake_days", 0x3E);
+    g_wakeOn = g_s.wakeOn;
+    g_wakeMinute = g_s.wakeMinute;
+    g_wakeDays = g_s.wakeDays;
+    g_s.wakeZoneId = read("wake_zone");
+    g_s.wakeZoneName = read("wake_zname");
+    g_s.wakeMusic = read("wake_music");
+    g_s.wakeSkip = g_prefs.getBool("wake_skip", false);
+    g_wakeSkip = g_s.wakeSkip;
     g_s.sleepMin = g_prefs.isKey("sleep") ? g_prefs.getInt("sleep", 10) : 10;
     g_sleepMin = g_s.sleepMin;
     g_s.view = g_prefs.isKey("view") ? g_prefs.getUChar("view", 0) : 0;
@@ -308,6 +332,124 @@ void setTimerSong(bool on) {
 }
 
 bool timerSong() { return g_timerSong; }
+
+void setTimerDark(bool on) {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.timerDark = on;
+    g_timerDark = on;
+    xSemaphoreGive(g_lock);
+    g_prefs.begin(NS, false);
+    g_prefs.putBool("timer_dark", on);
+    g_prefs.end();
+}
+
+bool timerDark() { return g_timerDark; }
+
+void setTimerLast(uint16_t minutes) {
+    if (minutes == g_timerLast) return;   // no flash write for the same choice
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.timerLastMin = minutes;
+    g_timerLast = minutes;
+    xSemaphoreGive(g_lock);
+    g_prefs.begin(NS, false);
+    g_prefs.putUShort("timer_last", minutes);
+    g_prefs.end();
+}
+
+uint16_t timerLast() { return g_timerLast; }
+
+void setNightFrom(int8_t hour) {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.nightFrom = hour;
+    g_nightFrom = hour;
+    xSemaphoreGive(g_lock);
+    g_prefs.begin(NS, false);
+    g_prefs.putChar("night_from", hour);
+    g_prefs.end();
+}
+
+int8_t nightFrom() { return g_nightFrom; }
+
+void setWake(bool on, uint16_t minute, uint8_t days) {
+    if (minute >= 24 * 60) minute = 7 * 60;
+    if (!(days & 0x7F)) days = 0x7F;
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.wakeOn = on;
+    g_s.wakeMinute = minute;
+    g_s.wakeDays = days;
+    g_wakeOn = on;
+    g_wakeMinute = minute;
+    g_wakeDays = days;
+    xSemaphoreGive(g_lock);
+    g_prefs.begin(NS, false);
+    g_prefs.putBool("wake_on", on);
+    g_prefs.putUShort("wake_min", minute);
+    g_prefs.putUChar("wake_days", days);
+    g_prefs.end();
+}
+
+bool wakeOn() { return g_wakeOn; }
+uint16_t wakeMinute() { return g_wakeMinute; }
+uint8_t wakeDays() { return g_wakeDays; }
+
+void setWakeZone(const String &id, const String &name) {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.wakeZoneId = id;
+    g_s.wakeZoneName = name;
+    xSemaphoreGive(g_lock);
+    putString("wake_zone", id);
+    putString("wake_zname", name);
+}
+
+String wakeZoneId() {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    String v = g_s.wakeZoneId;
+    xSemaphoreGive(g_lock);
+    return v;
+}
+
+String wakeZoneName() {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    String v = g_s.wakeZoneName;
+    xSemaphoreGive(g_lock);
+    return v;
+}
+
+void setWakeMusic(const String &name) {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.wakeMusic = name;
+    xSemaphoreGive(g_lock);
+    putString("wake_music", name);
+}
+
+String wakeMusic() {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    String v = g_s.wakeMusic;
+    xSemaphoreGive(g_lock);
+    return v;
+}
+
+void setWakeSkip(bool skip) {
+    if (skip == g_wakeSkip) return;
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.wakeSkip = skip;
+    g_wakeSkip = skip;
+    xSemaphoreGive(g_lock);
+    g_prefs.begin(NS, false);
+    g_prefs.putBool("wake_skip", skip);
+    g_prefs.end();
+}
+
+bool wakeSkip() { return g_wakeSkip; }
+
+void setSleepLevels(const String &blob) { putString("sleep_levels", blob); }
+
+String sleepLevels() {
+    g_prefs.begin(NS, true);
+    String v = g_prefs.isKey("sleep_levels") ? g_prefs.getString("sleep_levels", "") : String();
+    g_prefs.end();
+    return v;
+}
 
 void setWarmth(uint8_t percent) {
     if (percent > 100) percent = 100;

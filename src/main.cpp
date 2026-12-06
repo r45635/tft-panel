@@ -15,12 +15,25 @@
 #include "board/board.h"
 #include "board/board_pins.h"
 #include "net/net.h"
+#include "net/wake_alarm.h"
 #include "net/lyrics_source.h"
 #include "net/news.h"
 #include "net/weather.h"
 #include "net/settings.h"
 
 namespace {
+
+// Digits only (a decimal point allowed once): what a console number must look like, since
+// String::toInt() of a typo is 0 and would read as a real request.
+bool isNumber(const String &t) {
+    if (!t.length()) return false;
+    bool dot = false;
+    for (char c : t) {
+        if (c == '.' && !dot) dot = true;
+        else if (c < '0' || c > '9') return false;
+    }
+    return true;
+}
 
 bool g_ok = false;
 bool g_bringup = false;
@@ -88,10 +101,14 @@ void printStatus() {
                   settings::view() >= 2 ? "clock" : settings::view() == 1 ? "cover" : "lyrics",
                   settings::backdrop(), settings::scroll(), (int)settings::sleepMin(), (int)settings::brightness(),
                   (int)settings::warmth());
+    Serial.printf("[status] night screen %s; sleep timer last %u min, no light %s; wake-up %s %u:%02u %s\n",
+                  settings::nightFrom() < 0 ? "off" : (String("from ") + settings::nightFrom() + ":00 to 7:00").c_str(),
+                  (unsigned)settings::timerLast(), settings::timerDark() ? "on" : "off",
+                  settings::wakeOn() ? "on" : "off", (unsigned)(settings::wakeMinute() / 60),
+                  (unsigned)(settings::wakeMinute() % 60), net::wake::daysText(settings::wakeDays()));
     if (s.sleepSet)
-        Serial.printf("[status] sleep timer: %s\n", s.sleepWaitsSong ? "time is up, pausing after this song"
-                                                     : (String("pause in ") + String((s.sleepEndsAtMs - millis() + 59999) / 60000) + " min" +
-                                                        (s.sleepFinishSong ? ", then the song finishes" : "")).c_str());
+        Serial.printf("[status] sleep timer: %s%s\n", s.sleepText(millis()).c_str(),
+                      s.sleepFinishSong && !s.sleepWaitsSong && !s.sleepPausing ? ", then the song finishes" : "");
     time_t now = time(nullptr);
     struct tm lt;
     localtime_r(&now, &lt);
@@ -150,7 +167,7 @@ void help() {
     Serial.println("[cmd] status | portal | wifi <ssid> [password] | forget-wifi | companion <http://host:port>|auto");
     Serial.println("[cmd] source auto|companion|direct | server <host:port>|auto | lyrics auto|<url>|none | lyrics-token <t>|none | forget-pairing");
     Serial.println("[cmd] weather <town>|none | news <rss url>|none");
-    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
+    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|again|dark on|off|off | wake HH:MM [daily|weekdays|weekends]|on|off|skip|unskip|music <name>|none|now|stop | night <hour>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
 }
 
 // Development console on the USB serial port (115200).
@@ -244,6 +261,8 @@ void handleCommand(String line) {
     } else if (cmd == "volume" && arg.length()) {   // volume <0-100> (percent of each output's range) | - | +
         if (arg == "-" || arg == "+") {
             net::volumeStep(arg == "+" ? 1 : -1);
+        } else if (!isNumber(arg) || arg.toFloat() < 0 || arg.toFloat() > 100) {
+            Serial.println("[cmd] volume takes 0-100 (percent of each output's range), - or +");
         } else {
             float pct = arg.toFloat() / 100.0f;
             for (const net::OutputInfo &o : net::snapshot().outputs)
@@ -253,16 +272,75 @@ void handleCommand(String line) {
                     Serial.printf("[cmd] volume %s -> %.1f\n", o.name.c_str(), v);
                 }
         }
+    } else if (cmd == "timer" && (arg == "dark on" || arg == "dark off")) {   // the "no light" preference
+        settings::setTimerDark(arg == "dark on");
+        Serial.printf("[cmd] timer: no light %s\n", settings::timerDark() ? "on" : "off");
+    } else if (cmd == "wake") {   // wake HH:MM [daily|weekdays|weekends] | on | off | skip | unskip | now | stop
+        uint8_t days = settings::wakeDays();
+        String when = arg;
+        if (arg.endsWith(" daily")) { days = net::wake::EVERY_DAY; when = arg.substring(0, arg.length() - 6); }
+        else if (arg.endsWith(" weekdays")) { days = net::wake::WEEKDAYS; when = arg.substring(0, arg.length() - 9); }
+        else if (arg.endsWith(" weekends")) { days = net::wake::WEEKENDS; when = arg.substring(0, arg.length() - 9); }
+        int colon = when.indexOf(':');
+        if (arg == "now") {
+            net::wakeNow();
+            Serial.println("[cmd] wake-up now requested");
+        } else if (arg == "stop") {
+            net::wakeStop();
+            Serial.println("[cmd] wake-up stop requested");
+        } else if (arg == "skip" || arg == "unskip") {
+            settings::setWakeSkip(arg == "skip");
+        } else if (arg.startsWith("music ")) {   // wake music <name>|none
+            String m = arg.substring(6);
+            m.trim();
+            settings::setWakeMusic(m == "none" ? String() : m);
+        } else if (arg == "on" || arg == "off") {
+            settings::setWake(arg == "on", settings::wakeMinute(), settings::wakeDays());
+        } else if (colon > 0 && isNumber(when.substring(0, colon)) && isNumber(when.substring(colon + 1)) &&
+                   when.substring(0, colon).toInt() < 24 && when.substring(colon + 1).toInt() < 60) {
+            settings::setWake(true, (uint16_t)(when.substring(0, colon).toInt() * 60 + when.substring(colon + 1).toInt()), days);
+            net::Snapshot now = net::snapshot();
+            if (!settings::wakeZoneId().length() && now.zoneId.length()) settings::setWakeZone(now.zoneId, now.zoneName);
+        } else {
+            Serial.println("[cmd] wake takes HH:MM [daily|weekdays|weekends], on, off or now");
+        }
+        if (arg != "now" && arg != "stop")
+            Serial.printf("[cmd] wake-up %s %u:%02u, %s, zone \"%s\"%s\n", settings::wakeOn() ? "on" : "off",
+                          (unsigned)(settings::wakeMinute() / 60), (unsigned)(settings::wakeMinute() % 60),
+                          net::wake::daysText(settings::wakeDays()),
+                          settings::wakeZoneName().length() ? settings::wakeZoneName().c_str() : "followed",
+                          settings::wakeSkip() ? ", next one skipped" : "");
+        if (arg != "now" && arg != "stop")
+            Serial.printf("[cmd] wake-up music: %s\n", settings::wakeMusic().length() ? settings::wakeMusic().c_str() : "what the zone had");
+    } else if (cmd == "night") {   // night <hour 0-23>|off: dimmer and warmer from then until 7:00
+        if (arg == "off") settings::setNightFrom(-1);
+        else if (isNumber(arg) && arg.toInt() >= 0 && arg.toInt() <= 23) settings::setNightFrom((int8_t)arg.toInt());
+        else Serial.println("[cmd] night takes an hour 0-23, or off");
+        Serial.printf("[cmd] night screen %s\n", settings::nightFrom() < 0 ? "off" : (String("from ") + settings::nightFrom() + ":00 to 7:00").c_str());
+    } else if (cmd == "timer" && arg == "again") {   // what a hold on the header's ring does
+        if (!settings::timerLast()) Serial.println("[cmd] no timer started from the screen yet");
+        else {
+            net::sleepTimer(settings::timerLast(), settings::timerSong());
+            Serial.printf("[cmd] timer %u min again requested\n", (unsigned)settings::timerLast());
+        }
     } else if (cmd == "timer" && arg.length()) {   // timer <min> [now|song] | off
+        String minutes = arg;
+        bool song = settings::timerSong();
+        if (arg.endsWith(" now")) { song = false; minutes = arg.substring(0, arg.length() - 4); }
+        else if (arg.endsWith(" song")) { song = true; minutes = arg.substring(0, arg.length() - 5); }
+        minutes.trim();
         if (arg == "off") {
             net::sleepTimer(0, false);
+            Serial.println("[cmd] timer off requested");
+        } else if (arg.startsWith("+") && isNumber(arg.substring(1)) && arg.substring(1).toInt() >= 1) {
+            net::sleepExtend((uint32_t)arg.substring(1).toInt());
+            Serial.println("[cmd] timer extension requested");
+        } else if (!isNumber(minutes) || minutes.toInt() < 1 || minutes.toInt() > 24 * 60) {
+            Serial.println("[cmd] timer takes 1-1440 minutes, optionally followed by now or song, or off");
         } else {
-            bool song = settings::timerSong();
-            if (arg.endsWith(" now")) song = false;
-            else if (arg.endsWith(" song")) song = true;
-            net::sleepTimer((uint32_t)arg.toInt(), song);
+            net::sleepTimer((uint32_t)minutes.toInt(), song);
+            Serial.println("[cmd] timer requested");
         }
-        Serial.println("[cmd] timer requested");
     } else if (cmd == "ota" && (arg == "check" || arg == "install")) {
         if (arg == "check") ota::requestCheck();
         else ota::requestInstall();

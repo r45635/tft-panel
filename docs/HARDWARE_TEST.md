@@ -232,17 +232,54 @@ playing and more tracks queued, and at least two other zones.
 Any board, a zone playing with a volume the panel can set (an output with `number` or `db`).
 
 1. Console `timer 1 now`. `status` says `sleep timer: pause in 1 min`; the zone name in the
-   header ends with *pause in 1 min*. About 30 s later the volume starts to drop, in steps every
+   header's right side shows a ring with *1* in it, its arc nearly full. About 30 s later the volume starts to drop, in steps every
    2 s (the number in the controls bar goes down); at the minute the zone pauses, and 2-3 s later
-   the volume is back where it was, the header suffix gone, `[sleep] volume put back, timer over`.
+   the volume is back where it was, the ring gone, `[sleep] volume put back, timer over`. The
+   screen goes off with the pause (`[ui] sleep timer: the screen goes off with the music`, then
+   `[ui] screen off`) even with *Screen off* set to never; a touch wakes it and it stays on.
 2. `timer 1 song` on a song with more than a minute left: at the minute `status` says `time is
    up, pausing after this song`, the header *pause after this song*; the music plays on; 30 s
    before the song's end the volume eases down; the zone pauses as the next song begins; the
    volume comes back.
 3. `timer 1 now` then `timer off` during the fade: the volume comes back at once.
-4. Settings: the *Sleep timer* dropdown shows the choice, its line counts down; a hold on the
-   play/pause button opens the settings without toggling playback.
-5. `timer 1 now` on a paused zone: at the minute the timer simply ends (no pause sent, no fade).
+4. The page: a hold on the play/pause button opens it without toggling playback; so do the faint
+   ring at the top right while the controls are up, and *Open* on the Settings row. A tap on *30*
+   starts a timer (the ring reads 30, the page *Pause in 30 min.*), *Stop* ends it, the switch
+   follows *Let the song finish first* and changes the running timer too.
+5. `timer 1 now` on a paused zone: at the minute the timer simply ends (no pause sent, no fade,
+   the screen stays as it is).
+6. `timer 1 now`, then *+15 min* on the page during the fade: the volume comes back at once, the
+   ring reads 15, `[sleep] 15 min more: pause in 15 min`. `timer +15` from the console does the
+   same. Once the pause went out the page shows a pause sign and no *+15 min*.
+7. *No light* on, a timer running: 10 s after the last touch the screen goes off (`[ui] no light: the
+   screen stays black until a touch`, `[ui] screen off`), even with the music playing; a touch
+   lights it, and 10 s later it is off again. While black, `timer off` (or the timer's end, or
+   playback starting) leaves it black: only a touch lights it, and then the usual rules are back.
+   The switch survives a restart.
+8. `timer 1 now` while playing at a low volume: at the pause the levels go back and `[sleep]
+   volumes checked: back where they were` follows 3 s later; `status` before and after: the same
+   values. Then a restart during the fade (`restart` 40 s after `timer 1 now`): at boot `[sleep]
+   1 volume(s) to put back from before the restart`, and once the zone is paused `[sleep] putting
+   back the volumes from before the restart`.
+9. Tap *30* on the page, *Stop*, close it; with the controls up, hold the faint ring: the timer
+   starts at 30 min (`[ui] sleep timer: 30 min again`), the page opens with *30* outlined.
+11. Wake-up (a zone with music in its queue, nobody minding): `wake <in 2 minutes> daily`; at the
+   minute `[wake] time to wake up: playing, the volume rising over 120 s`, the volume climbs from
+   low, `[wake] the volume is at its usual level` 2 min later, `status` shows the level it had.
+   Again with a pause during the rise: `[wake] the zone stopped: the volume back to its usual
+   level`; again with a volume step during the rise: `[wake] the volume was changed by hand`.
+   A zone already playing at the minute: `the zone already plays, left as it is`. The *Good
+   morning* banner shows while it rings: *Stop* pauses, and 2.5 s later the usual volume is back
+   (`[wake] the volume back to its usual level for the next play`). With the panel pinned to
+   another zone: `[wake] following "<zone>" to wake up there`, and once over the panel follows the
+   zone it followed before. `wake skip`, then the minute passes: `skipped this once`, the next day
+   rings. `wake music <a playlist's name>`: at the ring `[lib] wake-up: Play Now "<it>" in
+   Playlists`; with a name that matches nothing, a red line and what the zone had. The sunrise:
+   `wake <in 6 minutes>`: at once `[ui] sunrise begins`, the clock face, warm, getting brighter
+   every few seconds (a black *No light* screen too); `wake off` before the minute: `[ui] sunrise
+   over`. `wake off`.
+10. *Night screen* *From 22:00* (or `night <this hour>`): within a second `[ui] night screen on:
+   dimmer and warmer`, the screen dims to 25 % and warms; `night off` brings it back.
 
 ### Flash headroom
 
