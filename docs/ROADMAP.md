@@ -394,6 +394,41 @@ Two design questions from the review, both decided on 2026-11-18:
   what all three test panels run. `subscribe_queue` and grouping go into the library, and
   then both modes gain them. The detour is accepted rather than merging a companion-only version.
 
+### Flash headroom on the CrowPanel (study 2026-12-06)
+
+The CrowPanel was the board deciding what the firmware could still grow: 24,688 B left in its
+2,031,616 B OTA slot (98.8 %) with the sleep timer and wake-up of PR #4. Every cut below was
+measured by building it, not estimated from the link map; the partition table stays as it is, so
+it all reaches the panels by OTA.
+
+**Step 1 — LVGL cut to what the panel draws** (`include/lv_conf.h`, every board).
+- [x] Widgets never created (scale, chart, table, menu, calendar, LED, spinbox, tabview, checkbox,
+      list, window, spinner, span, tileview, line, animated image, image button) and draw formats
+      for other displays (RGB565 swapped, XRGB8888, premultiplied ARGB8888, L8, AL88, I1).
+      🪤 RGB888 stays: LVGL draws gradients from it; without it the test card's grey ramp vanished.
+- [x] CrowPanel 1,973,776 → 1,892,640 B (**−81,136 B**), Waveshare −79,856 B, VIEWE −79,808 B.
+- [x] The simulator draws all 26 screens of `main` at both sizes **byte-identical** (52 pictures),
+      and the 30 screens of PR #4 too (60 pictures).
+- [ ] The eye on the VIEWE: cover backdrop, setup QR code, keyboard, colour test card, sunrise.
+
+**Step 2 — framework trims, CrowPanel only** (`custom_sdkconfig`; −118,400 B measured, ~224 KB
+left with step 1). Silent assertions (no file:line in an abort message; the backtrace and the
+coredump stay), no mbedTLS or ESP-IDF error strings, TLS client only (both of the panel's servers
+are plain HTTP on port 80: the portal and the settings page), no Wi-Fi FTM, NAPT or Enterprise,
+no Camellia, ARIA, EC-JPAKE or rare curves (P-256, P-384, P-521, X25519 kept).
+- [ ] Before it: the CrowPanel's board error prints the hex code next to `esp_err_to_name()`
+      (it reads *UNKNOWN ERROR* without the lookup table).
+- [ ] First flash over USB, never OTA, then `docs/HARDWARE_TEST.md` *Flash headroom* cases 1-6.
+      🪤 The one failure rollback cannot catch: HTTPS broken while Wi-Fi holds. Then the panel
+      can no longer fetch the next image from GitHub, so `ota check` and an upload through the
+      settings page (plain HTTP, the way back without a cable) are proved before any release.
+
+**Rejected**, so they are not proposed again: WPA3 off (~15 KB; WPA3-only networks could not
+join), IPv6 off (~20 KB; Arduino 3.x and mDNS use it), no C++ exceptions (~43 KB of `.eh_frame`;
+framework-wide, an allocation failure would abort silently), newlib nano printf (~25 KB; breaks
+*-23.5 dB*), a new partition table (one slot could gain 64 KB at most, and every panel would
+need a USB flash).
+
 ### Batch 1, tooling and tests: PR #3, merged 2026-11-18
 
 The first batch arrived as its own pull request: host tests, an SDL simulator of the real

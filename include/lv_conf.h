@@ -53,6 +53,37 @@
 // Setup screen: QR codes to join the panel's access point and open its page.
 #define LV_USE_QRCODE 1
 
+// Widgets the panel never creates: off, so the default theme stops pulling them into the image
+// (-34.8 KB on the CrowPanel, 2026-12-06). A new screen that needs one fails to build: turn it back on.
+#define LV_USE_SCALE 0
+#define LV_USE_CHART 0
+#define LV_USE_TABLE 0
+#define LV_USE_MENU 0
+#define LV_USE_CALENDAR 0
+#define LV_USE_LED 0
+#define LV_USE_SPINBOX 0
+#define LV_USE_TABVIEW 0
+#define LV_USE_CHECKBOX 0
+#define LV_USE_LIST 0
+#define LV_USE_WIN 0
+#define LV_USE_SPINNER 0
+#define LV_USE_SPAN 0
+#define LV_USE_TILEVIEW 0
+#define LV_USE_LINE 0
+#define LV_USE_ANIMIMG 0
+#define LV_USE_IMAGEBUTTON 0
+
+// Software draw formats. Both screens are RGB565; layers are ARGB8888, masks and glyphs A8, the
+// cover's RGB565A8. The rest is for other displays (-46.4 KB on the CrowPanel, 2026-12-06).
+// 🪤 RGB888 stays: LVGL draws gradients from RGB888 colours, and without it the test card's grey
+// ramp vanished (the only one of 60 simulator pictures that changed).
+#define LV_DRAW_SW_SUPPORT_RGB565_SWAPPED 0
+#define LV_DRAW_SW_SUPPORT_XRGB8888 0
+#define LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED 0
+#define LV_DRAW_SW_SUPPORT_L8 0
+#define LV_DRAW_SW_SUPPORT_AL88 0
+#define LV_DRAW_SW_SUPPORT_I1 0
+
 #define LV_BUILD_EXAMPLES 0
 #define LV_BUILD_DEMOS 0
 
