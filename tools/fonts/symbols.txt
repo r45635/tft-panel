@@ -3,6 +3,7 @@
 # fails the build when src/ uses one that is missing; tools/fonts/build_fonts.sh regenerates.
 # Used in src/:
 AUDIO
+BELL
 CLOSE
 DIRECTORY
 DOWNLOAD

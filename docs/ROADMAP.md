@@ -446,6 +446,16 @@ it rings next or that it is off (`net::wake::daysToRing`, host-tested).
 - [x] Simulator (`clock-controls`, `wake`), host tests.
 - [ ] `docs/HARDWARE_TEST.md` *Clock face and wake-up page* on a panel.
 
+Then: "I set a wake-up but nothing shows it is on." A bell and the wake-up's time now sit in the
+header, faint, whenever one is set to ring (left of the sleep timer's ring; a tap opens the page).
+`LV_SYMBOL_BELL` joined `tools/fonts/symbols.txt`.
+And the reason it showed nothing: the time was set, the switch left off (its off state reads
+faintly). Picking a time or days now turns the wake-up on, as a phone alarm does; the switch only
+turns it off.
+🪤 The first real ring (VIEWE, 16:50) showed *Once* saved as *Every day*: `settings::setWake`
+replaced any days without a weekday bit by every day, and Once has none. v0.1.33 shipped that;
+`net::wake::savedDays` (host-tested) keeps Once.
+
 ### Sleep timer: the ring turns with a finger (2026-12-06)
 
 Asked for once the page was in use: set the timer by turning the circle, like a kitchen timer.

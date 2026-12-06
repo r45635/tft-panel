@@ -19,6 +19,13 @@ constexpr uint8_t EVERY_DAY = 0x7F, WEEKDAYS = 0x3E, WEEKENDS = 0x41;   // bit n
 // Once: the next time the minute comes, whatever the day; then the wake-up turns itself off.
 constexpr uint8_t ONCE = 0x80;
 
+// The days as saved: no day at all becomes every day, and Once stays Once (an earlier check for
+// "no weekday bit" turned Once into every day, v0.1.33).
+inline uint8_t savedDays(uint8_t days) {
+    if (days & ONCE) return ONCE;
+    return (days & EVERY_DAY) ? (uint8_t)(days & EVERY_DAY) : EVERY_DAY;
+}
+
 // Whether it rings on that day of the week (tm_wday).
 inline bool ringsOn(uint8_t days, int wday) { return (days & ONCE) || (days >> wday & 1); }
 
