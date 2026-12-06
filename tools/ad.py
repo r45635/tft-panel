@@ -53,11 +53,11 @@ def dev(screen):
     return promo.device(screen, scale=1.1)
 
 
-def caption(canvas, t, title, sub, accent_word=None):
+def caption(canvas, t, title, sub, accent_word=None, top=CAP_Y):
     """Title (bold, white, the accent word green) and a soft sub line, sliding up as they appear."""
     d = ImageDraw.Draw(canvas)
     ft, fs = f(BOLD, 88), f(REG, 44)
-    y = CAP_Y
+    y = top
     for i, line in enumerate(title.split("\n")):
         a = ease((t - 0.08 * i) / 0.35)
         if a <= 0:
@@ -110,6 +110,10 @@ top_shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 sd = ImageDraw.Draw(top_shade)
 for yy in range(0, 820):
     sd.line([(0, yy), (W, yy)], fill=(8, 6, 12, int(235 * (1 - yy / 820) ** 1.2)))
+bottom_shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+bd = ImageDraw.Draw(bottom_shade)
+for yy in range(950, H):   # under the hook's caption, which sits on the dark rack, below the panel
+    bd.line([(0, yy), (W, yy)], fill=(8, 6, 12, int(215 * min(1, (yy - 950) / 250))))
 
 
 def s_hook(c, t):
@@ -120,9 +124,26 @@ def s_hook(c, t):
     y0 = min(max(fy - ch * 0.42, 0), H - ch)
     frame = photo.crop((int(x0), int(y0), int(x0 + cw), int(y0 + ch))).resize((W, H), Image.LANCZOS)
     c.paste(frame.convert("RGBA"), (0, 0))
-    c.alpha_composite(top_shade)
-    caption(c, t - 0.2, "Your hi-fi\ndeserves a screen.", None, "screen.")
-    badge(c, t, "For homes with a Roon server", 140)
+    c.alpha_composite(bottom_shade)
+    caption(c, t - 0.1, "A remote screen\nof its own, next\nto your hi-fi.", None, "hi-fi.", top=1130)
+
+
+def question(text, accent=None):
+    """The opening questions: one big line on the dark background, popping in."""
+    def draw(c, t):
+        c.alpha_composite(BG)
+        a = ease(t / 0.3)
+        ft = f(BOLD, 132)
+        layer = Image.new("RGBA", c.size, (0, 0, 0, 0))
+        ld = ImageDraw.Draw(layer)
+        x = 70
+        y = 760 + int((1 - a) * 60)
+        for word in text.split(" "):
+            col = ACCENT if accent and word.strip("?.,!") == accent else WHITE
+            ld.text((x, y), word, font=ft, fill=col + (int(255 * a),))
+            x += ld.textlength(word + " ", font=ft)
+        c.alpha_composite(layer)
+    return draw
 
 
 def badge(c, t, text, y):
@@ -218,14 +239,16 @@ def s_end(c, t):
 
 
 SCENES = [
+    (1.4, question("Audiophile?", "Audiophile")),
+    (1.5, question("Using Roon?", "Roon")),
     (3.2, s_hook),
+    (2.8, still("idle-clock.png", "...or on your\nnightstand.", "A clock in the dark, the weather, the headlines.", "nightstand.")),
     (LYRICS_LEN, s_lyrics),
-    (3.0, still("controls.png", "Control it\nfrom the couch.", "Play, skip, volume: one tap.", "couch.")),
-    (3.0, still("zones.png", "Every room.", "Follow a zone, group speakers, move the music.", "room.")),
-    (3.0, still("sleep-timer.png", "Fall asleep\nto music.", "Turn the ring: it pauses for you.", "asleep")),
-    (3.0, still("wake-up.png", "Wake up\nto it too.", "The volume rises gently, the screen like a sunrise.", "Wake")),
-    (3.0, still("idle-clock.png", "A clock when\nit's quiet.", "With the weather and the headlines.", "clock")),
-    (4.6, s_end),
+    (2.6, still("controls.png", "Control it\nfrom the couch.", "Play, skip, volume: one tap.", "couch.")),
+    (2.6, still("zones.png", "Every room.", "Follow a zone, group speakers, move the music.", "room.")),
+    (2.6, still("sleep-timer.png", "Fall asleep\nto music.", "Turn the ring: it pauses for you.", "asleep")),
+    (2.6, still("wake-up.png", "Wake up\nto it too.", "The volume rises gently, the screen like a sunrise.", "Wake")),
+    (4.8, s_end),
 ]
 
 XFADE = 7   # frames of crossfade into each scene
