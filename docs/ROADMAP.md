@@ -398,7 +398,16 @@ back **checked** (3 s later, sent again up to 3 times, a red line if one never c
 is quiet; the **last duration remembered** (outlined on the page, a hold on the header's ring or
 `timer again` starts it); and a **night screen** (Settings, `night <hour>|off`): from that hour to
 7:00 the awake screen is at most 25 % and at least 80 % warm. `status` prints all four.
-- [ ] VIEWE: `HARDWARE_TEST.md` "Sleep timer" cases 1, 4, 6-10.
+*No light* is now on by default (the owner: "simply leave it on"). Then the **wake-up**, the
+timer's morning half: an hour, minutes and days (every day, Mon-Fri, weekends), a page of its own
+(Settings, or *Wake-up* on the timer's page), console `wake HH:MM [daily|weekdays|weekends]|on|
+off|now`. `net::wake` (`src/net/wake_alarm.h`, pure, 5 host tests) rings once a day, up to 5 min
+late, never without a clock; the net task sets each absolute output to 15 % of its usual level,
+plays, and climbs back over 2 min. A pause ends it with the usual level put back, a hand on the
+volume ends it where the hand left it; the usual levels are kept in flash like the timer's. The
+idle clock shows *wake-up 7:30* when it rings within a day. It resumes what the zone had: choosing
+a playlist would need the library's browse keys, which do not survive a session.
+- [ ] VIEWE: `HARDWARE_TEST.md` "Sleep timer" cases 1, 4, 6-11.
 
 Two design questions from the review, both decided on 2026-11-18:
 

@@ -1,0 +1,43 @@
+// The wake-up: at a chosen time on chosen days the followed zone plays, its volume starting low
+// and rising to where it was over a couple of minutes. Pure (no clock, no network): the net task
+// feeds it the local time and asks for the volume level. Host-tested in test/test_wake_alarm.
+#pragma once
+
+#include <cstdint>
+#include <ctime>
+
+namespace net::wake {
+
+constexpr uint32_t RAMP_MS = 120000;       // the volume rises over 2 min
+constexpr float START_LEVEL = 0.15f;       // from 15 % of the way between the floor and the usual level
+constexpr int LATE_MIN = 5;                // a panel busy reconnecting at the minute still rings within 5 min
+constexpr uint8_t EVERY_DAY = 0x7F, WEEKDAYS = 0x3E, WEEKENDS = 0x41;   // bit n = tm_wday n (0 = Sunday)
+
+// Rings once a day, at `minute` (after midnight) or up to LATE_MIN later, on the days of `days`.
+struct Alarm {
+    int firedOn = -1;   // tm_yday it last rang, so a day rings once
+
+    bool due(const tm &t, bool on, uint16_t minute, uint8_t days) {
+        if (!on || t.tm_year + 1900 < 2025) return false;   // no clock yet: never guess
+        if (!(days >> t.tm_wday & 1)) return false;
+        int now = t.tm_hour * 60 + t.tm_min, late = now - (int)minute;
+        if (late < 0 || late >= LATE_MIN) return false;
+        if (t.tm_yday == firedOn) return false;
+        firedOn = t.tm_yday;
+        return true;
+    }
+};
+
+// The volume while it rises: a share of each output's usual level (1 = the usual level).
+inline float rampLevel(uint32_t elapsedMs) {
+    if (elapsedMs >= RAMP_MS) return 1;
+    return START_LEVEL + (1 - START_LEVEL) * (float)elapsedMs / RAMP_MS;
+}
+
+// "7:30, Mon-Fri" and the like, for the settings row, the page and the clock face.
+inline const char *daysText(uint8_t days) {
+    days &= EVERY_DAY;
+    return days == EVERY_DAY ? "every day" : days == WEEKDAYS ? "Mon-Fri" : days == WEEKENDS ? "weekends" : "some days";
+}
+
+}  // namespace net::wake

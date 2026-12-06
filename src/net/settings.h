@@ -35,10 +35,13 @@ struct Settings {
     uint8_t brightness = 100;  // backlight when awake, 10..100 %
     bool clock = true;     // big clock on the dimmed screen when nothing plays
     bool timerSong = true; // sleep timer: let the song playing when the time is up finish first
-    bool timerDark = false; // sleep timer: the screen goes black 10 s after a touch while it runs
+    bool timerDark = true;  // sleep timer: the screen goes black 10 s after a touch while it runs
     uint16_t timerFadeS = 30; // sleep timer: how long the volume slides down (30, 300, 600 s)
     uint16_t timerLastMin = 0; // sleep timer: the last duration started (0 = none yet)
     int8_t nightFrom = -1;     // night screen: dimmer and warmer from this hour until 7:00 (-1 = off)
+    bool wakeOn = false;       // wake-up: play the zone at wakeMinute on wakeDays
+    uint16_t wakeMinute = 7 * 60;   // minutes after midnight
+    uint8_t wakeDays = 0x3E;   // bit n = tm_wday n (0 = Sunday): 0x7F every day, 0x3E Mon-Fri, 0x41 weekends
     uint8_t warmth = board::DEFAULT_WARMTH;   // colour warmth 0..100 %, against a bluish panel white
     String tz;             // POSIX TZ string; empty = DEFAULT_TZ
 };
@@ -92,6 +95,10 @@ uint16_t timerLast();
 void setSleepLevels(const String &blob);
 void setNightFrom(int8_t hour);   // the night screen's first hour, -1 = off
 int8_t nightFrom();
+void setWake(bool on, uint16_t minute, uint8_t days);   // the wake-up alarm
+bool wakeOn();
+uint16_t wakeMinute();
+uint8_t wakeDays();
 String sleepLevels();
 void setWarmth(uint8_t percent);
 uint8_t warmth();

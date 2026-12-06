@@ -8,6 +8,7 @@
 #include <esp_heap_caps.h>
 
 #include "../net/settings.h"
+#include "../net/wake_alarm.h"
 #include "../board/board.h"
 #include "../board/board_pins.h"
 #include "../version.h"
@@ -46,7 +47,7 @@ lv_obj_t *g_leadValue = nullptr, *g_wifiTitle = nullptr, *g_fwTitle = nullptr, *
 lv_obj_t *g_fwButton = nullptr, *g_fwButtonLabel = nullptr, *g_about = nullptr;
 lv_obj_t *g_brightness = nullptr, *g_warmth = nullptr, *g_sleep = nullptr, *g_tz = nullptr, *g_night = nullptr;
 lv_obj_t *g_swBackdrop = nullptr, *g_swScroll = nullptr, *g_swClock = nullptr;
-lv_obj_t *g_timerSub = nullptr;
+lv_obj_t *g_timerSub = nullptr, *g_wakeSub = nullptr;
 bool g_updateAvailable = false;
 lv_obj_t *g_colourTest = nullptr, *g_ctSlider = nullptr, *g_ctValue = nullptr;
 
@@ -311,6 +312,9 @@ void buildRows() {
     r = row("Sleep timer", nullptr, &g_timerSub);
     lv_label_set_text(g_timerSub, "Off");
     button(r, "Open", [](lv_event_t *) { g_hooks.openSleepTimer(); });
+    r = row("Wake-up", nullptr, &g_wakeSub);
+    lv_label_set_text(g_wakeSub, "Off");
+    button(r, "Open", [](lv_event_t *) { g_hooks.openWake(); });
 
     // Night screen: dimmer and warmer in the evening, until the morning.
     r = row("Night screen", nullptr, &sub);
@@ -583,6 +587,13 @@ void showColourTest() {
 
 void refresh(const net::Snapshot &s, const ota::Status &o) {
     if (!isOpen()) return;
+    if (g_wakeSub) {
+        char buf[40];
+        if (!settings::wakeOn()) snprintf(buf, sizeof buf, "Off");
+        else snprintf(buf, sizeof buf, "%u:%02u, %s", (unsigned)(settings::wakeMinute() / 60),
+                      (unsigned)(settings::wakeMinute() % 60), net::wake::daysText(settings::wakeDays()));
+        setText(g_wakeSub, String(buf));
+    }
     if (g_timerSub) {
         String sub = s.sleepSet ? s.sleepText(millis()) : String("off");
         sub = String((char)toupper(sub[0])) + sub.substring(1);

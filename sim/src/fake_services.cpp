@@ -69,6 +69,10 @@ uint16_t timerLast() { return g.timerLastMin; }
 void setSleepLevels(const String &) {}
 void setNightFrom(int8_t h) { g.nightFrom = h; }
 int8_t nightFrom() { return g.nightFrom; }
+void setWake(bool on, uint16_t m, uint8_t d) { g.wakeOn = on; g.wakeMinute = m; g.wakeDays = d; }
+bool wakeOn() { return g.wakeOn; }
+uint16_t wakeMinute() { return g.wakeMinute; }
+uint8_t wakeDays() { return g.wakeDays; }
 String sleepLevels() { return ""; }
 void setWarmth(uint8_t percent) { g.warmth = percent; }
 uint8_t warmth() { return g.warmth; }
@@ -105,6 +109,7 @@ void mute(bool, const char *) {}
 void sleepTimer(uint32_t, bool) {}
 void sleepExtend(uint32_t) {}
 void sleepFinishSong(bool) {}
+void wakeNow() {}
 void setOffset(int32_t) {}
 void seek(int32_t) {}
 void library(LibOp, int, const String &) {}

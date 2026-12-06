@@ -17,6 +17,7 @@
 #include "queue.h"
 #include "zone_group.h"
 #include "sleep_timer.h"
+#include "wake_alarm.h"
 #include "net_internal.h"
 #include "ota.h"
 #include "portal.h"
@@ -733,7 +734,11 @@ uint32_t g_sleepFrom = 0;   // when the span the header's ring empties over bega
 // The levels to go back to after the pause: one per output that has an absolute volume. Kept in
 // flash too (settings::sleepLevels) from the first fade step until they are verified back, so a
 // restart mid-fade still restores them - the next play must not start at a whisper.
-struct Kept { String id; float value, min, step, sent; };
+struct Kept {
+    String id;
+    float value, min, step, sent;
+    float prev = NAN;   // the level sent before `sent`: a report still on its way may show it
+};
 std::vector<Kept> g_sleepLevels;
 uint32_t g_sleepFadeSentAt = 0;
 uint32_t g_restoreCheckAt = 0;   // when to check the levels came back; 0 = no check due
@@ -777,12 +782,13 @@ void publishSleep() {
 
 // Sends each output its share of its kept level, on its own step; an output whose value would
 // not change is left alone (a 10 min fade ticks every 2 s, most ticks move nothing).
-void sleepSetLevels(float level, bool force = false) {
+int setLevels(std::vector<Kept> &levels, float level, bool force) {
     int sent = 0;
-    for (Kept &k : g_sleepLevels) {
+    for (Kept &k : levels) {
         float v = level >= 1 ? k.value : k.min + (k.value - k.min) * level;
         if (level < 1 && k.step > 0) v = k.min + roundf((v - k.min) / k.step) * k.step;
         if (!force && v == k.sent) continue;
+        k.prev = k.sent;
         k.sent = v;
         Command c{};
         c.type = CmdType::VolumeSet;
@@ -791,6 +797,11 @@ void sleepSetLevels(float level, bool force = false) {
         source().command(c);
         sent++;
     }
+    return sent;
+}
+
+void sleepSetLevels(float level, bool force = false) {
+    int sent = setLevels(g_sleepLevels, level, force);
     if (sent) Serial.printf("[sleep] volume at %d %% of its level on %d output(s)\n", (int)lroundf(level * 100), sent);
 }
 
@@ -843,11 +854,104 @@ void checkRestore(uint32_t now, const std::vector<OutputInfo> &outputs, bool pla
     settings::setSleepLevels("");
 }
 
+// ---- Wake-up (net task only) ----
+
+wake::Alarm g_alarm;
+std::vector<Kept> g_wakeLevels;   // the usual levels the rise climbs back to
+uint32_t g_wakeAt = 0, g_wakeSentAt = 0;
+
+void endWake(const char *why) {
+    Serial.printf("[wake] %s\n", why);
+    g_wakeAt = 0;
+    g_wakeLevels.clear();
+    if (g_sleepLevels.empty()) settings::setSleepLevels("");
+}
+
+// The zone plays, from low: each output with an absolute volume is set to a share of its usual
+// level, then the play goes out. A zone already playing is left alone.
+void startWake(uint32_t now) {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    bool playing = g_snap.playing();
+    std::vector<OutputInfo> outputs = g_snap.outputs;
+    xSemaphoreGive(g_lock);
+    if (playing) {
+        Serial.println("[wake] time to wake up: the zone already plays, left as it is");
+        return;
+    }
+    if (outputs.empty()) {
+        Serial.println("[wake] time to wake up: no zone to play");
+        return;
+    }
+    g_wakeLevels.clear();
+    for (const OutputInfo &o : outputs) {
+        if (o.volumeType != "number" && o.volumeType != "db") continue;
+        float usual = o.value;
+        for (const Kept &k : g_sleepLevels)   // a sleep timer's levels not yet back are the usual ones
+            if (k.id == o.id) usual = k.value;
+        g_wakeLevels.push_back({o.id, usual, o.min, o.step > 0 ? o.step : 1, o.value});
+    }
+    if (g_sleepLevels.empty()) {   // a restart mid-rise must not leave the next play at a whisper
+        String blob;
+        for (const Kept &k : g_wakeLevels) blob += k.id + "\t" + String(k.value, 2) + "\n";
+        settings::setSleepLevels(blob);
+    }
+    setLevels(g_wakeLevels, wake::START_LEVEL, true);
+    Command c{};
+    c.type = CmdType::Control;
+    strlcpy(c.arg, "play", sizeof c.arg);
+    source().command(c);
+    g_wakeAt = now ? now : 1;
+    g_wakeSentAt = now;
+    Serial.printf("[wake] time to wake up: playing, the volume rising over %u s on %u output(s)\n",
+                  (unsigned)(wake::RAMP_MS / 1000), (unsigned)g_wakeLevels.size());
+}
+
+void tickWake(uint32_t now) {
+    static uint32_t lastCheck = 0;
+    if (now - lastCheck >= 1000) {
+        lastCheck = now;
+        time_t t = time(nullptr);
+        struct tm lt;
+        localtime_r(&t, &lt);
+        if (g_alarm.due(lt, settings::wakeOn(), settings::wakeMinute(), settings::wakeDays())) startWake(now);
+    }
+    if (!g_wakeAt) return;
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    bool playing = g_snap.playing();
+    std::vector<OutputInfo> outputs = g_snap.outputs;
+    xSemaphoreGive(g_lock);
+    uint32_t elapsed = now - g_wakeAt;
+    if (!playing && elapsed > 10000) {   // stopped by someone, or it never started
+        setLevels(g_wakeLevels, 1, true);
+        endWake("the zone stopped: the volume back to its usual level");
+        return;
+    }
+    if (now - g_wakeSentAt < 2000) return;
+    // A hand on the volume during the rise: that level wins, the rise stops there. A value between
+    // the last two levels sent is a report still catching up, not a hand.
+    for (const Kept &k : g_wakeLevels)
+        for (const OutputInfo &o : outputs) {
+            if (o.id != k.id || isnan(k.sent)) continue;
+            float lo = isnan(k.prev) ? k.sent : fminf(k.prev, k.sent), hi = isnan(k.prev) ? k.sent : fmaxf(k.prev, k.sent);
+            float tol = k.step * 1.5f + 0.01f;
+            if (o.value < lo - tol || o.value > hi + tol) {
+                endWake("the volume was changed by hand: the rise stops there");
+                return;
+            }
+        }
+    g_wakeSentAt = now;
+    float level = wake::rampLevel(elapsed);
+    setLevels(g_wakeLevels, level, false);
+    if (level >= 1) endWake("the volume is at its usual level");
+}
+
 // CmdType::SleepTimer: value = minutes (0 = cancel), direction = finish the song first;
 // arg "extend" = add `value` minutes to the running timer.
 void runSleepTimer(const Command &c, uint32_t now) {
     uint32_t minutes = (uint32_t)c.value;
-    if (!strcmp(c.arg, "song")) {   // the page's switch: this timer lets the song finish, or not
+    if (!strcmp(c.arg, "wake-now")) {   // the console's `wake now`: ring the wake-up at once
+        startWake(now);
+    } else if (!strcmp(c.arg, "song")) {   // the page's switch: this timer lets the song finish, or not
         if (g_sleep.active() && !g_sleep.paused && !g_sleep.waitingSongEnd) g_sleep.finishSong = c.direction != 0;
     } else if (!strcmp(c.arg, "extend")) {
         if (!g_sleep.active() || g_sleep.paused) {
@@ -1121,6 +1225,7 @@ void task(void *) {
         while (xQueueReceive(g_commands, &cmd, 0) == pdTRUE) handleCommand(cmd);
         source().pump();   // a source that is pushed to reads its socket; a polled one does nothing
         tickSleep(millis());
+        tickWake(millis());
 
         now = millis();
         if (source().zonesDue(now)) {
@@ -1318,6 +1423,7 @@ void sleepTimer(uint32_t minutes, bool finishSong) {
 }
 void sleepExtend(uint32_t minutes) { enqueue(CmdType::SleepTimer, "extend", 0, (float)minutes); }
 void sleepFinishSong(bool on) { enqueue(CmdType::SleepTimer, "song", on ? 1 : 0, 0); }
+void wakeNow() { enqueue(CmdType::SleepTimer, "wake-now", 0, 0); }
 void setOffset(int32_t ms) { enqueue(CmdType::Offset, nullptr, 0, (float)ms); }
 void seek(int32_t ms) { enqueue(CmdType::Seek, nullptr, 0, (float)ms); }
 void library(LibOp op, int index, const String &text) {

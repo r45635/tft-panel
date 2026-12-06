@@ -17,6 +17,9 @@ volatile bool g_timerSong = true;
 volatile bool g_timerDark = false;
 volatile uint16_t g_timerFade = 30, g_timerLast = 0;
 volatile int8_t g_nightFrom = -1;
+volatile bool g_wakeOn = false;
+volatile uint16_t g_wakeMinute = 7 * 60;
+volatile uint8_t g_wakeDays = 0x3E;
 volatile int32_t g_sleepMin = 10;
 volatile uint8_t g_view = 0;
 volatile uint8_t g_brightness = 100;
@@ -64,7 +67,7 @@ void begin() {
     g_scroll = g_s.scroll;
     g_s.timerSong = g_prefs.isKey("timer_song") ? g_prefs.getBool("timer_song", true) : true;
     g_timerSong = g_s.timerSong;
-    g_s.timerDark = g_prefs.getBool("timer_dark", false);
+    g_s.timerDark = g_prefs.getBool("timer_dark", true);
     g_timerDark = g_s.timerDark;
     g_s.timerFadeS = g_prefs.getUShort("timer_fade", 30);
     g_timerFade = g_s.timerFadeS;
@@ -72,6 +75,12 @@ void begin() {
     g_timerLast = g_s.timerLastMin;
     g_s.nightFrom = g_prefs.getChar("night_from", -1);
     g_nightFrom = g_s.nightFrom;
+    g_s.wakeOn = g_prefs.getBool("wake_on", false);
+    g_s.wakeMinute = g_prefs.getUShort("wake_min", 7 * 60);
+    g_s.wakeDays = g_prefs.getUChar("wake_days", 0x3E);
+    g_wakeOn = g_s.wakeOn;
+    g_wakeMinute = g_s.wakeMinute;
+    g_wakeDays = g_s.wakeDays;
     g_s.sleepMin = g_prefs.isKey("sleep") ? g_prefs.getInt("sleep", 10) : 10;
     g_sleepMin = g_s.sleepMin;
     g_s.view = g_prefs.isKey("view") ? g_prefs.getUChar("view", 0) : 0;
@@ -368,6 +377,28 @@ void setNightFrom(int8_t hour) {
 }
 
 int8_t nightFrom() { return g_nightFrom; }
+
+void setWake(bool on, uint16_t minute, uint8_t days) {
+    if (minute >= 24 * 60) minute = 7 * 60;
+    if (!(days & 0x7F)) days = 0x7F;
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.wakeOn = on;
+    g_s.wakeMinute = minute;
+    g_s.wakeDays = days;
+    g_wakeOn = on;
+    g_wakeMinute = minute;
+    g_wakeDays = days;
+    xSemaphoreGive(g_lock);
+    g_prefs.begin(NS, false);
+    g_prefs.putBool("wake_on", on);
+    g_prefs.putUShort("wake_min", minute);
+    g_prefs.putUChar("wake_days", days);
+    g_prefs.end();
+}
+
+bool wakeOn() { return g_wakeOn; }
+uint16_t wakeMinute() { return g_wakeMinute; }
+uint8_t wakeDays() { return g_wakeDays; }
 
 void setSleepLevels(const String &blob) { putString("sleep_levels", blob); }
 

@@ -248,6 +248,10 @@ panel still looks for one.
   saved: a restart forgets it. The snapshot carries `sleepEndsAtMs` / `sleepWaitsSong` /
   `sleepPausing` / `sleepFromMs` for the header's ring and the timer's page (*+15 min* =
   `extend`); the UI turns the screen off on the rising edge of `sleepPausing`.
+- Wake-up (`src/net/wake_alarm.h`, pure, host-tested): the net task checks the local time each
+  second, then sets the absolute outputs low, sends `play` and raises them every 2 s for 2 min.
+  The usual levels share the sleep timer's flash slot (`sleep_levels`), so a restart mid-rise
+  puts them back once the zone is quiet.
 - Cover (`src/app/cover.*`, built by its own task as soon as the track changes, in parallel with
   the lyrics; a request superseded by a newer track is dropped): one `GET /api/roon/image/<key>?w=384&h=384`
   (20–90 KB; the companion fits it, so a non-square cover comes back e.g. 384×350), decoded by

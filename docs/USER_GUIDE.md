@@ -198,13 +198,23 @@ play/pause, next, volume − / +, settings.
   left and empties as they pass. **No light** is for falling asleep to the music: while the timer
   runs the screen goes black 10 seconds after the last touch, and once black only a touch lights it
   again: not the timer's end, not the music starting again, so it never wakes you. After a touch it
-  goes black again 10 seconds later while the timer still runs. It stays chosen for the next nights.
+  goes black again 10 seconds later while the timer still runs. It is on unless you turn it off,
+  and stays as you leave it.
   **Fade** (under the ring) sets how long the volume takes to slide down: 30 seconds, 5 or 10
   minutes, to fall asleep without noticing. Every speaker is put back to its own level after the
   pause and checked a few seconds later (sent again if one did not take; if the panel restarted in
   the middle, it puts them back as soon as the music is stopped), so the next play starts at the
   usual volume. The page remembers the last duration you picked (it is outlined), and a **hold on
   the ring** in the header starts it again without opening anything.
+
+- **Wake-up**: from Settings, or *Wake-up* at the top of the sleep timer's page. Pick the hour,
+  the minutes and the days (every day, Mon-Fri, weekends) and turn it on. At that time the zone
+  plays what it had, starting low and rising to its usual level over 2 minutes; if it already
+  plays, it is left alone. Pause it, or touch the volume, and the rise stops there (on a pause the
+  usual level is put back for the next play). The idle clock shows *wake-up 7:30* when it rings
+  within a day. It needs the clock to be set.
+
+  ![Wake-up](images/wake-up.png)
 
 - **Night screen**: in Settings, *Night screen* makes the screen dimmer (25 % at most) and warmer
   from 21:00, 22:00, 23:00 or midnight until 7:00, timer or not. It needs the clock to be set.

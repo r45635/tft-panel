@@ -232,6 +232,7 @@ void mute(bool on, const char *outputId = nullptr);               // every outpu
 void sleepTimer(uint32_t minutes, bool finishSong);
 void sleepExtend(uint32_t minutes);   // more time on the running timer (undoes a fade under way)
 void sleepFinishSong(bool on);        // the running timer lets the song finish, or not
+void wakeNow();                       // ring the wake-up at once (console `wake now`)
 // Saves the current track's lyrics offset in the companion (> 0 = lyrics later).
 void setOffset(int32_t ms);
 void seek(int32_t ms);   // absolute position in the followed zone; the clock shows it at once

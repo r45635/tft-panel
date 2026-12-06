@@ -17,7 +17,7 @@ void setDemo(bool on);
 void demoSeek(int32_t positionMs);   // showcase position (selects the lyric line)
 void demoManualSlide(bool on);       // next line change waits for demoSlide() frames
 void demoSlide(int percent);         // 0..100 % of the current slide, for animation frames
-// Opens one showcase screen: lyrics, cover, controls, settings, colours, volume, volume-group, sleep, sleep-page, offset, zones,
+// Opens one showcase screen: lyrics, cover, controls, settings, colours, volume, volume-group, sleep, sleep-page, wake, offset, zones,
 // clock, update, confirm, progress, setup, code; "none" closes them. false if unknown / not in demo.
 bool showcase(const String &what);
 
