@@ -332,6 +332,10 @@ What stays true:
   console command costs a reboot only when the port is opened the wrong way; what is still untested
   is watching a real pending-verify OTA window.
 - 🪤 **16 MB of flash**: the image header has to say 16 MB or the bootloader refuses to probe.
+- 🪤 **The GT911 can miss the boot probe after an OTA restart** (2026-12-06, once): `GT911 not
+  found on I2C`, `status` said `touch=0`, and `touchdiag` cannot help (no touch reset line on this
+  board). A plain `restart` found it at 0x5D again. The probe now tries three times, 100 ms apart;
+  if a panel ever comes up without touch, `restart` from the console is the remedy.
 - 🪤 **The C6 Wi-Fi coprocessor has no update path on this board** (found 2026-11-19 while mapping
   where the flash goes). `src/net/coprocessor.cpp` compiles its updater only under
   `BOARD_WAVESHARE_P4_7B`, so on this board `updateIfNeeded()` is the empty stub, and the
