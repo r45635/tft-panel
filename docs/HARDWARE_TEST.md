@@ -295,6 +295,17 @@ timer simply ends at its time).
 4. Dragging past the top does not jump from 120 to 0 (LVGL holds the end).
 5. The four dots inside the ring sit where the knob stops at 15, 30, 60 and 90.
 
+### Clock face and wake-up page (2026-12-06)
+
+1. *Clock* view with headlines on (`news <rss url>`), tap: the controls bar is as bright as on the
+   lyrics view and the headlines (and the track line) step aside; when the bar hides they are back.
+2. Wake-up page, switch off: the top line says *Off: turn it on with the switch*. On, *Weekdays*
+   on a Friday evening: *Rings Monday at 6:45*; *Skip the next one*: *Next one skipped. Rings
+   Tuesday at 6:45*.
+3. *Once* at a time 2 minutes away (a zone with music, nobody minding, the sound low): the line
+   says *Rings today at …, then off*; it rings, then `[wake] once: now off` and the switch is off
+   when the page opens again. `wake HH:MM once` does the same from the console.
+
 ### Flash headroom
 
 **LVGL cut to what the panel draws** — any board; the simulator already proved every screen

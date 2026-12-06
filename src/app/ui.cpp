@@ -67,14 +67,14 @@ lv_obj_t *g_sleepBtn = nullptr, *g_sleepArc = nullptr, *g_sleepBtnLabel = nullpt
 lv_obj_t *g_slpPopup = nullptr, *g_slpArc = nullptr, *g_slpBig = nullptr, *g_slpUnit = nullptr, *g_slpState = nullptr;
 lv_obj_t *g_slpChips[5] = {}, *g_slpWakeLabel = nullptr;
 // The wake-up's page: on/off, the hour and minutes, the days.
-lv_obj_t *g_wakePopup = nullptr, *g_wakeOn = nullptr, *g_wakeHour = nullptr, *g_wakeMin = nullptr, *g_wakeDayBtn[3] = {};
+lv_obj_t *g_wakePopup = nullptr, *g_wakeOn = nullptr, *g_wakeHour = nullptr, *g_wakeMin = nullptr, *g_wakeDayBtn[4] = {}, *g_wakeNext = nullptr;
 lv_obj_t *g_wakeZone = nullptr, *g_wakeSkipLabel = nullptr, *g_wakeMusicLabel = nullptr;
 lv_obj_t *g_musicEdit = nullptr, *g_musicTa = nullptr;   // typing the wake-up's music
 std::vector<String> g_wakeZoneIds;   // the dropdown's zones, in its order
 // While the wake-up rings: "Good morning", Stop / Let it play.
 lv_obj_t *g_ringPopup = nullptr;
 bool g_sawRinging = false;
-constexpr uint8_t WAKE_DAYS[] = {net::wake::EVERY_DAY, net::wake::WEEKDAYS, net::wake::WEEKENDS};
+constexpr uint8_t WAKE_DAYS[] = {net::wake::ONCE, net::wake::EVERY_DAY, net::wake::WEEKDAYS, net::wake::WEEKENDS};
 lv_obj_t *g_slpSong = nullptr, *g_slpDark = nullptr, *g_slpMore = nullptr, *g_slpStop = nullptr;
 constexpr uint32_t SLEEP_EXTEND_MIN = 15;
 constexpr uint32_t SLEEP_DARK_MS = 10000;   // "no light": black this long after the last touch
@@ -448,6 +448,12 @@ void touchControls() { g_controlsShownAt = millis(); }
 
 void showControls(bool on) {
     setHidden(g_controls, !on);
+    // On the clock face the bar covers the track line and the headlines: they step aside rather
+    // than scroll behind the buttons.
+    if (g_clock) {
+        setHidden(g_clockTrack, on);
+        setHidden(g_clockNews, on);
+    }
     if (on) touchControls();
     syncSleepTimer();   // the header's ring shows, faint, with the controls
 }
@@ -1378,7 +1384,7 @@ void buildSleepPage() {
     lv_obj_align(done, LV_ALIGN_BOTTOM_RIGHT, -X(28), -Y(20));
 }
 
-// "7:30, Mon-Fri" or "off".
+// "7:30" or "off".
 String wakeText() {
     if (!settings::wakeOn()) return "off";
     char buf[32];
@@ -1389,21 +1395,19 @@ String wakeText() {
 
 // The wake-up's next ring if it is within a day ("7:30"), for the clock face; "" otherwise.
 String wakeSoon(const struct tm &lt) {
-    if (!settings::wakeOn()) return "";
     uint16_t m = settings::wakeMinute();
-    uint8_t days = settings::wakeDays();
-    bool today = (days >> lt.tm_wday & 1) && m > lt.tm_hour * 60 + lt.tm_min;
-    bool tomorrow = (days >> ((lt.tm_wday + 1) % 7) & 1) && m <= lt.tm_hour * 60 + lt.tm_min;
-    if (!today && !tomorrow) return "";
+    if (net::wake::msToRing(lt, settings::wakeOn(), m, settings::wakeDays()) < 0) return "";
     char buf[24];
     snprintf(buf, sizeof buf, "%u:%02u%s", (unsigned)(m / 60), (unsigned)(m % 60), settings::wakeSkip() ? " (skipped)" : "");
     return buf;
 }
 
+void syncWakeNext();
+
 void saveWake() {
     uint16_t minute = (uint16_t)(lv_roller_get_selected(g_wakeHour) * 60 + lv_roller_get_selected(g_wakeMin) * 5);
     uint8_t days = settings::wakeDays();
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < 4; i++)
         if (lv_obj_has_state(g_wakeDayBtn[i], LV_STATE_CHECKED)) days = WAKE_DAYS[i];
     bool on = lv_obj_has_state(g_wakeOn, LV_STATE_CHECKED);
     settings::setWake(on, minute, days);
@@ -1411,10 +1415,46 @@ void saveWake() {
         settings::setWakeZone(g_s.zoneId, g_s.zoneName);
     Serial.printf("[ui] wake-up %s, %s, zone \"%s\"\n", wakeText().c_str(), net::wake::daysText(days),
                   settings::wakeZoneName().c_str());
+    syncWakeNext();
+}
+
+// The page's top line, in words: when it rings next, or why it will not.
+void syncWakeNext() {
+    static const char *const weekdays[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+    static const char *const months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+    time_t t = time(nullptr);
+    struct tm lt;
+    localtime_r(&t, &lt);
+    uint16_t m = settings::wakeMinute();
+    uint8_t days = settings::wakeDays();
+    bool skip = settings::wakeSkip();
+    int d = net::wake::daysToRing(lt, settings::wakeOn(), m, days, skip);
+    char buf[96];
+    if (!settings::wakeOn()) {
+        snprintf(buf, sizeof buf, "Off: turn it on with the switch");
+    } else if (lt.tm_year + 1900 < 2025) {
+        snprintf(buf, sizeof buf, "Waiting for the time from the network");
+    } else if (d < 0) {
+        snprintf(buf, sizeof buf, skip ? "Skipped: it will not ring" : "No day chosen: it will not ring");
+    } else {
+        char when[40];
+        struct tm at = lt;
+        at.tm_mday += d;
+        at.tm_isdst = -1;
+        mktime(&at);   // normalises the day, the month and the weekday
+        if (d == 0) snprintf(when, sizeof when, "today");
+        else if (d == 1) snprintf(when, sizeof when, "tomorrow");
+        else if (d < 7) snprintf(when, sizeof when, "%s", weekdays[at.tm_wday]);
+        else snprintf(when, sizeof when, "%s %d %s", weekdays[at.tm_wday], at.tm_mday, months[at.tm_mon]);
+        snprintf(buf, sizeof buf, "%sRings %s at %u:%02u%s", skip ? "Next one skipped. " : "", when,
+                 (unsigned)(m / 60), (unsigned)(m % 60), (days & net::wake::ONCE) ? ", then off" : "");
+    }
+    setText(g_wakeNext, buf);
 }
 
 void syncWakeSkip() {
     setText(g_wakeSkipLabel, settings::wakeSkip() ? "Next one skipped: undo" : "Skip the next one");
+    syncWakeNext();
     String m = settings::wakeMusic();
     setText(g_wakeMusicLabel, (m.length() ? LV_SYMBOL_AUDIO "  " + m : String(LV_SYMBOL_AUDIO "  What the zone had")).c_str());
 }
@@ -1481,7 +1521,7 @@ void syncWakePage() {
     lv_obj_set_state(g_wakeOn, LV_STATE_CHECKED, settings::wakeOn());
     lv_roller_set_selected(g_wakeHour, settings::wakeMinute() / 60, LV_ANIM_OFF);
     lv_roller_set_selected(g_wakeMin, (settings::wakeMinute() % 60 + 2) / 5 % 12, LV_ANIM_OFF);
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < 4; i++)
         lv_obj_set_state(g_wakeDayBtn[i], LV_STATE_CHECKED, settings::wakeDays() == WAKE_DAYS[i]);
     fillWakeZones();
     syncWakeSkip();
@@ -1522,6 +1562,12 @@ void buildWakePage() {
     lv_obj_set_style_bg_color(g_wakeOn, lv_color_hex(COL_ACCENT), LV_PART_INDICATOR | LV_STATE_CHECKED);
     lv_obj_align(g_wakeOn, LV_ALIGN_TOP_RIGHT, -X(28), Y(18));
     lv_obj_add_event_cb(g_wakeOn, [](lv_event_t *) { saveWake(); }, LV_EVENT_VALUE_CHANGED, nullptr);
+    // When it rings next, in words: the days alone left "Mon-Fri" open to reading as "once".
+    g_wakeNext = label(box, fonts::ui16, COL_MID);
+    lv_obj_set_width(g_wakeNext, X(680) - X(28) - S(56) - X(16) - X(140));
+    lv_label_set_long_mode(g_wakeNext, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_style_text_align(g_wakeNext, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_align(g_wakeNext, LV_ALIGN_TOP_RIGHT, -(X(28) + S(56) + X(16)), Y(24));
     String hours, minutes;   // the rollers copy their options
     for (int h = 0; h < 24; h++) hours += (h ? "\n" : "") + String(h);
     for (int m = 0; m < 60; m += 5) minutes += String(m ? "\n" : "") + (m < 10 ? "0" : "") + String(m);
@@ -1539,15 +1585,15 @@ void buildWakePage() {
     lv_obj_set_scrollable(row, false);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    const char *names[] = {"Every day", "Mon-Fri", "Weekends"};
-    for (int i = 0; i < 3; i++) {
+    const char *names[] = {"Once", "Every day", "Weekdays", "Weekends"};
+    for (int i = 0; i < 4; i++) {
         lv_obj_t *b = textButton(row, names[i], 0x232326, [](lv_event_t *e) {
             lv_obj_t *me = (lv_obj_t *)lv_event_get_current_target(e);
             for (lv_obj_t *o : g_wakeDayBtn) lv_obj_set_state(o, LV_STATE_CHECKED, o == me);
             saveWake();
         });
         lv_obj_set_style_pad_hor(b, 0, 0);
-        lv_obj_set_width(b, (rw - 2 * X(10)) / 3);
+        lv_obj_set_width(b, (rw - 3 * X(8)) / 4);
         lv_obj_set_style_bg_color(b, lv_color_hex(COL_PRIMARY), LV_STATE_CHECKED);
         lv_obj_set_style_text_font(lv_obj_get_child(b, 0), fonts::ui16, 0);
         g_wakeDayBtn[i] = b;
@@ -1785,6 +1831,9 @@ void buildClock() {
     lv_label_set_long_mode(g_clockNews, LV_LABEL_LONG_MODE_CLIP);
     lv_obj_set_pos(g_clockNews, SCREEN_W, SCREEN_H - Y(46));
     lv_obj_set_hidden(g_clock, true);
+    // Under the controls bar, not over it: built later, the face's dark veil covered the bar (it
+    // read dimmer than on the other views) and the headlines scrolled across its buttons.
+    lv_obj_move_to_index(g_clock, (int32_t)lv_obj_get_index(g_controls));
 }
 
 void buildOta() {
@@ -2621,7 +2670,7 @@ bool showcase(const String &what) {
         showOffset();
         setHidden(g_offPopup, false);
     } else if (what == "zones") onZone(nullptr);
-    else if (what == "clock") {
+    else if (what == "clock" || what == "clock-controls") {   // the face; with its controls bar
         g_clockForced = true;
         setText(g_clockTime, "21:47");
         setText(g_clockDate, "Saturday 7 November");
@@ -2637,6 +2686,7 @@ bool showcase(const String &what) {
         lv_anim_delete(g_clockNews, nullptr);
         lv_obj_set_x(g_clockNews, X(30));
         setHidden(g_clock, false);
+        if (what == "clock-controls") showControls(true);
     } else if (what == "update" || what == "confirm") {
         g_ota.state = ota::State::Available;
         g_ota.latest = "v0.2.0";

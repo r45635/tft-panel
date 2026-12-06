@@ -435,6 +435,17 @@ Two design questions from the review, both decided on 2026-11-18:
   what all three test panels run. `subscribe_queue` and grouping go into the library, and
   then both modes gain them. The detour is accepted rather than merging a companion-only version.
 
+### Clock face menu, wake-up in words (2026-12-06)
+
+From a week of use: on the *Clock* view the controls bar read dimmer than on the other views and
+the headlines scrolled across it (the face was built after the bar, so its veil sat on top); it is
+now below the bar, and the headlines and track line step aside while the bar is up. The wake-up's
+*Mon-Fri* was read as "once": the days are now *Once* (rings the next time the hour comes, then
+turns itself off), *Every day*, *Weekdays*, *Weekends*, and a line at the top of the page says when
+it rings next or that it is off (`net::wake::daysToRing`, host-tested).
+- [x] Simulator (`clock-controls`, `wake`), host tests.
+- [ ] `docs/HARDWARE_TEST.md` *Clock face and wake-up page* on a panel.
+
 ### Sleep timer: the ring turns with a finger (2026-12-06)
 
 Asked for once the page was in use: set the timer by turning the circle, like a kitchen timer.

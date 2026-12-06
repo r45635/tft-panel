@@ -43,7 +43,7 @@ struct Settings {
     uint8_t wakeDays = 0x3E;
     String wakeZoneId, wakeZoneName;   // the zone the wake-up plays (empty = the followed one)
     bool wakeSkip = false;     // the next ring is skipped (then it rings again as usual)
-    String wakeMusic;          // a playlist, album, artist or track to wake to; empty = what the zone had   // bit n = tm_wday n (0 = Sunday): 0x7F every day, 0x3E Mon-Fri, 0x41 weekends
+    String wakeMusic;          // a playlist, album, artist or track to wake to; empty = what the zone had   // bit n = tm_wday n (0 = Sunday): 0x7F every day, 0x3E weekdays, 0x41 weekends; 0x80 once
     uint8_t warmth = board::DEFAULT_WARMTH;   // colour warmth 0..100 %, against a bluish panel white
     String tz;             // POSIX TZ string; empty = DEFAULT_TZ
 };
