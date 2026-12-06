@@ -21,6 +21,15 @@
 #include "pca9557.h"
 #include "white_balance.h"
 
+// The CrowPanel's framework is built without ESP-IDF's error-name table (platformio.ini,
+// CONFIG_ESP_ERR_TO_NAME_LOOKUP=n: 6 KB of flash), so esp_err_to_name() says only "UNKNOWN
+// ERROR": the code itself is what can be looked up.
+static String errText(esp_err_t err) {
+    char hex[16];
+    snprintf(hex, sizeof hex, "0x%x", (unsigned)err);
+    return String(esp_err_to_name(err)) + " (" + hex + ")";
+}
+
 namespace board {
 namespace {
 
@@ -158,20 +167,20 @@ bool createPanel() {
     }
     esp_err_t err = esp_lcd_new_rgb_panel(&cfg, &g_panel);
     if (err != ESP_OK) {
-        g_info.error = String("esp_lcd_new_rgb_panel: ") + esp_err_to_name(err);
+        g_info.error = String("esp_lcd_new_rgb_panel: ") + errText(err);
         return false;
     }
     esp_lcd_rgb_panel_event_callbacks_t cbs = {};
     cbs.on_bounce_empty = bounceFill;
     err = esp_lcd_rgb_panel_register_event_callbacks(g_panel, &cbs, nullptr);
     if (err != ESP_OK) {
-        g_info.error = String("bounce callback: ") + esp_err_to_name(err);
+        g_info.error = String("bounce callback: ") + errText(err);
         return false;
     }
     err = esp_lcd_panel_reset(g_panel);
     if (err == ESP_OK) err = esp_lcd_panel_init(g_panel);
     if (err != ESP_OK) {
-        g_info.error = String("esp_lcd_panel_init: ") + esp_err_to_name(err);
+        g_info.error = String("esp_lcd_panel_init: ") + errText(err);
         return false;
     }
     return true;
