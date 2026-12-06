@@ -449,6 +449,9 @@ it rings next or that it is off (`net::wake::daysToRing`, host-tested).
 Then: "I set a wake-up but nothing shows it is on." A bell and the wake-up's time now sit in the
 header, faint, whenever one is set to ring (left of the sleep timer's ring; a tap opens the page).
 `LV_SYMBOL_BELL` joined `tools/fonts/symbols.txt`.
+And the reason it showed nothing: the time was set, the switch left off (its off state reads
+faintly). Picking a time or days now turns the wake-up on, as a phone alarm does; the switch only
+turns it off.
 
 ### Sleep timer: the ring turns with a finger (2026-12-06)
 

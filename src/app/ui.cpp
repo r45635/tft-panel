@@ -1411,7 +1411,10 @@ String wakeSoon(const struct tm &lt) {
 
 void syncWakeNext();
 
-void saveWake() {
+// `turnOn`: a time or days just picked mean "wake me then", as on a phone; only the switch
+// itself turns it off (a time set with the switch left off read as set, and never rang).
+void saveWake(bool turnOn = false) {
+    if (turnOn) lv_obj_add_state(g_wakeOn, LV_STATE_CHECKED);
     uint16_t minute = (uint16_t)(lv_roller_get_selected(g_wakeHour) * 60 + lv_roller_get_selected(g_wakeMin) * 5);
     uint8_t days = settings::wakeDays();
     for (int i = 0; i < 4; i++)
@@ -1554,7 +1557,7 @@ lv_obj_t *wakeRoller(lv_obj_t *box, const char *options, int32_t x) {
     lv_obj_set_style_text_color(r, lv_color_hex(COL_TEXT), LV_PART_SELECTED);
     lv_obj_set_style_text_font(r, fonts::lyricsOther, LV_PART_SELECTED);
     lv_obj_set_style_radius(r, S(12), LV_PART_SELECTED);
-    lv_obj_add_event_cb(r, [](lv_event_t *) { saveWake(); }, LV_EVENT_VALUE_CHANGED, nullptr);
+    lv_obj_add_event_cb(r, [](lv_event_t *) { saveWake(true); }, LV_EVENT_VALUE_CHANGED, nullptr);
     return r;
 }
 
@@ -1597,7 +1600,7 @@ void buildWakePage() {
         lv_obj_t *b = textButton(row, names[i], 0x232326, [](lv_event_t *e) {
             lv_obj_t *me = (lv_obj_t *)lv_event_get_current_target(e);
             for (lv_obj_t *o : g_wakeDayBtn) lv_obj_set_state(o, LV_STATE_CHECKED, o == me);
-            saveWake();
+            saveWake(true);
         });
         lv_obj_set_style_pad_hor(b, 0, 0);
         lv_obj_set_width(b, (rw - 3 * X(8)) / 4);

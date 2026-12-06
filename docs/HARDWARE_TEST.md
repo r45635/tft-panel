@@ -308,6 +308,8 @@ timer simply ends at its time).
 4. Any view with a wake-up on: a faint bell and its time in the header, left of the sleep ring
    (or of the bars / *Paused*); a tap opens the wake-up page. `wake off` (or a skipped *Once*):
    the bell goes within a second.
+5. Wake-up off, open its page and turn the hour roller (or tap a day): the switch turns on, the top
+   line says when it rings, the bell appears. Opening the page alone changes nothing.
 
 ### Flash headroom
 
