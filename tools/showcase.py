@@ -32,6 +32,7 @@ SCREENS = [  # file name, console commands before the capture
     ("sleep-timer", ["show none", "show sleep"]),
     ("sleep-page", ["show none", "show sleep-page"]),
     ("wake", ["show none", "show wake"]),
+    ("wake-ring", ["show none", "show wake-ring"]),
     ("lyrics-timing", ["show none", "show offset"]),
     ("settings", ["show none", "show settings"]),
     ("colour-test", ["show none", "show colours"]),

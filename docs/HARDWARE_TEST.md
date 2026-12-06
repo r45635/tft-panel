@@ -269,7 +269,12 @@ Any board, a zone playing with a volume the panel can set (an output with `numbe
    low, `[wake] the volume is at its usual level` 2 min later, `status` shows the level it had.
    Again with a pause during the rise: `[wake] the zone stopped: the volume back to its usual
    level`; again with a volume step during the rise: `[wake] the volume was changed by hand`.
-   A zone already playing at the minute: `the zone already plays, left as it is`. `wake off`.
+   A zone already playing at the minute: `the zone already plays, left as it is`. The *Good
+   morning* banner shows while it rings: *Stop* pauses, and 2.5 s later the usual volume is back
+   (`[wake] the volume back to its usual level for the next play`). With the panel pinned to
+   another zone: `[wake] following "<zone>" to wake up there`, and once over the panel follows the
+   zone it followed before. `wake skip`, then the minute passes: `skipped this once`, the next day
+   rings. `wake off`.
 10. *Night screen* *From 22:00* (or `night <this hour>`): within a second `[ui] night screen on:
    dimmer and warmer`, the screen dims to 25 % and warms; `night off` brings it back.
 

@@ -1,6 +1,8 @@
 #include <net/wake_alarm.h>
 #include <unity.h>
 
+#include <vector>
+
 using namespace net::wake;
 
 void setUp() {}
@@ -57,6 +59,19 @@ void test_the_days_read_as_words() {
     TEST_ASSERT_EQUAL_STRING("weekends", daysText(WEEKENDS));
 }
 
+struct Z {
+    String id, name;
+};
+
+void test_the_zone_is_found_by_id_then_by_name_after_a_regroup() {
+    std::vector<Z> zones = {{"z1", "Kitchen"}, {"z9", "Bedroom + 1"}, {"z3", "Office"}};
+    TEST_ASSERT_EQUAL(2, findZone(zones, "z3", "Office"));
+    TEST_ASSERT_EQUAL(1, findZone(zones, "z2", "Bedroom"));          // grouped since: a new id, "+ 1"
+    TEST_ASSERT_EQUAL(0, findZone(zones, "z0", "Kitchen + 1"));      // split since
+    TEST_ASSERT_EQUAL(-1, findZone(zones, "z5", "Garden"));
+    TEST_ASSERT_EQUAL(-1, findZone(zones, "z5", ""));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_it_rings_once_at_its_minute_on_its_days);
@@ -64,5 +79,6 @@ int main() {
     RUN_TEST(test_a_few_minutes_late_still_rings_not_later);
     RUN_TEST(test_the_volume_rises_from_low_to_the_usual_level);
     RUN_TEST(test_the_days_read_as_words);
+    RUN_TEST(test_the_zone_is_found_by_id_then_by_name_after_a_regroup);
     return UNITY_END();
 }

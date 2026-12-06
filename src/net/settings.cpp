@@ -20,6 +20,7 @@ volatile int8_t g_nightFrom = -1;
 volatile bool g_wakeOn = false;
 volatile uint16_t g_wakeMinute = 7 * 60;
 volatile uint8_t g_wakeDays = 0x3E;
+volatile bool g_wakeSkip = false;
 volatile int32_t g_sleepMin = 10;
 volatile uint8_t g_view = 0;
 volatile uint8_t g_brightness = 100;
@@ -81,6 +82,10 @@ void begin() {
     g_wakeOn = g_s.wakeOn;
     g_wakeMinute = g_s.wakeMinute;
     g_wakeDays = g_s.wakeDays;
+    g_s.wakeZoneId = read("wake_zone");
+    g_s.wakeZoneName = read("wake_zname");
+    g_s.wakeSkip = g_prefs.getBool("wake_skip", false);
+    g_wakeSkip = g_s.wakeSkip;
     g_s.sleepMin = g_prefs.isKey("sleep") ? g_prefs.getInt("sleep", 10) : 10;
     g_sleepMin = g_s.sleepMin;
     g_s.view = g_prefs.isKey("view") ? g_prefs.getUChar("view", 0) : 0;
@@ -399,6 +404,42 @@ void setWake(bool on, uint16_t minute, uint8_t days) {
 bool wakeOn() { return g_wakeOn; }
 uint16_t wakeMinute() { return g_wakeMinute; }
 uint8_t wakeDays() { return g_wakeDays; }
+
+void setWakeZone(const String &id, const String &name) {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.wakeZoneId = id;
+    g_s.wakeZoneName = name;
+    xSemaphoreGive(g_lock);
+    putString("wake_zone", id);
+    putString("wake_zname", name);
+}
+
+String wakeZoneId() {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    String v = g_s.wakeZoneId;
+    xSemaphoreGive(g_lock);
+    return v;
+}
+
+String wakeZoneName() {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    String v = g_s.wakeZoneName;
+    xSemaphoreGive(g_lock);
+    return v;
+}
+
+void setWakeSkip(bool skip) {
+    if (skip == g_wakeSkip) return;
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.wakeSkip = skip;
+    g_wakeSkip = skip;
+    xSemaphoreGive(g_lock);
+    g_prefs.begin(NS, false);
+    g_prefs.putBool("wake_skip", skip);
+    g_prefs.end();
+}
+
+bool wakeSkip() { return g_wakeSkip; }
 
 void setSleepLevels(const String &blob) { putString("sleep_levels", blob); }
 

@@ -208,11 +208,14 @@ play/pause, next, volume − / +, settings.
   the ring** in the header starts it again without opening anything.
 
 - **Wake-up**: from Settings, or *Wake-up* at the top of the sleep timer's page. Pick the hour,
-  the minutes and the days (every day, Mon-Fri, weekends) and turn it on. At that time the zone
-  plays what it had, starting low and rising to its usual level over 2 minutes; if it already
-  plays, it is left alone. Pause it, or touch the volume, and the rise stops there (on a pause the
-  usual level is put back for the next play). The idle clock shows *wake-up 7:30* when it rings
-  within a day. It needs the clock to be set.
+  the minutes, the days (every day, Mon-Fri, weekends) and **the zone** it plays in (the one
+  followed when you turn it on, until you choose another; a zone renamed by grouping is found again
+  by its name), and turn it on. *Skip the next one* lets a day off go by without turning it off.
+  At that time the panel follows that zone, which plays what it had, starting low and rising to
+  its usual level over 2 minutes; if it already plays, it is left alone. A *Good morning* banner
+  offers **Stop** (pause, and the usual volume back for the next play) and *Let it play*. Pausing
+  it, or touching the volume, also ends the rise. Afterwards the panel follows the zone it followed
+  before. The idle clock shows *wake-up 7:30* when it rings within a day. It needs the clock set.
 
   ![Wake-up](images/wake-up.png)
 

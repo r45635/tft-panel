@@ -73,6 +73,11 @@ void setWake(bool on, uint16_t m, uint8_t d) { g.wakeOn = on; g.wakeMinute = m; 
 bool wakeOn() { return g.wakeOn; }
 uint16_t wakeMinute() { return g.wakeMinute; }
 uint8_t wakeDays() { return g.wakeDays; }
+void setWakeZone(const String &id, const String &name) { g.wakeZoneId = id; g.wakeZoneName = name; }
+String wakeZoneId() { return g.wakeZoneId; }
+String wakeZoneName() { return g.wakeZoneName; }
+void setWakeSkip(bool s) { g.wakeSkip = s; }
+bool wakeSkip() { return g.wakeSkip; }
 String sleepLevels() { return ""; }
 void setWarmth(uint8_t percent) { g.warmth = percent; }
 uint8_t warmth() { return g.warmth; }
@@ -110,6 +115,7 @@ void sleepTimer(uint32_t, bool) {}
 void sleepExtend(uint32_t) {}
 void sleepFinishSong(bool) {}
 void wakeNow() {}
+void wakeStop() {}
 void setOffset(int32_t) {}
 void seek(int32_t) {}
 void library(LibOp, int, const String &) {}

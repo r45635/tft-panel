@@ -67,6 +67,11 @@ lv_obj_t *g_slpPopup = nullptr, *g_slpArc = nullptr, *g_slpBig = nullptr, *g_slp
 lv_obj_t *g_slpChips[5] = {}, *g_slpFade = nullptr, *g_slpFadeLabel = nullptr, *g_slpWakeLabel = nullptr;
 // The wake-up's page: on/off, the hour and minutes, the days.
 lv_obj_t *g_wakePopup = nullptr, *g_wakeOn = nullptr, *g_wakeHour = nullptr, *g_wakeMin = nullptr, *g_wakeDayBtn[3] = {};
+lv_obj_t *g_wakeZone = nullptr, *g_wakeSkipLabel = nullptr;
+std::vector<String> g_wakeZoneIds;   // the dropdown's zones, in its order
+// While the wake-up rings: "Good morning", Stop / Let it play.
+lv_obj_t *g_ringPopup = nullptr;
+bool g_sawRinging = false;
 constexpr uint8_t WAKE_DAYS[] = {net::wake::EVERY_DAY, net::wake::WEEKDAYS, net::wake::WEEKENDS};
 lv_obj_t *g_slpSong = nullptr, *g_slpDark = nullptr, *g_slpMore = nullptr, *g_slpStop = nullptr;
 constexpr uint32_t SLEEP_EXTEND_MIN = 15;
@@ -805,7 +810,7 @@ bool overlayOpen() {
     return settingsui::isOpen() || wifiui::isOpen() || (board::HAS_LIBRARY && libui::isOpen()) ||
            (board::HAS_QUEUE && queueui::isOpen()) ||
            !isHidden(g_picker) || !isHidden(g_volPopup) || !isHidden(g_offPopup) || !isHidden(g_codePopup) ||
-           !isHidden(g_slpPopup) || !isHidden(g_wakePopup) || !isHidden(g_otaConfirm) || !isHidden(g_otaProgress);
+           !isHidden(g_slpPopup) || !isHidden(g_wakePopup) || !isHidden(g_ringPopup) || !isHidden(g_otaConfirm) || !isHidden(g_otaProgress);
 }
 
 // The clock face is shown when the panel has gone quiet, and whenever it is the chosen view.
@@ -1327,8 +1332,8 @@ void buildSleepPage() {
 String wakeText() {
     if (!settings::wakeOn()) return "off";
     char buf[32];
-    snprintf(buf, sizeof buf, "%u:%02u, %s", (unsigned)(settings::wakeMinute() / 60),
-             (unsigned)(settings::wakeMinute() % 60), net::wake::daysText(settings::wakeDays()));
+    snprintf(buf, sizeof buf, "%u:%02u%s", (unsigned)(settings::wakeMinute() / 60),
+             (unsigned)(settings::wakeMinute() % 60), settings::wakeSkip() ? " skipped" : "");
     return buf;
 }
 
@@ -1340,8 +1345,8 @@ String wakeSoon(const struct tm &lt) {
     bool today = (days >> lt.tm_wday & 1) && m > lt.tm_hour * 60 + lt.tm_min;
     bool tomorrow = (days >> ((lt.tm_wday + 1) % 7) & 1) && m <= lt.tm_hour * 60 + lt.tm_min;
     if (!today && !tomorrow) return "";
-    char buf[12];
-    snprintf(buf, sizeof buf, "%u:%02u", (unsigned)(m / 60), (unsigned)(m % 60));
+    char buf[24];
+    snprintf(buf, sizeof buf, "%u:%02u%s", (unsigned)(m / 60), (unsigned)(m % 60), settings::wakeSkip() ? " (skipped)" : "");
     return buf;
 }
 
@@ -1350,8 +1355,40 @@ void saveWake() {
     uint8_t days = settings::wakeDays();
     for (int i = 0; i < 3; i++)
         if (lv_obj_has_state(g_wakeDayBtn[i], LV_STATE_CHECKED)) days = WAKE_DAYS[i];
-    settings::setWake(lv_obj_has_state(g_wakeOn, LV_STATE_CHECKED), minute, days);
-    Serial.printf("[ui] wake-up %s\n", wakeText().c_str());
+    bool on = lv_obj_has_state(g_wakeOn, LV_STATE_CHECKED);
+    settings::setWake(on, minute, days);
+    if (on && !settings::wakeZoneId().length() && g_s.zoneId.length())   // none chosen: this zone
+        settings::setWakeZone(g_s.zoneId, g_s.zoneName);
+    Serial.printf("[ui] wake-up %s, %s, zone \"%s\"\n", wakeText().c_str(), net::wake::daysText(days),
+                  settings::wakeZoneName().c_str());
+}
+
+void syncWakeSkip() {
+    setText(g_wakeSkipLabel, settings::wakeSkip() ? "Next one skipped: undo" : "Skip the next one");
+}
+
+// The zones the wake-up can play: the server's, with the chosen one selected (or the followed one).
+void fillWakeZones() {
+    g_wakeZoneIds.clear();
+    String opts;
+    int sel = -1;
+    String id = settings::wakeZoneId(), name = settings::wakeZoneName();
+    if (g_s.zones) {
+        int found = net::wake::findZone(*g_s.zones, id.length() ? id : g_s.zoneId, id.length() ? name : g_s.zoneName);
+        for (const net::ZoneInfo &z : *g_s.zones) {
+            if ((int)g_wakeZoneIds.size() == found) sel = found;
+            opts += (opts.length() ? "\n" : "") + z.name;
+            g_wakeZoneIds.push_back(z.id);
+        }
+    }
+    if (sel < 0 && name.length()) {   // gone for now (offline): still shown, still chosen
+        opts += (opts.length() ? "\n" : "") + name + " (not found)";
+        g_wakeZoneIds.push_back(id);
+        sel = (int)g_wakeZoneIds.size() - 1;
+    }
+    if (!opts.length()) opts = "No zone";
+    lv_dropdown_set_options(g_wakeZone, opts.c_str());
+    if (sel >= 0) lv_dropdown_set_selected(g_wakeZone, sel);
 }
 
 void syncWakePage() {
@@ -1360,6 +1397,8 @@ void syncWakePage() {
     lv_roller_set_selected(g_wakeMin, (settings::wakeMinute() % 60 + 2) / 5 % 12, LV_ANIM_OFF);
     for (int i = 0; i < 3; i++)
         lv_obj_set_state(g_wakeDayBtn[i], LV_STATE_CHECKED, settings::wakeDays() == WAKE_DAYS[i]);
+    fillWakeZones();
+    syncWakeSkip();
 }
 
 void openWakePage() {
@@ -1387,7 +1426,7 @@ lv_obj_t *wakeRoller(lv_obj_t *box, const char *options, int32_t x) {
 }
 
 void buildWakePage() {
-    lv_obj_t *box = popupBox(320);
+    lv_obj_t *box = popupBox(340);
     g_wakePopup = lv_obj_get_parent(box);
     lv_obj_t *t = label(box, fonts::ui20, COL_MID);
     setText(t, "Wake-up");
@@ -1427,17 +1466,73 @@ void buildWakePage() {
         lv_obj_set_style_text_font(lv_obj_get_child(b, 0), fonts::ui16, 0);
         g_wakeDayBtn[i] = b;
     }
+    // The zone it plays in.
+    g_wakeZone = lv_dropdown_create(box);
+    lv_obj_set_size(g_wakeZone, rw, LV_SIZE_CONTENT);
+    lv_obj_set_pos(g_wakeZone, rx, Y(148));
+    lv_obj_set_style_text_font(g_wakeZone, fonts::ui20, 0);
+    lv_obj_set_style_bg_color(g_wakeZone, lv_color_hex(0x232326), 0);
+    lv_obj_set_style_text_color(g_wakeZone, lv_color_hex(COL_TEXT), 0);
+    lv_obj_set_style_border_width(g_wakeZone, 0, 0);
+    lv_obj_set_style_radius(g_wakeZone, S(12), 0);
+    lv_obj_t *list = lv_dropdown_get_list(g_wakeZone);
+    lv_obj_set_style_text_font(list, fonts::ui20, 0);
+    lv_obj_set_style_bg_color(list, lv_color_hex(0x232326), 0);
+    lv_obj_set_style_text_color(list, lv_color_hex(COL_TEXT), 0);
+    lv_obj_add_event_cb(g_wakeZone, [](lv_event_t *) {
+        uint32_t i = lv_dropdown_get_selected(g_wakeZone);
+        if (i >= g_wakeZoneIds.size() || !g_s.zones) return;
+        for (const net::ZoneInfo &z : *g_s.zones)
+            if (z.id == g_wakeZoneIds[i]) {
+                settings::setWakeZone(z.id, z.name);
+                Serial.printf("[ui] wake-up zone \"%s\"\n", z.name.c_str());
+            }
+    }, LV_EVENT_VALUE_CHANGED, nullptr);
+    // Not tomorrow (a day off), without turning it off.
+    lv_obj_t *skip = textButton(box, "", 0x232326, [](lv_event_t *) {
+        settings::setWakeSkip(!settings::wakeSkip());
+        syncWakeSkip();
+    });
+    g_wakeSkipLabel = lv_obj_get_child(skip, 0);
+    lv_obj_set_style_text_font(g_wakeSkipLabel, fonts::ui16, 0);
+    lv_obj_set_pos(skip, rx, Y(208));
     lv_obj_t *what = label(box, fonts::ui16, COL_MID);
-    lv_obj_set_width(what, rw);
+    lv_obj_set_width(what, X(440));
     lv_label_set_long_mode(what, LV_LABEL_LONG_MODE_WRAP);
-    setText(what, "The zone plays what it had, the volume rising from low to its usual level over 2 min. "
-                  "Pause it, or touch the volume, and it stops there.");
-    lv_obj_set_pos(what, rx, Y(150));
+    setText(what, "Plays what the zone had, rising from low over 2 min.");
+    lv_obj_align(what, LV_ALIGN_BOTTOM_LEFT, X(36), -Y(34));
     lv_obj_t *done = textButton(box, "Done", COL_PRIMARY, [](lv_event_t *) {
         setHidden(g_wakePopup, true);
         syncSleepTimer();
     });
     lv_obj_align(done, LV_ALIGN_BOTTOM_RIGHT, -X(28), -Y(20));
+}
+
+void buildRingPopup() {
+    lv_obj_t *box = popupBox(200);
+    g_ringPopup = lv_obj_get_parent(box);
+    lv_obj_t *t = label(box, fonts::lyricsCurrent, COL_TEXT);
+    setText(t, "Good morning");
+    lv_obj_set_pos(t, X(28), Y(22));
+    lv_obj_t *sub = label(box, fonts::ui16, COL_MID);
+    setText(sub, "The wake-up is playing, the volume rising.");
+    lv_obj_set_pos(sub, X(30), Y(84));
+    lv_obj_t *stop = textButton(box, "Stop", COL_PRIMARY, [](lv_event_t *) {
+        net::wakeStop();
+        setHidden(g_ringPopup, true);
+    });
+    lv_obj_align(stop, LV_ALIGN_BOTTOM_RIGHT, -X(28), -Y(20));
+    lv_obj_t *keep = textButton(box, "Let it play", 0x232326, [](lv_event_t *) { setHidden(g_ringPopup, true); });
+    lv_obj_align_to(keep, stop, LV_ALIGN_OUT_LEFT_MID, -X(12), 0);
+}
+
+// The banner comes with the wake-up and goes with it.
+void syncRing() {
+    if (g_s.wakeRinging == g_sawRinging) return;
+    g_sawRinging = g_s.wakeRinging;
+    if (g_demo) return;
+    if (g_s.wakeRinging) showControls(false);
+    setHidden(g_ringPopup, !g_s.wakeRinging);
 }
 
 // Header ring and page from the snapshot; every second while anything shows.
@@ -1863,6 +1958,7 @@ void build() {
     buildOffsetPopup();
     buildSleepPage();
     buildWakePage();
+    buildRingPopup();
     buildClock();
     buildCodePopup();
     buildOta();
@@ -1990,6 +2086,7 @@ void applySnapshot() {
                       : eqOn        ? ""
                                     : g_s.status.c_str());
     syncSleepTimer();
+    syncRing();
     updateControls();
 
     bool track = g_s.phase == net::Phase::Playing || (g_s.title.length() && bad);
@@ -2232,7 +2329,7 @@ void tickSleep(uint32_t now) {
     hookTouch();
     bool busy = g_demo || g_s.portalActive || g_s.playing() || !isHidden(g_picker) || g_swallowTouch ||
                 !isHidden(g_otaConfirm) || !isHidden(g_otaProgress) || settingsui::isOpen() || wifiui::isOpen() || libui::isOpen() ||
-                !isHidden(g_volPopup) || !isHidden(g_offPopup) || !isHidden(g_codePopup) || !isHidden(g_slpPopup) || !isHidden(g_wakePopup);
+                !isHidden(g_volPopup) || !isHidden(g_offPopup) || !isHidden(g_codePopup) || !isHidden(g_slpPopup) || !isHidden(g_wakePopup) || !isHidden(g_ringPopup);
     if (busy) g_activeAt = now;
     // The sleep timer paused the zone: the screen goes off with the music (with a touch to wake
     // it; without one it could not come back but by playback, so it only dims as usual). A touch,
@@ -2347,7 +2444,7 @@ bool showcase(const String &what) {
         wifiui::close();
         if (board::HAS_LIBRARY) libui::close();
         if (board::HAS_QUEUE) queueui::close();
-        for (lv_obj_t *o : {g_volPopup, g_offPopup, g_slpPopup, g_wakePopup, g_codePopup, g_otaConfirm, g_otaProgress, g_otaBadge, g_clock})
+        for (lv_obj_t *o : {g_volPopup, g_offPopup, g_slpPopup, g_wakePopup, g_ringPopup, g_codePopup, g_otaConfirm, g_otaProgress, g_otaBadge, g_clock})
             setHidden(o, true);
         closePicker();
         showControls(false);
@@ -2386,6 +2483,8 @@ bool showcase(const String &what) {
         if (what == "sleep-page") openSleepPage();
     } else if (what == "wake") {
         openWakePage();
+    } else if (what == "wake-ring") {
+        setHidden(g_ringPopup, false);
     } else if (what == "volume" || what == "volume-group") {
         showcase::groupVolume(what == "volume-group");
         loadShowcase();

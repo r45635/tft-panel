@@ -405,7 +405,11 @@ off|now`. `net::wake` (`src/net/wake_alarm.h`, pure, 5 host tests) rings once a 
 late, never without a clock; the net task sets each absolute output to 15 % of its usual level,
 plays, and climbs back over 2 min. A pause ends it with the usual level put back, a hand on the
 volume ends it where the hand left it; the usual levels are kept in flash like the timer's. The
-idle clock shows *wake-up 7:30* when it rings within a day. It resumes what the zone had: choosing
+idle clock shows *wake-up 7:30* when it rings within a day. Then, at the owner's word ("which zone,
+and easy to cancel"): the wake-up has **its own zone** (chosen on its page, else the one followed
+when it is turned on; found again by name after a regroup, `wake::findZone`, 1 more host test),
+followed for the time it rings and the pin put back after; **Skip the next one**; and a *Good
+morning* banner with **Stop** (pause first, the usual volume 2.5 s later). It resumes what the zone had: choosing
 a playlist would need the library's browse keys, which do not survive a session.
 - [ ] VIEWE: `HARDWARE_TEST.md` "Sleep timer" cases 1, 4, 6-11.
 

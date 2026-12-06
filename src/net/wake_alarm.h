@@ -3,7 +3,10 @@
 // feeds it the local time and asks for the volume level. Host-tested in test/test_wake_alarm.
 #pragma once
 
+#include <Arduino.h>
+
 #include <cstdint>
+#include <cstring>
 #include <ctime>
 
 namespace net::wake {
@@ -32,6 +35,26 @@ struct Alarm {
 inline float rampLevel(uint32_t elapsedMs) {
     if (elapsedMs >= RAMP_MS) return 1;
     return START_LEVEL + (1 - START_LEVEL) * (float)elapsedMs / RAMP_MS;
+}
+
+// The zone to wake in: the one with the saved id; else, as a group change renames zones (a new id,
+// "Bedroom + 1" for "Bedroom"), the one with the saved name, or the same name before " + ".
+// -1 when it is gone.
+inline String baseName(const String &n) {
+    const char *plus = strstr(n.c_str(), " + ");
+    return plus && plus != n.c_str() ? n.substring(0, plus - n.c_str()) : n;
+}
+
+template <class Zones>
+int findZone(const Zones &zones, const String &id, const String &name) {
+    int i = 0, byName = -1, byBase = -1;
+    for (const auto &z : zones) {
+        if (z.id == id) return i;
+        if (byName < 0 && name.length() && z.name == name) byName = i;
+        if (byBase < 0 && name.length() && baseName(z.name) == baseName(name)) byBase = i;
+        i++;
+    }
+    return byName >= 0 ? byName : byBase;
 }
 
 // "7:30, Mon-Fri" and the like, for the settings row, the page and the clock face.

@@ -590,9 +590,12 @@ void refresh(const net::Snapshot &s, const ota::Status &o) {
     if (g_wakeSub) {
         char buf[40];
         if (!settings::wakeOn()) snprintf(buf, sizeof buf, "Off");
-        else snprintf(buf, sizeof buf, "%u:%02u, %s", (unsigned)(settings::wakeMinute() / 60),
-                      (unsigned)(settings::wakeMinute() % 60), net::wake::daysText(settings::wakeDays()));
-        setText(g_wakeSub, String(buf));
+        else snprintf(buf, sizeof buf, "%u:%02u, %s%s", (unsigned)(settings::wakeMinute() / 60),
+                      (unsigned)(settings::wakeMinute() % 60), net::wake::daysText(settings::wakeDays()),
+                      settings::wakeSkip() ? ", next one skipped" : "");
+        String sub = buf;
+        if (settings::wakeOn() && settings::wakeZoneName().length()) sub += ", " + settings::wakeZoneName();
+        setText(g_wakeSub, sub);
     }
     if (g_timerSub) {
         String sub = s.sleepSet ? s.sleepText(millis()) : String("off");

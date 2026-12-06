@@ -41,7 +41,9 @@ struct Settings {
     int8_t nightFrom = -1;     // night screen: dimmer and warmer from this hour until 7:00 (-1 = off)
     bool wakeOn = false;       // wake-up: play the zone at wakeMinute on wakeDays
     uint16_t wakeMinute = 7 * 60;   // minutes after midnight
-    uint8_t wakeDays = 0x3E;   // bit n = tm_wday n (0 = Sunday): 0x7F every day, 0x3E Mon-Fri, 0x41 weekends
+    uint8_t wakeDays = 0x3E;
+    String wakeZoneId, wakeZoneName;   // the zone the wake-up plays (empty = the followed one)
+    bool wakeSkip = false;     // the next ring is skipped (then it rings again as usual)   // bit n = tm_wday n (0 = Sunday): 0x7F every day, 0x3E Mon-Fri, 0x41 weekends
     uint8_t warmth = board::DEFAULT_WARMTH;   // colour warmth 0..100 %, against a bluish panel white
     String tz;             // POSIX TZ string; empty = DEFAULT_TZ
 };
@@ -99,6 +101,11 @@ void setWake(bool on, uint16_t minute, uint8_t days);   // the wake-up alarm
 bool wakeOn();
 uint16_t wakeMinute();
 uint8_t wakeDays();
+void setWakeZone(const String &id, const String &name);
+String wakeZoneId();
+String wakeZoneName();
+void setWakeSkip(bool skip);
+bool wakeSkip();
 String sleepLevels();
 void setWarmth(uint8_t percent);
 uint8_t warmth();
