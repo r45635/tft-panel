@@ -452,6 +452,9 @@ header, faint, whenever one is set to ring (left of the sleep timer's ring; a ta
 And the reason it showed nothing: the time was set, the switch left off (its off state reads
 faintly). Picking a time or days now turns the wake-up on, as a phone alarm does; the switch only
 turns it off.
+🪤 The first real ring (VIEWE, 16:50) showed *Once* saved as *Every day*: `settings::setWake`
+replaced any days without a weekday bit by every day, and Once has none. v0.1.33 shipped that;
+`net::wake::savedDays` (host-tested) keeps Once.
 
 ### Sleep timer: the ring turns with a finger (2026-12-06)
 

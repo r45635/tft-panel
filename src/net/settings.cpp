@@ -3,6 +3,8 @@
 #include <Preferences.h>
 #include <bootloader_random.h>
 
+#include "wake_alarm.h"
+
 namespace settings {
 namespace {
 
@@ -372,7 +374,7 @@ int8_t nightFrom() { return g_nightFrom; }
 
 void setWake(bool on, uint16_t minute, uint8_t days) {
     if (minute >= 24 * 60) minute = 7 * 60;
-    if (!(days & 0x7F)) days = 0x7F;
+    days = net::wake::savedDays(days);
     xSemaphoreTake(g_lock, portMAX_DELAY);
     g_s.wakeOn = on;
     g_s.wakeMinute = minute;

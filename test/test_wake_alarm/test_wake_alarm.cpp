@@ -111,6 +111,13 @@ void test_days_to_the_next_ring() {
     TEST_ASSERT_EQUAL(14, daysToRing(at(100, 1, 8, 0), true, 7 * 60 + 30, 0x02, true));   // Mondays, skipped
 }
 
+void test_once_is_saved_as_once() {
+    TEST_ASSERT_EQUAL_UINT8(ONCE, savedDays(ONCE));
+    TEST_ASSERT_EQUAL_UINT8(EVERY_DAY, savedDays(0));
+    TEST_ASSERT_EQUAL_UINT8(WEEKDAYS, savedDays(WEEKDAYS));
+    TEST_ASSERT_EQUAL_UINT8(WEEKENDS, savedDays(WEEKENDS));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_it_rings_once_at_its_minute_on_its_days);
@@ -122,5 +129,6 @@ int main() {
     RUN_TEST(test_the_time_to_the_next_ring_and_the_sunrise_before_it);
     RUN_TEST(test_once_rings_on_any_day);
     RUN_TEST(test_days_to_the_next_ring);
+    RUN_TEST(test_once_is_saved_as_once);
     return UNITY_END();
 }
