@@ -305,6 +305,9 @@ timer simply ends at its time).
 3. *Once* at a time 2 minutes away (a zone with music, nobody minding, the sound low): the line
    says *Rings today at …, then off*; it rings, then `[wake] once: now off` and the switch is off
    when the page opens again. `wake HH:MM once` does the same from the console.
+4. Any view with a wake-up on: a faint bell and its time in the header, left of the sleep ring
+   (or of the bars / *Paused*); a tap opens the wake-up page. `wake off` (or a skipped *Once*):
+   the bell goes within a second.
 
 ### Flash headroom
 

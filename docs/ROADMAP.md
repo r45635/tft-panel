@@ -446,6 +446,10 @@ it rings next or that it is off (`net::wake::daysToRing`, host-tested).
 - [x] Simulator (`clock-controls`, `wake`), host tests.
 - [ ] `docs/HARDWARE_TEST.md` *Clock face and wake-up page* on a panel.
 
+Then: "I set a wake-up but nothing shows it is on." A bell and the wake-up's time now sit in the
+header, faint, whenever one is set to ring (left of the sleep timer's ring; a tap opens the page).
+`LV_SYMBOL_BELL` joined `tools/fonts/symbols.txt`.
+
 ### Sleep timer: the ring turns with a finger (2026-12-06)
 
 Asked for once the page was in use: set the timer by turning the circle, like a kitchen timer.

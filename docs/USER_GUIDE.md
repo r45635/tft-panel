@@ -214,7 +214,8 @@ play/pause, next, volume − / +, settings.
   day*, *Weekdays* Monday to Friday, *Weekends*) and **the zone** it plays in (the one
   followed when you turn it on, until you choose another; a zone renamed by grouping is found again
   by its name), and turn it on: the line at the top says when it rings next (*Rings tomorrow at
-  6:45*) or that it is off. *Skip the next one* lets a day off go by without turning it off.
+  6:45*) or that it is off. While one is set, a small **bell and its time** sit in the header
+  (left of the sleep timer's ring); a tap on them opens the page. *Skip the next one* lets a day off go by without turning it off.
   **Music** names what to wake up to (a playlist, an album, an artist or a track, typed once): at
   that time the panel searches the library for it and plays it, or plays what the zone had when
   nothing is found or nothing is named. The panel follows that zone, the music starting low and

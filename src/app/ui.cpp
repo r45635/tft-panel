@@ -64,6 +64,7 @@ lv_obj_t *g_zone = nullptr, *g_status = nullptr;
 // The sleep timer: a small ring in the header (the minutes left inside, the arc emptying), shown
 // while it runs and, faint, while the controls are up; a tap opens its page.
 lv_obj_t *g_sleepBtn = nullptr, *g_sleepArc = nullptr, *g_sleepBtnLabel = nullptr;
+lv_obj_t *g_wakeBadge = nullptr;   // header: a bell and the time while a wake-up is set
 lv_obj_t *g_slpPopup = nullptr, *g_slpArc = nullptr, *g_slpBig = nullptr, *g_slpUnit = nullptr, *g_slpState = nullptr;
 lv_obj_t *g_slpChips[5] = {}, *g_slpWakeLabel = nullptr;
 // The wake-up's page: on/off, the hour and minutes, the days.
@@ -1237,6 +1238,12 @@ void buildSleepButton() {
         Serial.printf("[ui] sleep timer: %u min again\n", (unsigned)last);
     }, LV_EVENT_LONG_PRESSED, nullptr);
     lv_obj_set_hidden(g_sleepBtn, true);
+    // A wake-up is set: a bell and its time, faint, in the header; a tap opens its page.
+    g_wakeBadge = label(g_scr, fonts::ui16, COL_MID);
+    lv_obj_set_ext_click_area(g_wakeBadge, S(14));
+    lv_obj_add_flag(g_wakeBadge, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(g_wakeBadge, [](lv_event_t *) { openWakePage(); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_set_hidden(g_wakeBadge, true);
 }
 
 void buildSleepPage() {
@@ -1688,27 +1695,44 @@ void syncSleepTimer() {
 
     // The header: while a timer runs, or faint while the controls are up (to start one). An error
     // or the pairing hint has the header's right side to itself for a few seconds.
-    bool on = (set || !isHidden(g_controls)) && !g_s.portalActive && !g_errorShown && !g_hintShown;
+    bool header = !g_s.portalActive && !g_errorShown && !g_hintShown;
+    bool on = (set || !isHidden(g_controls)) && header;
     setHidden(g_sleepBtn, !on);
+    // On the right, left of the bars or of the status words ("paused"): the middle has the page
+    // dots and the left the zone's name, which can be long.
+    int32_t right = X(24);
+    if (!lv_obj_has_flag(g_eq, LV_OBJ_FLAG_HIDDEN)) {
+        right += lv_obj_get_width(g_eq) + S(14);
+    } else if (const char *st = lv_label_get_text(g_status); st && *st) {
+        lv_point_t size;
+        lv_text_get_size(&size, st, lv_obj_get_style_text_font(g_status, LV_PART_MAIN), 0, 0,
+                         LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        right += size.x + S(14);
+    }
+    lv_obj_update_layout(g_zone);
+    const int32_t zoneY = lv_obj_get_y(g_zone), zoneH = lv_obj_get_height(g_zone);
     if (on) {
         lv_arc_set_value(g_sleepArc, frac);
         setText(g_sleepBtnLabel, inRing);
         setTextColour(g_sleepBtnLabel, set ? COL_TEXT : COL_DIM);
         lv_obj_set_style_opa(g_sleepBtn, set ? LV_OPA_COVER : LV_OPA_70, 0);
-        // On the right, left of the bars or of the status words ("paused"): the middle has the
-        // page dots and the left the zone's name, which can be long.
-        int32_t right = X(24);
-        if (!lv_obj_has_flag(g_eq, LV_OBJ_FLAG_HIDDEN)) {
-            right += lv_obj_get_width(g_eq) + S(14);
-        } else if (const char *st = lv_label_get_text(g_status); st && *st) {
-            lv_point_t size;
-            lv_text_get_size(&size, st, lv_obj_get_style_text_font(g_status, LV_PART_MAIN), 0, 0,
-                             LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-            right += size.x + S(14);
-        }
-        lv_obj_update_layout(g_zone);
-        lv_obj_align(g_sleepBtn, LV_ALIGN_TOP_RIGHT, -right,
-                     lv_obj_get_y(g_zone) + (lv_obj_get_height(g_zone) - S(30)) / 2);
+        lv_obj_align(g_sleepBtn, LV_ALIGN_TOP_RIGHT, -right, zoneY + (zoneH - S(30)) / 2);
+        right += S(30) + S(14);
+    }
+    // The wake-up's bell, left of the ring: whenever one is set to ring, so a glance says so.
+    time_t t = time(nullptr);
+    struct tm lt;
+    localtime_r(&t, &lt);
+    bool wake = header && net::wake::daysToRing(lt, settings::wakeOn(), settings::wakeMinute(),
+                                                  settings::wakeDays(), settings::wakeSkip()) >= 0;
+    setHidden(g_wakeBadge, !wake);
+    if (wake) {
+        char buf[24];
+        snprintf(buf, sizeof buf, LV_SYMBOL_BELL " %u:%02u", (unsigned)(settings::wakeMinute() / 60),
+                 (unsigned)(settings::wakeMinute() % 60));
+        setText(g_wakeBadge, buf);
+        lv_obj_update_layout(g_wakeBadge);
+        lv_obj_align(g_wakeBadge, LV_ALIGN_TOP_RIGHT, -right, zoneY + (zoneH - lv_obj_get_height(g_wakeBadge)) / 2);
     }
 
     // The page.
