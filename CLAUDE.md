@@ -88,7 +88,8 @@ Docs/promo media: `tools/showcase.py --port … --host <panel IP>` (console `dem
 song, lyrics, zones, generated cover; frames over Wi-Fi with `shots on`, ~4 s each) → `docs/images/`;
 `uv run --with pillow==11.0.0 tools/promo.py` (device frame, hero/square/banner/grid) and
 `tools/animate.sh` (MP4 + GIF) → `docs/media/`; `uv run --with pillow==11.0.0 tools/ad.py --frames <showcase frames>`
-(vertical short-video ad, silent, 27 s) → `dist/ad/` (not committed). Only showcase pictures may be committed — one
+(vertical short-video ad, silent, 29 s) → `docs/media/ad-vertical.mp4` (4 MB: every regeneration stays in git history,
+so only when the screens really changed). Only showcase pictures may be committed — one
 deliberate exception: `docs/media/in-use.jpg` and its 1280×640 crop `social.jpg` (the repo's social
 preview) are a real photo of the panel at home, kept because the lyrics and cover on its screen are
 blurred until unreadable. Keep them; any new real photo needs the same blur before it is committed.

@@ -3,7 +3,8 @@
 the panel at home, one beat per feature, an end card with the install link.
 
     tools/showcase.py --port ... --host ... --frames <dir>       # the lyric-scroll frames (raw)
-    uv run --with pillow==11.0.0 tools/ad.py --frames <dir> [--out dist/ad/tft-panel-ad.mp4]
+    uv run --with pillow==11.0.0 tools/ad.py --frames <dir> [--out docs/media/ad-vertical.mp4]
+    # poster for the media kit: ffmpeg -ss 5 -i docs/media/ad-vertical.mp4 -frames:v 1 -vf scale=540:960 docs/media/ad-vertical.jpg
 
 Built from publishable material only: docs/media/in-use.jpg (the home photo, its screen blurred)
 and the showcase pictures in docs/images (invented song, lyrics, zones, cover). Silent on purpose:
@@ -20,7 +21,7 @@ from PIL import Image, ImageDraw, ImageFont
 repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("--frames", required=True, help="raw lyric frames f000..f024.png from tools/showcase.py --frames")
-ap.add_argument("--out", default=os.path.join(repo, "dist/ad/tft-panel-ad.mp4"))
+ap.add_argument("--out", default=os.path.join(repo, "docs/media/ad-vertical.mp4"))
 args = ap.parse_args()
 frames_dir, out = args.frames, args.out
 os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
