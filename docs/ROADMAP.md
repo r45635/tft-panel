@@ -409,7 +409,10 @@ it all reaches the panels by OTA.
 - [x] CrowPanel 1,973,776 → 1,892,640 B (**−81,136 B**), Waveshare −79,856 B, VIEWE −79,808 B.
 - [x] The simulator draws all 26 screens of `main` at both sizes **byte-identical** (52 pictures),
       and the 30 screens of PR #4 too (60 pictures).
-- [ ] The eye on the VIEWE: cover backdrop, setup QR code, keyboard, colour test card, sunrise.
+- [x] VIEWE, real board (2026-12-06, framebuffer read over Wi-Fi): cover backdrop and thumbnail,
+      colour test card with its grey ramp, Wi-Fi password keyboard as before; both setup QR codes
+      decode (`WIFI:T:WPA;S:…` and `http://192.168.4.1/`).
+- [ ] A glance at the CrowPanel and the Waveshare once they carry it.
 
 **Step 2 — framework trims, CrowPanel only** (`custom_sdkconfig`; −118,400 B measured, ~224 KB
 left with step 1). Silent assertions (no file:line in an abort message; the backtrace and the
