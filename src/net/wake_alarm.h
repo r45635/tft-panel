@@ -16,6 +16,11 @@ constexpr float START_LEVEL = 0.15f;       // from 15 % of the way between the f
 constexpr int LATE_MIN = 5;                // a panel busy reconnecting at the minute still rings within 5 min
 constexpr uint32_t SUNRISE_MS = 600000;    // the screen lights up over the 10 min before it rings
 constexpr uint8_t EVERY_DAY = 0x7F, WEEKDAYS = 0x3E, WEEKENDS = 0x41;   // bit n = tm_wday n (0 = Sunday)
+// Once: the next time the minute comes, whatever the day; then the wake-up turns itself off.
+constexpr uint8_t ONCE = 0x80;
+
+// Whether it rings on that day of the week (tm_wday).
+inline bool ringsOn(uint8_t days, int wday) { return (days & ONCE) || (days >> wday & 1); }
 
 // Rings once a day, at `minute` (after midnight) or up to LATE_MIN later, on the days of `days`.
 struct Alarm {
@@ -23,7 +28,7 @@ struct Alarm {
 
     bool due(const tm &t, bool on, uint16_t minute, uint8_t days) {
         if (!on || t.tm_year + 1900 < 2025) return false;   // no clock yet: never guess
-        if (!(days >> t.tm_wday & 1)) return false;
+        if (!ringsOn(days, t.tm_wday)) return false;
         int now = t.tm_hour * 60 + t.tm_min, late = now - (int)minute;
         if (late < 0 || late >= LATE_MIN) return false;
         if (t.tm_yday == firedOn) return false;
@@ -37,8 +42,8 @@ struct Alarm {
 inline int32_t msToRing(const tm &t, bool on, uint16_t minute, uint8_t days) {
     if (!on || t.tm_year + 1900 < 2025) return -1;
     int32_t nowMs = ((t.tm_hour * 60 + t.tm_min) * 60 + t.tm_sec) * 1000, ringMs = (int32_t)minute * 60000;
-    if (ringMs > nowMs && (days >> t.tm_wday & 1)) return ringMs - nowMs;
-    if (ringMs <= nowMs && (days >> ((t.tm_wday + 1) % 7) & 1)) return ringMs + 86400000 - nowMs;
+    if (ringMs > nowMs && ringsOn(days, t.tm_wday)) return ringMs - nowMs;
+    if (ringMs <= nowMs && ringsOn(days, (t.tm_wday + 1) % 7)) return ringMs + 86400000 - nowMs;
     return -1;
 }
 
@@ -74,10 +79,23 @@ int findZone(const Zones &zones, const String &id, const String &name) {
     return byName >= 0 ? byName : byBase;
 }
 
-// "7:30, Mon-Fri" and the like, for the settings row, the page and the clock face.
+// "7:30, weekdays" and the like, for the settings row, the page and the console.
 inline const char *daysText(uint8_t days) {
+    if (days & ONCE) return "once";
     days &= EVERY_DAY;
-    return days == EVERY_DAY ? "every day" : days == WEEKDAYS ? "Mon-Fri" : days == WEEKENDS ? "weekends" : "some days";
+    return days == EVERY_DAY ? "every day" : days == WEEKDAYS ? "weekdays" : days == WEEKENDS ? "weekends" : "some days";
+}
+
+// In how many days it next rings (0 = today, 1 = tomorrow, up to 14), counting from `t`: the ring
+// after the next one when that one is skipped. -1 if it will not ring (off, no day, no clock, a
+// skipped once).
+inline int daysToRing(const tm &t, bool on, uint16_t minute, uint8_t days, bool skip) {
+    if (!on || t.tm_year + 1900 < 2025) return -1;
+    if ((days & ONCE) && skip) return -1;
+    int first = (int)minute > t.tm_hour * 60 + t.tm_min ? 0 : 1, found = 0;
+    for (int d = first; d <= 14 + first; d++)
+        if (ringsOn(days, (t.tm_wday + d) % 7) && found++ == (skip ? 1 : 0)) return d;
+    return -1;
 }
 
 }  // namespace net::wake

@@ -994,6 +994,10 @@ void tickWake(uint32_t now) {
             } else {
                 ringWake(now);
             }
+            if (settings::wakeDays() & wake::ONCE) {   // once: done, it turns itself off
+                settings::setWake(false, settings::wakeMinute(), settings::wakeDays());
+                Serial.println("[wake] once: now off");
+            }
         }
     }
     if (!g_wakeAt && !g_wakeAskedAt) return;

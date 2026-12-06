@@ -55,7 +55,8 @@ void test_the_volume_rises_from_low_to_the_usual_level() {
 
 void test_the_days_read_as_words() {
     TEST_ASSERT_EQUAL_STRING("every day", daysText(EVERY_DAY));
-    TEST_ASSERT_EQUAL_STRING("Mon-Fri", daysText(WEEKDAYS));
+    TEST_ASSERT_EQUAL_STRING("weekdays", daysText(WEEKDAYS));
+    TEST_ASSERT_EQUAL_STRING("once", daysText(ONCE));
     TEST_ASSERT_EQUAL_STRING("weekends", daysText(WEEKENDS));
 }
 
@@ -87,6 +88,29 @@ void test_the_time_to_the_next_ring_and_the_sunrise_before_it() {
     TEST_ASSERT_EQUAL(-1, msToRing(sun, false, 7 * 60 + 30, WEEKDAYS));
 }
 
+// Once: rings at the next minute whatever the day, and the page can say when.
+void test_once_rings_on_any_day() {
+    Alarm a;
+    TEST_ASSERT_TRUE(a.due(at(105, 6, 7, 30), true, 7 * 60 + 30, ONCE));   // a Saturday too
+    tm sat = at(105, 6, 23, 0);
+    TEST_ASSERT_EQUAL((8 * 60 + 30) * 60000, msToRing(sat, true, 7 * 60 + 30, ONCE));
+}
+
+void test_days_to_the_next_ring() {
+    tm mon = at(100, 1, 6, 0);   // Monday 6:00
+    TEST_ASSERT_EQUAL(0, daysToRing(mon, true, 7 * 60 + 30, WEEKDAYS, false));    // today
+    TEST_ASSERT_EQUAL(1, daysToRing(mon, true, 7 * 60 + 30, WEEKDAYS, true));     // skipped: Tuesday
+    TEST_ASSERT_EQUAL(1, daysToRing(mon, true, 5 * 60, WEEKDAYS, false));         // gone today: tomorrow
+    tm fri = at(104, 5, 23, 0);   // Friday night: weekdays next ring Monday, in 3 days
+    TEST_ASSERT_EQUAL(3, daysToRing(fri, true, 7 * 60 + 30, WEEKDAYS, false));
+    TEST_ASSERT_EQUAL(4, daysToRing(fri, true, 7 * 60 + 30, WEEKDAYS, true));
+    TEST_ASSERT_EQUAL(1, daysToRing(fri, true, 7 * 60 + 30, ONCE, false));
+    TEST_ASSERT_EQUAL(-1, daysToRing(fri, true, 7 * 60 + 30, ONCE, true));        // skipped once: never
+    TEST_ASSERT_EQUAL(-1, daysToRing(fri, false, 7 * 60 + 30, EVERY_DAY, false));
+    TEST_ASSERT_EQUAL(-1, daysToRing(fri, true, 7 * 60 + 30, 0, false));          // no day
+    TEST_ASSERT_EQUAL(14, daysToRing(at(100, 1, 8, 0), true, 7 * 60 + 30, 0x02, true));   // Mondays, skipped
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_it_rings_once_at_its_minute_on_its_days);
@@ -96,5 +120,7 @@ int main() {
     RUN_TEST(test_the_days_read_as_words);
     RUN_TEST(test_the_zone_is_found_by_id_then_by_name_after_a_regroup);
     RUN_TEST(test_the_time_to_the_next_ring_and_the_sunrise_before_it);
+    RUN_TEST(test_once_rings_on_any_day);
+    RUN_TEST(test_days_to_the_next_ring);
     return UNITY_END();
 }

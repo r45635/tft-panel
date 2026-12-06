@@ -287,7 +287,14 @@ bool begin() {
 
     Wire.begin(I2C_PIN_SDA, I2C_PIN_SCL, I2C_FREQ_HZ);
     scanI2c();
-    if (g_touch.begin(GT911_ADDR, GT911_ADDR_ALT)) {
+    // The GT911 has no reset line here and once missed the probe right after an OTA restart (the
+    // VIEWE, 2026-12-06; the next restart found it): two more tries before giving up on touch.
+    bool found = g_touch.begin(GT911_ADDR, GT911_ADDR_ALT);
+    for (int i = 0; i < 2 && !found; i++) {
+        delay(100);
+        found = g_touch.begin(GT911_ADDR, GT911_ADDR_ALT);
+    }
+    if (found) {
         g_info.touch = true;
         g_info.touchAddr = g_touch.address();
         if (!g_touch.readInfo(g_info.touchId, g_info.touchFw, g_info.touchXRes, g_info.touchYRes))

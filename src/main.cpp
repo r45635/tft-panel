@@ -167,7 +167,7 @@ void help() {
     Serial.println("[cmd] status | portal | wifi <ssid> [password] | forget-wifi | companion <http://host:port>|auto");
     Serial.println("[cmd] source auto|companion|direct | server <host:port>|auto | lyrics auto|<url>|none | lyrics-token <t>|none | forget-pairing");
     Serial.println("[cmd] weather <town>|none | news <rss url>|none");
-    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|again|dark on|off|off | wake HH:MM [daily|weekdays|weekends]|on|off|skip|unskip|music <name>|none|now|stop | night <hour>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
+    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|again|dark on|off|off | wake HH:MM [once|daily|weekdays|weekends]|on|off|skip|unskip|music <name>|none|now|stop | night <hour>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
 }
 
 // Development console on the USB serial port (115200).
@@ -275,12 +275,13 @@ void handleCommand(String line) {
     } else if (cmd == "timer" && (arg == "dark on" || arg == "dark off")) {   // the "no light" preference
         settings::setTimerDark(arg == "dark on");
         Serial.printf("[cmd] timer: no light %s\n", settings::timerDark() ? "on" : "off");
-    } else if (cmd == "wake") {   // wake HH:MM [daily|weekdays|weekends] | on | off | skip | unskip | now | stop
+    } else if (cmd == "wake") {   // wake HH:MM [once|daily|weekdays|weekends] | on | off | skip | unskip | now | stop
         uint8_t days = settings::wakeDays();
         String when = arg;
         if (arg.endsWith(" daily")) { days = net::wake::EVERY_DAY; when = arg.substring(0, arg.length() - 6); }
         else if (arg.endsWith(" weekdays")) { days = net::wake::WEEKDAYS; when = arg.substring(0, arg.length() - 9); }
         else if (arg.endsWith(" weekends")) { days = net::wake::WEEKENDS; when = arg.substring(0, arg.length() - 9); }
+        else if (arg.endsWith(" once")) { days = net::wake::ONCE; when = arg.substring(0, arg.length() - 5); }
         int colon = when.indexOf(':');
         if (arg == "now") {
             net::wakeNow();
@@ -302,7 +303,7 @@ void handleCommand(String line) {
             net::Snapshot now = net::snapshot();
             if (!settings::wakeZoneId().length() && now.zoneId.length()) settings::setWakeZone(now.zoneId, now.zoneName);
         } else {
-            Serial.println("[cmd] wake takes HH:MM [daily|weekdays|weekends], on, off or now");
+            Serial.println("[cmd] wake takes HH:MM [once|daily|weekdays|weekends], on, off or now");
         }
         if (arg != "now" && arg != "stop")
             Serial.printf("[cmd] wake-up %s %u:%02u, %s, zone \"%s\"%s\n", settings::wakeOn() ? "on" : "off",
