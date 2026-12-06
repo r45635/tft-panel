@@ -200,9 +200,7 @@ play/pause, next, volume − / +, settings.
   again: not the timer's end, not the music starting again, so it never wakes you. After a touch it
   goes black again 10 seconds later while the timer still runs. It is on unless you turn it off,
   and stays as you leave it.
-  **Fade** (under the ring) sets how long the volume takes to slide down: 30 seconds, 5 or 10
-  minutes, to fall asleep without noticing. Every speaker is put back to its own level after the
-  pause and checked a few seconds later (sent again if one did not take; if the panel restarted in
+  Every speaker is put back to its own level after the pause and checked a few seconds later (sent again if one did not take; if the panel restarted in
   the middle, it puts them back as soon as the music is stopped), so the next play starts at the
   usual volume. The page remembers the last duration you picked (it is outlined), and a **hold on
   the ring** in the header starts it again without opening anything.
@@ -211,8 +209,12 @@ play/pause, next, volume − / +, settings.
   the minutes, the days (every day, Mon-Fri, weekends) and **the zone** it plays in (the one
   followed when you turn it on, until you choose another; a zone renamed by grouping is found again
   by its name), and turn it on. *Skip the next one* lets a day off go by without turning it off.
-  At that time the panel follows that zone, which plays what it had, starting low and rising to
-  its usual level over 2 minutes; if it already plays, it is left alone. A *Good morning* banner
+  **Music** names what to wake up to (a playlist, an album, an artist or a track, typed once): at
+  that time the panel searches the library for it and plays it, or plays what the zone had when
+  nothing is found or nothing is named. The panel follows that zone, the music starting low and
+  rising to its usual level over 2 minutes; if the zone already plays, it is left alone. During
+  the 10 minutes before, the screen comes out of the night like a **sunrise**: warm, from black to
+  its usual brightness, on the clock. A *Good morning* banner
   offers **Stop** (pause, and the usual volume back for the next play) and *Let it play*. Pausing
   it, or touching the volume, also ends the rise. Afterwards the panel follows the zone it followed
   before. The idle clock shows *wake-up 7:30* when it rings within a day. It needs the clock set.

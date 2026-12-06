@@ -14,6 +14,7 @@ namespace net::wake {
 constexpr uint32_t RAMP_MS = 120000;       // the volume rises over 2 min
 constexpr float START_LEVEL = 0.15f;       // from 15 % of the way between the floor and the usual level
 constexpr int LATE_MIN = 5;                // a panel busy reconnecting at the minute still rings within 5 min
+constexpr uint32_t SUNRISE_MS = 600000;    // the screen lights up over the 10 min before it rings
 constexpr uint8_t EVERY_DAY = 0x7F, WEEKDAYS = 0x3E, WEEKENDS = 0x41;   // bit n = tm_wday n (0 = Sunday)
 
 // Rings once a day, at `minute` (after midnight) or up to LATE_MIN later, on the days of `days`.
@@ -30,6 +31,22 @@ struct Alarm {
         return true;
     }
 };
+
+// Milliseconds until it next rings, if that is within a day; -1 otherwise (off, no clock, not
+// today nor tomorrow).
+inline int32_t msToRing(const tm &t, bool on, uint16_t minute, uint8_t days) {
+    if (!on || t.tm_year + 1900 < 2025) return -1;
+    int32_t nowMs = ((t.tm_hour * 60 + t.tm_min) * 60 + t.tm_sec) * 1000, ringMs = (int32_t)minute * 60000;
+    if (ringMs > nowMs && (days >> t.tm_wday & 1)) return ringMs - nowMs;
+    if (ringMs <= nowMs && (days >> ((t.tm_wday + 1) % 7) & 1)) return ringMs + 86400000 - nowMs;
+    return -1;
+}
+
+// The sunrise before it rings: 0 at SUNRISE_MS before, 1 at the minute; -1 outside that window.
+inline float sunrise(int32_t msToRing) {
+    if (msToRing < 0 || msToRing > (int32_t)SUNRISE_MS) return -1;
+    return 1 - (float)msToRing / SUNRISE_MS;
+}
 
 // The volume while it rises: a share of each output's usual level (1 = the usual level).
 inline float rampLevel(uint32_t elapsedMs) {

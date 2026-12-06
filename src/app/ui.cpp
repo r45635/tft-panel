@@ -17,6 +17,7 @@
 #include "../board/board_pins.h"
 #include "../layout.h"
 #include "fonts.h"
+#include "keyboard.h"
 #include "settings_screen.h"
 #include "library_screen.h"
 #include "queue_screen.h"
@@ -64,10 +65,11 @@ lv_obj_t *g_zone = nullptr, *g_status = nullptr;
 // while it runs and, faint, while the controls are up; a tap opens its page.
 lv_obj_t *g_sleepBtn = nullptr, *g_sleepArc = nullptr, *g_sleepBtnLabel = nullptr;
 lv_obj_t *g_slpPopup = nullptr, *g_slpArc = nullptr, *g_slpBig = nullptr, *g_slpUnit = nullptr, *g_slpState = nullptr;
-lv_obj_t *g_slpChips[5] = {}, *g_slpFade = nullptr, *g_slpFadeLabel = nullptr, *g_slpWakeLabel = nullptr;
+lv_obj_t *g_slpChips[5] = {}, *g_slpWakeLabel = nullptr;
 // The wake-up's page: on/off, the hour and minutes, the days.
 lv_obj_t *g_wakePopup = nullptr, *g_wakeOn = nullptr, *g_wakeHour = nullptr, *g_wakeMin = nullptr, *g_wakeDayBtn[3] = {};
-lv_obj_t *g_wakeZone = nullptr, *g_wakeSkipLabel = nullptr;
+lv_obj_t *g_wakeZone = nullptr, *g_wakeSkipLabel = nullptr, *g_wakeMusicLabel = nullptr;
+lv_obj_t *g_musicEdit = nullptr, *g_musicTa = nullptr;   // typing the wake-up's music
 std::vector<String> g_wakeZoneIds;   // the dropdown's zones, in its order
 // While the wake-up rings: "Good morning", Stop / Let it play.
 lv_obj_t *g_ringPopup = nullptr;
@@ -77,7 +79,6 @@ lv_obj_t *g_slpSong = nullptr, *g_slpDark = nullptr, *g_slpMore = nullptr, *g_sl
 constexpr uint32_t SLEEP_EXTEND_MIN = 15;
 constexpr uint32_t SLEEP_DARK_MS = 10000;   // "no light": black this long after the last touch
 constexpr int SLEEP_CHOICES_MIN[] = {15, 30, 45, 60, 90};
-constexpr uint16_t SLEEP_FADES_S[] = {30, 300, 600};   // the fade: 30 s, 5 min, 10 min
 // Set when the sleep timer pauses the zone: the screen goes off with the music, until a touch.
 uint32_t g_sleepOffAt = 0, g_touchAt = 0;
 uint32_t g_darkAt = 0;   // "no light" made the screen black: it stays so until a touch
@@ -147,6 +148,7 @@ constexpr uint8_t BRIGHT_DIM = 12;   // awake level: settings::brightness()
 // The night screen (settings::nightFrom() to 7:00): awake no brighter than this, and warmer.
 constexpr uint8_t NIGHT_BRIGHT = 25, NIGHT_WARMTH = 80, NIGHT_UNTIL = 7;
 bool g_night = false;
+bool g_sunrise = false;   // the 10 min before the wake-up: the screen lights up from black
 
 // Whether the night screen applies now: the hour is in [from, 7:00) and the clock is set.
 bool nightNow() {
@@ -810,7 +812,7 @@ bool overlayOpen() {
     return settingsui::isOpen() || wifiui::isOpen() || (board::HAS_LIBRARY && libui::isOpen()) ||
            (board::HAS_QUEUE && queueui::isOpen()) ||
            !isHidden(g_picker) || !isHidden(g_volPopup) || !isHidden(g_offPopup) || !isHidden(g_codePopup) ||
-           !isHidden(g_slpPopup) || !isHidden(g_wakePopup) || !isHidden(g_ringPopup) || !isHidden(g_otaConfirm) || !isHidden(g_otaProgress);
+           !isHidden(g_slpPopup) || !isHidden(g_wakePopup) || !isHidden(g_ringPopup) || !isHidden(g_musicEdit) || !isHidden(g_otaConfirm) || !isHidden(g_otaProgress);
 }
 
 // The clock face is shown when the panel has gone quiet, and whenever it is the chosen view.
@@ -1250,19 +1252,6 @@ void buildSleepPage() {
     lv_obj_align(g_slpBig, LV_ALIGN_CENTER, 0, -S(8));
     g_slpUnit = label(ring, fonts::ui16, COL_MID);
     lv_obj_align(g_slpUnit, LV_ALIGN_CENTER, 0, S(26));
-    // Under the ring: the fade's length, one tap to the next (30 s, 5 min, 10 min).
-    g_slpFade = textButton(box, "", 0x232326, [](lv_event_t *) {
-        uint16_t cur = settings::timerFade();
-        int i = 0;
-        while (i < 3 && SLEEP_FADES_S[i] != cur) i++;
-        settings::setTimerFade(SLEEP_FADES_S[i >= 2 ? 0 : i + 1]);   // an unknown value starts over
-        syncSleepTimer();
-    });
-    g_slpFadeLabel = lv_obj_get_child(g_slpFade, 0);
-    lv_obj_set_style_pad_hor(g_slpFade, 0, 0);
-    lv_obj_set_style_pad_ver(g_slpFade, Y(8), 0);
-    lv_obj_set_width(g_slpFade, S(150));
-    lv_obj_set_pos(g_slpFade, X(36), Y(232));
     // Right: what it will do, the durations, the song switch.
     const int32_t rx = X(226), rw = X(680) - rx - X(28);
     g_slpState = label(box, fonts::ui20, COL_TEXT);
@@ -1365,6 +1354,42 @@ void saveWake() {
 
 void syncWakeSkip() {
     setText(g_wakeSkipLabel, settings::wakeSkip() ? "Next one skipped: undo" : "Skip the next one");
+    String m = settings::wakeMusic();
+    setText(g_wakeMusicLabel, (m.length() ? LV_SYMBOL_AUDIO "  " + m : String(LV_SYMBOL_AUDIO "  What the zone had")).c_str());
+}
+
+void closeMusicEdit(bool save) {
+    if (save) {
+        String m = lv_textarea_get_text(g_musicTa);
+        m.trim();
+        settings::setWakeMusic(m);
+        Serial.printf("[ui] wake-up music: %s\n", m.length() ? m.c_str() : "what the zone had");
+    }
+    keyboard::focus(g_musicTa, false);
+    setHidden(g_musicEdit, true);
+    syncWakeSkip();
+}
+
+void buildMusicEdit() {
+    g_musicEdit = fullScreen(LV_OPA_COVER);
+    lv_obj_t *t = label(g_musicEdit, fonts::ui20, COL_MID);
+    setText(t, "Music to wake up to: a playlist, an album, an artist or a track");
+    lv_obj_set_pos(t, X(28), Y(22));
+    g_musicTa = lv_textarea_create(g_musicEdit);
+    lv_textarea_set_one_line(g_musicTa, true);
+    lv_textarea_set_placeholder_text(g_musicTa, "Empty: what the zone had");
+    lv_obj_set_width(g_musicTa, SCREEN_W - 2 * X(28));
+    lv_obj_set_pos(g_musicTa, X(28), Y(64));
+    lv_obj_set_style_text_font(g_musicTa, fonts::ui20, 0);
+    lv_obj_t *kb = keyboard::create(g_musicEdit, g_musicTa, Y(260));
+    lv_obj_add_event_cb(kb, [](lv_event_t *) { closeMusicEdit(true); }, LV_EVENT_READY, nullptr);
+    lv_obj_add_event_cb(kb, [](lv_event_t *) { closeMusicEdit(false); }, LV_EVENT_CANCEL, nullptr);
+}
+
+void openMusicEdit() {
+    lv_textarea_set_text(g_musicTa, settings::wakeMusic().c_str());
+    setHidden(g_musicEdit, false);
+    keyboard::focus(g_musicTa, true);
 }
 
 // The zones the wake-up can play: the server's, with the chosen one selected (or the followed one).
@@ -1449,7 +1474,7 @@ void buildWakePage() {
     lv_obj_t *row = lv_obj_create(box);
     lv_obj_remove_style_all(row);
     lv_obj_set_size(row, rw, S(52));
-    lv_obj_set_pos(row, rx, Y(80));
+    lv_obj_set_pos(row, rx, Y(70));
     lv_obj_set_scrollable(row, false);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -1469,7 +1494,7 @@ void buildWakePage() {
     // The zone it plays in.
     g_wakeZone = lv_dropdown_create(box);
     lv_obj_set_size(g_wakeZone, rw, LV_SIZE_CONTENT);
-    lv_obj_set_pos(g_wakeZone, rx, Y(148));
+    lv_obj_set_pos(g_wakeZone, rx, Y(134));
     lv_obj_set_style_text_font(g_wakeZone, fonts::ui20, 0);
     lv_obj_set_style_bg_color(g_wakeZone, lv_color_hex(0x232326), 0);
     lv_obj_set_style_text_color(g_wakeZone, lv_color_hex(COL_TEXT), 0);
@@ -1488,6 +1513,15 @@ void buildWakePage() {
                 Serial.printf("[ui] wake-up zone \"%s\"\n", z.name.c_str());
             }
     }, LV_EVENT_VALUE_CHANGED, nullptr);
+    // What it plays: found by name at the time, else what the zone had.
+    lv_obj_t *music = textButton(box, "", 0x232326, [](lv_event_t *) { openMusicEdit(); });
+    lv_obj_set_width(music, rw);
+    lv_obj_set_style_pad_hor(music, X(16), 0);
+    lv_obj_set_pos(music, rx, Y(192));
+    g_wakeMusicLabel = lv_obj_get_child(music, 0);
+    lv_obj_set_width(g_wakeMusicLabel, rw - 2 * X(16));
+    lv_label_set_long_mode(g_wakeMusicLabel, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_style_text_font(g_wakeMusicLabel, fonts::ui16, 0);
     // Not tomorrow (a day off), without turning it off.
     lv_obj_t *skip = textButton(box, "", 0x232326, [](lv_event_t *) {
         settings::setWakeSkip(!settings::wakeSkip());
@@ -1495,12 +1529,7 @@ void buildWakePage() {
     });
     g_wakeSkipLabel = lv_obj_get_child(skip, 0);
     lv_obj_set_style_text_font(g_wakeSkipLabel, fonts::ui16, 0);
-    lv_obj_set_pos(skip, rx, Y(208));
-    lv_obj_t *what = label(box, fonts::ui16, COL_MID);
-    lv_obj_set_width(what, X(440));
-    lv_label_set_long_mode(what, LV_LABEL_LONG_MODE_WRAP);
-    setText(what, "Plays what the zone had, rising from low over 2 min.");
-    lv_obj_align(what, LV_ALIGN_BOTTOM_LEFT, X(36), -Y(34));
+    lv_obj_align(skip, LV_ALIGN_BOTTOM_LEFT, X(36), -Y(20));
     lv_obj_t *done = textButton(box, "Done", COL_PRIMARY, [](lv_event_t *) {
         setHidden(g_wakePopup, true);
         syncSleepTimer();
@@ -1584,8 +1613,6 @@ void syncSleepTimer() {
     uint16_t last = settings::timerLast();
     for (int i = 0; i < 5; i++)
         lv_obj_set_style_border_width(g_slpChips[i], SLEEP_CHOICES_MIN[i] == last ? S(2) : 0, 0);
-    uint16_t fade = settings::timerFade();
-    setText(g_slpFadeLabel, fade >= 60 ? ("Fade " + String(fade / 60) + " min").c_str() : ("Fade " + String(fade) + " s").c_str());
     String state = !set && last      ? "Off. Last time: " + String(last) + " min."
                    : !set            ? String("Pause the music in...")
                    : g_s.sleepPausing   ? String("Pausing; the volume comes back in a moment.")
@@ -1959,6 +1986,7 @@ void build() {
     buildSleepPage();
     buildWakePage();
     buildRingPopup();
+    buildMusicEdit();
     buildClock();
     buildCodePopup();
     buildOta();
@@ -2329,7 +2357,7 @@ void tickSleep(uint32_t now) {
     hookTouch();
     bool busy = g_demo || g_s.portalActive || g_s.playing() || !isHidden(g_picker) || g_swallowTouch ||
                 !isHidden(g_otaConfirm) || !isHidden(g_otaProgress) || settingsui::isOpen() || wifiui::isOpen() || libui::isOpen() ||
-                !isHidden(g_volPopup) || !isHidden(g_offPopup) || !isHidden(g_codePopup) || !isHidden(g_slpPopup) || !isHidden(g_wakePopup) || !isHidden(g_ringPopup);
+                !isHidden(g_volPopup) || !isHidden(g_offPopup) || !isHidden(g_codePopup) || !isHidden(g_slpPopup) || !isHidden(g_wakePopup) || !isHidden(g_ringPopup) || !isHidden(g_musicEdit);
     if (busy) g_activeAt = now;
     // The sleep timer paused the zone: the screen goes off with the music (with a touch to wake
     // it; without one it could not come back but by playback, so it only dims as usual). A touch,
@@ -2359,6 +2387,35 @@ void tickSleep(uint32_t now) {
     }
     if (g_darkAt && ((int32_t)(g_touchAt - g_darkAt) > 0 || g_demo || !g_hookedIndev)) g_darkAt = 0;
     if (g_darkAt) want = Screen::Off;
+    // The sunrise: over the 10 min before the wake-up the screen comes out of the night (a black
+    // "no light" screen too: this light is the one asked for), warm, from 1 % to the awake level,
+    // on the idle clock.
+    static float sun = -1;
+    static uint32_t lastSun = 0;
+    if (now - lastSun >= 1000) {
+        lastSun = now;
+        time_t t = time(nullptr);
+        struct tm lt;
+        localtime_r(&t, &lt);
+        sun = g_demo || settings::wakeSkip() || g_s.portalActive
+                  ? -1
+                  : net::wake::sunrise(net::wake::msToRing(lt, settings::wakeOn(), settings::wakeMinute(), settings::wakeDays()));
+        if ((sun >= 0) != g_sunrise) {
+            g_sunrise = sun >= 0;
+            Serial.printf("[ui] sunrise %s\n", g_sunrise ? "begins: the screen lights up before the wake-up" : "over");
+            uint8_t w = settings::warmth();
+            board::setWarmth((g_sunrise || g_night) && w < NIGHT_WARMTH ? NIGHT_WARMTH : w);
+        }
+        if (g_sunrise && g_screen == Screen::Dimmed && !g_s.playing()) {
+            int32_t pct = 1 + (int32_t)lroundf((awakeBrightness() - 1) * sun);
+            lv_anim_delete(&g_backlight, backlightExec);
+            if (pct != g_backlight) backlightExec(&g_backlight, pct);
+        }
+    }
+    if (g_sunrise && !g_s.playing()) {
+        g_darkAt = g_sleepOffAt = 0;
+        want = Screen::Dimmed;
+    }
     if (want == g_screen) return;
     Serial.printf("[ui] screen %s\n", want == Screen::On ? "on" : want == Screen::Dimmed ? "dimmed" : "off");
     if (want == Screen::Off) {
@@ -2369,9 +2426,11 @@ void tickSleep(uint32_t now) {
         setHidden(g_offPopup, true);
         setHidden(g_slpPopup, true);
         setHidden(g_wakePopup, true);
+        setHidden(g_musicEdit, true);
     }
     g_screen = want;
     tickClock();   // show / hide the idle clock with the dim, not up to a frame later
+    if (g_sunrise && want == Screen::Dimmed) return;   // the sunrise sets the light itself
     fadeBacklight(want == Screen::On ? awakeBrightness() : want == Screen::Dimmed ? BRIGHT_DIM : 0,
                   want == Screen::On ? 250 : 1500);
 }
@@ -2444,7 +2503,7 @@ bool showcase(const String &what) {
         wifiui::close();
         if (board::HAS_LIBRARY) libui::close();
         if (board::HAS_QUEUE) queueui::close();
-        for (lv_obj_t *o : {g_volPopup, g_offPopup, g_slpPopup, g_wakePopup, g_ringPopup, g_codePopup, g_otaConfirm, g_otaProgress, g_otaBadge, g_clock})
+        for (lv_obj_t *o : {g_volPopup, g_offPopup, g_slpPopup, g_wakePopup, g_ringPopup, g_musicEdit, g_codePopup, g_otaConfirm, g_otaProgress, g_otaBadge, g_clock})
             setHidden(o, true);
         closePicker();
         showControls(false);

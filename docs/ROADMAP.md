@@ -391,9 +391,8 @@ with it (even with *Screen off* on never), until a touch or the music playing ag
 dark on|off`): while a timer runs, the screen is black 10 s after the last touch, and once black
 only a touch lights it (the timer's end must not wake anyone).
 - [x] Host tests, the simulator (`show sleep`, `show sleep-page`), three boards.
-Then the three follow-ups proposed after it and picked by the owner: a **longer fade** (30 s, 5 or
-10 min, `timer fade 30|300|600`; the fade never longer than the time left), with the volumes put
-back **checked** (3 s later, sent again up to 3 times, a red line if one never comes back) and
+Then the follow-ups proposed after it and picked by the owner (a longer fade, 5 or 10 min, was
+built and then dropped by him: 30 s is enough): the volumes put back **checked** (3 s later, sent again up to 3 times, a red line if one never comes back) and
 **kept in flash** from the first fade step, so a restart mid-fade still restores them once the zone
 is quiet; the **last duration remembered** (outlined on the page, a hold on the header's ring or
 `timer again` starts it); and a **night screen** (Settings, `night <hour>|off`): from that hour to
@@ -409,8 +408,14 @@ idle clock shows *wake-up 7:30* when it rings within a day. Then, at the owner's
 and easy to cancel"): the wake-up has **its own zone** (chosen on its page, else the one followed
 when it is turned on; found again by name after a regroup, `wake::findZone`, 1 more host test),
 followed for the time it rings and the pin put back after; **Skip the next one**; and a *Good
-morning* banner with **Stop** (pause first, the usual volume 2.5 s later). It resumes what the zone had: choosing
-a playlist would need the library's browse keys, which do not survive a session.
+morning* banner with **Stop** (pause first, the usual volume 2.5 s later). Then the two picked
+next: **its music by name** (`wake music <name>|none`, typed on its page): at the ring
+`lib::playByName` searches it and runs Play Now (Shuffle / Start Radio for an artist) on the first
+of Playlists, Albums, Artists, Tracks holding the same title, else one containing it; nothing
+found, what the zone had. Browse keys do not survive a session, hence a name, not a saved item.
+And the **sunrise**: over the 10 min before it rings (`wake::msToRing` / `sunrise`, host-tested)
+the screen comes out of the night, warm, 1 % up to the awake level, on the idle clock - the one
+light allowed through a *No light* night.
 - [ ] VIEWE: `HARDWARE_TEST.md` "Sleep timer" cases 1, 4, 6-11.
 
 Two design questions from the review, both decided on 2026-11-18:

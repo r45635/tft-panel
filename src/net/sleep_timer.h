@@ -11,7 +11,7 @@
 
 namespace net::sleeptimer {
 
-constexpr uint32_t FADE_MS = 30000;      // the default fade: the volume slides down over the last 30 s
+constexpr uint32_t FADE_MS = 30000;      // the volume slides down over the last 30 s
 constexpr uint32_t RESTORE_AFTER_MS = 2500;   // the pause has taken; then the levels go back
 
 enum class Action : uint8_t {
@@ -30,8 +30,7 @@ struct Timer {
     // What the user asked for; `endsAt` = 0 means no timer.
     uint32_t endsAt = 0;
     bool finishSong = false;
-    uint32_t fadeMs = FADE_MS;   // how long the volume takes to slide down (30 s, 5 or 10 min)
-    uint32_t fadeSpan = FADE_MS; // this run's fade: fadeMs, or less when less time is left
+    uint32_t fadeSpan = FADE_MS; // this run's fade: FADE_MS, or less when less time is left
 
     // Progress.
     bool fading = false;      // the volumes are below their original levels
@@ -42,12 +41,11 @@ struct Timer {
 
     bool active() const { return endsAt != 0; }
 
-    void start(uint32_t now, uint32_t minutes, bool finishTheSong, uint32_t fade = FADE_MS) {
+    void start(uint32_t now, uint32_t minutes, bool finishTheSong) {
         *this = Timer();
         endsAt = now + minutes * 60000u;
         if (!endsAt) endsAt = 1;   // 0 min: stops at the next tick, still "on" until then
         finishSong = finishTheSong;
-        fadeMs = fade ? fade : FADE_MS;
         fadeSpan = spanFor(minutes * 60000u);
     }
 
@@ -104,7 +102,7 @@ struct Timer {
         if (!waitingSongEnd) {
             waitingSongEnd = true;
             songAtEnd = track;
-            // The fade runs to the song's end: fadeMs, or what is left of the song if shorter.
+            // The fade runs to the song's end: FADE_MS, or what is left of the song if shorter.
             int32_t toEnd = durationMs ? (int32_t)durationMs - positionMs : 0;
             fadeSpan = spanFor(toEnd > 0 ? (uint32_t)toEnd : 0);
         }
@@ -124,10 +122,10 @@ struct Timer {
     }
 
 private:
-    // A fade never longer than the time there is (a 5 min fade on a 1 min timer starts at once,
-    // from the full level, rather than at 20 %); never zero.
+    // A fade never longer than the time there is (it starts from the full level, not halfway);
+    // never zero.
     uint32_t spanFor(uint32_t available) const {
-        uint32_t span = available && available < fadeMs ? available : fadeMs;
+        uint32_t span = available && available < FADE_MS ? available : FADE_MS;
         return span ? span : 1;
     }
 

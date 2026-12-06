@@ -367,7 +367,47 @@ void runAction(int index) {
     publish();
 }
 
+// The wake-up's music by its name: search it, look in Playlists, Albums, Artists then Tracks for
+// the same title (else, in that order, the first that contains it), and run its Play Now (or,
+// for an artist, Shuffle / Start Radio). True once the server accepted the action.
+bool playNamed(const String &name) {
+    static const char *const CATEGORIES[] = {"Playlists", "Albums", "Artists", "Tracks"};
+    openRoot("search", name);
+    if (!g_page || g_page->error || g_page->items.empty()) return false;
+    for (const char *what : CATEGORIES) {
+        if (g_levels.size() > 1) back();   // the results again (reloaded: fresh item keys)
+        if (g_page->error) return false;
+        int cat = -1;
+        for (size_t i = 0; i < g_page->items.size(); i++)
+            if (g_page->items[i].hint == "list" && sameText(g_page->items[i].title, what)) cat = (int)i;
+        if (cat < 0) continue;
+        drill(cat);
+        if (g_page->error) return false;
+        int hit = -1;
+        for (size_t i = 0; i < g_page->items.size() && hit < 0; i++)
+            if (sameText(g_page->items[i].title, name)) hit = (int)i;
+        for (size_t i = 0; i < g_page->items.size() && hit < 0; i++)
+            if (contains(g_page->items[i].title, name)) hit = (int)i;
+        if (hit < 0) continue;
+        String title = g_page->items[hit].title.c_str();
+        openActions(hit);
+        if (g_page->actions.empty()) return false;
+        int act = -1;
+        for (const char *want : {"Play Now", "Shuffle", "Start Radio", "Play"})
+            for (size_t i = 0; i < g_page->actions.size() && act < 0; i++)
+                if (contains(g_page->actions[i].title, want)) act = (int)i;
+        if (act < 0) act = 0;
+        Serial.printf("[lib] wake-up: %s \"%s\" in %s\n", g_page->actions[act].title.c_str(), title.c_str(), what);
+        runAction(act);
+        return !g_page->error;
+    }
+    Serial.printf("[lib] wake-up: nothing called \"%s\"\n", name.c_str());
+    return false;
+}
+
 }  // namespace
+
+bool playByName(const String &name) { return source().ready() && playNamed(name); }
 
 void run(LibOp op, int index, const String &text) {
     if (op == LibOp::Open) {

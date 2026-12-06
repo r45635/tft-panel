@@ -256,12 +256,11 @@ Any board, a zone playing with a volume the panel can set (an output with `numbe
    lights it, and 10 s later it is off again. While black, `timer off` (or the timer's end, or
    playback starting) leaves it black: only a touch lights it, and then the usual rules are back.
    The switch survives a restart.
-8. *Fade 5 min* (tap the button under the ring), `timer 6 now` while playing at a low volume:
-   the volume starts down a minute in, one step at a time; at the pause the levels go back and
-   `[sleep] volumes checked: back where they were` follows 3 s later. `status` before and after:
-   the same values. Then a restart during a fade (`restart` 1 min after `timer 2 now` with *Fade 5
-   min*): at boot `[sleep] 1 volume(s) to put back from before the restart`, and once the zone is
-   paused `[sleep] putting back the volumes from before the restart`.
+8. `timer 1 now` while playing at a low volume: at the pause the levels go back and `[sleep]
+   volumes checked: back where they were` follows 3 s later; `status` before and after: the same
+   values. Then a restart during the fade (`restart` 40 s after `timer 1 now`): at boot `[sleep]
+   1 volume(s) to put back from before the restart`, and once the zone is paused `[sleep] putting
+   back the volumes from before the restart`.
 9. Tap *30* on the page, *Stop*, close it; with the controls up, hold the faint ring: the timer
    starts at 30 min (`[ui] sleep timer: 30 min again`), the page opens with *30* outlined.
 11. Wake-up (a zone with music in its queue, nobody minding): `wake <in 2 minutes> daily`; at the
@@ -274,7 +273,11 @@ Any board, a zone playing with a volume the panel can set (an output with `numbe
    (`[wake] the volume back to its usual level for the next play`). With the panel pinned to
    another zone: `[wake] following "<zone>" to wake up there`, and once over the panel follows the
    zone it followed before. `wake skip`, then the minute passes: `skipped this once`, the next day
-   rings. `wake off`.
+   rings. `wake music <a playlist's name>`: at the ring `[lib] wake-up: Play Now "<it>" in
+   Playlists`; with a name that matches nothing, a red line and what the zone had. The sunrise:
+   `wake <in 6 minutes>`: at once `[ui] sunrise begins`, the clock face, warm, getting brighter
+   every few seconds (a black *No light* screen too); `wake off` before the minute: `[ui] sunrise
+   over`. `wake off`.
 10. *Night screen* *From 22:00* (or `night <this hour>`): within a second `[ui] night screen on:
    dimmer and warmer`, the screen dims to 25 % and warms; `night off` brings it back.
 

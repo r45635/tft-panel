@@ -945,10 +945,20 @@ void beginWake(uint32_t now, bool playing, const std::vector<OutputInfo> &output
         settings::setSleepLevels(blob);
     }
     setLevels(g_wakeLevels, wake::START_LEVEL, true);
-    Command c{};
-    c.type = CmdType::Control;
-    strlcpy(c.arg, "play", sizeof c.arg);
-    source().command(c);
+    // The music chosen for it, found by name in the library; else what the zone had.
+    String music = settings::wakeMusic();
+    bool played = false;
+    if (music.length() && board::HAS_LIBRARY) {
+        played = lib::playByName(music);
+        if (!played) wakeFailed("\"" + music + "\" not found, playing what the zone had");
+    }
+    if (!played) {
+        Command c{};
+        c.type = CmdType::Control;
+        strlcpy(c.arg, "play", sizeof c.arg);
+        source().command(c);
+    }
+    now = millis();   // the search took a moment
     g_wakeAt = now ? now : 1;
     g_wakeSentAt = now;
     Serial.printf("[wake] time to wake up: playing, the volume rising over %u s on %u output(s)\n",
@@ -1055,10 +1065,9 @@ void runSleepTimer(const Command &c, uint32_t now) {
                       (unsigned)((g_sleep.remainingMs(now) + 59999) / 60000));
     } else if (minutes) {
         if (g_sleep.fading) sleepRestore(now);
-        g_sleep.start(now, minutes, c.direction != 0, settings::timerFade() * 1000u);
+        g_sleep.start(now, minutes, c.direction != 0);
         g_sleepFrom = now;
-        Serial.printf("[sleep] pause in %u min%s, %u s fade\n", (unsigned)minutes,
-                      c.direction ? ", after the song playing then" : "", (unsigned)(g_sleep.fadeMs / 1000));
+        Serial.printf("[sleep] pause in %u min%s\n", (unsigned)minutes, c.direction ? ", after the song playing then" : "");
     } else {
         if (g_sleep.cancel().action == sleeptimer::Action::Restore) sleepRestore(now);
         Serial.println("[sleep] timer off");

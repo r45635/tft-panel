@@ -15,7 +15,7 @@ volatile bool g_backdrop = true;
 volatile bool g_scroll = true;
 volatile bool g_timerSong = true;
 volatile bool g_timerDark = false;
-volatile uint16_t g_timerFade = 30, g_timerLast = 0;
+volatile uint16_t g_timerLast = 0;
 volatile int8_t g_nightFrom = -1;
 volatile bool g_wakeOn = false;
 volatile uint16_t g_wakeMinute = 7 * 60;
@@ -70,8 +70,6 @@ void begin() {
     g_timerSong = g_s.timerSong;
     g_s.timerDark = g_prefs.getBool("timer_dark", true);
     g_timerDark = g_s.timerDark;
-    g_s.timerFadeS = g_prefs.getUShort("timer_fade", 30);
-    g_timerFade = g_s.timerFadeS;
     g_s.timerLastMin = g_prefs.getUShort("timer_last", 0);
     g_timerLast = g_s.timerLastMin;
     g_s.nightFrom = g_prefs.getChar("night_from", -1);
@@ -84,6 +82,7 @@ void begin() {
     g_wakeDays = g_s.wakeDays;
     g_s.wakeZoneId = read("wake_zone");
     g_s.wakeZoneName = read("wake_zname");
+    g_s.wakeMusic = read("wake_music");
     g_s.wakeSkip = g_prefs.getBool("wake_skip", false);
     g_wakeSkip = g_s.wakeSkip;
     g_s.sleepMin = g_prefs.isKey("sleep") ? g_prefs.getInt("sleep", 10) : 10;
@@ -346,18 +345,6 @@ void setTimerDark(bool on) {
 
 bool timerDark() { return g_timerDark; }
 
-void setTimerFade(uint16_t seconds) {
-    xSemaphoreTake(g_lock, portMAX_DELAY);
-    g_s.timerFadeS = seconds;
-    g_timerFade = seconds;
-    xSemaphoreGive(g_lock);
-    g_prefs.begin(NS, false);
-    g_prefs.putUShort("timer_fade", seconds);
-    g_prefs.end();
-}
-
-uint16_t timerFade() { return g_timerFade; }
-
 void setTimerLast(uint16_t minutes) {
     if (minutes == g_timerLast) return;   // no flash write for the same choice
     xSemaphoreTake(g_lock, portMAX_DELAY);
@@ -424,6 +411,20 @@ String wakeZoneId() {
 String wakeZoneName() {
     xSemaphoreTake(g_lock, portMAX_DELAY);
     String v = g_s.wakeZoneName;
+    xSemaphoreGive(g_lock);
+    return v;
+}
+
+void setWakeMusic(const String &name) {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.wakeMusic = name;
+    xSemaphoreGive(g_lock);
+    putString("wake_music", name);
+}
+
+String wakeMusic() {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    String v = g_s.wakeMusic;
     xSemaphoreGive(g_lock);
     return v;
 }

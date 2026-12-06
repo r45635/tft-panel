@@ -104,37 +104,6 @@ void test_extending_after_the_pause_or_without_a_timer_does_nothing() {
     TEST_ASSERT_FALSE(t.active());                                                            // over, not extended
 }
 
-// A 10 min fade: it begins 10 min before the end, at the full level, and reaches the floor there.
-void test_a_long_fade_starts_earlier() {
-    Timer t;
-    t.start(0, 30, false, 10 * MIN);
-    TEST_ASSERT_EQUAL((int)Action::None, (int)t.tick(20 * MIN - 1000, true, "a", 0, 300000).action);
-    Step s = t.tick(25 * MIN, true, "a", 0, 300000);
-    TEST_ASSERT_EQUAL((int)Action::Fade, (int)s.action);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.5f, s.level);
-    TEST_ASSERT_EQUAL((int)Action::Pause, (int)t.tick(30 * MIN, true, "a", 0, 300000).action);
-    TEST_ASSERT_EQUAL((int)Action::Restore, (int)t.tick(30 * MIN + RESTORE_AFTER_MS, false, "a", 0, 300000).action);
-}
-
-// A fade longer than the timer starts at once, from the full level.
-void test_a_fade_longer_than_the_timer_spans_the_whole_timer() {
-    Timer t;
-    t.start(0, 2, false, 10 * MIN);
-    Step s = t.tick(1000, true, "a", 0, 300000);
-    TEST_ASSERT_EQUAL((int)Action::Fade, (int)s.action);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 1.0f - 1000.0f / (2 * MIN), s.level);
-}
-
-// Letting the song finish with a long fade: the fade covers what is left of the song.
-void test_a_long_fade_with_the_song_covers_its_rest() {
-    Timer t;
-    t.start(0, 1, true, 5 * MIN);
-    t.tick(MIN, true, "a", 60000, 240000);                                 // 3 min of the song left
-    Step s = t.tick(MIN + 90000, true, "a", 150000, 240000);               // half of it gone
-    TEST_ASSERT_EQUAL((int)Action::Fade, (int)s.action);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.5f, s.level);
-}
-
 void test_cancelling_restores_only_if_the_fade_began() {
     Timer t;
     t.start(0, 1, false);
@@ -157,9 +126,6 @@ int main() {
     RUN_TEST(test_extending_adds_time_and_undoes_a_fade);
     RUN_TEST(test_extending_while_waiting_for_the_song_counts_from_now);
     RUN_TEST(test_extending_after_the_pause_or_without_a_timer_does_nothing);
-    RUN_TEST(test_a_long_fade_starts_earlier);
-    RUN_TEST(test_a_fade_longer_than_the_timer_spans_the_whole_timer);
-    RUN_TEST(test_a_long_fade_with_the_song_covers_its_rest);
     RUN_TEST(test_cancelling_restores_only_if_the_fade_began);
     return UNITY_END();
 }

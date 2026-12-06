@@ -72,6 +72,21 @@ void test_the_zone_is_found_by_id_then_by_name_after_a_regroup() {
     TEST_ASSERT_EQUAL(-1, findZone(zones, "z5", ""));
 }
 
+void test_the_time_to_the_next_ring_and_the_sunrise_before_it() {
+    tm t = at(100, 1, 7, 20);   // Monday 7:20:00
+    TEST_ASSERT_EQUAL(10 * 60000, msToRing(t, true, 7 * 60 + 30, WEEKDAYS));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, sunrise(msToRing(t, true, 7 * 60 + 30, WEEKDAYS)));
+    t.tm_min = 25;
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.5f, sunrise(msToRing(t, true, 7 * 60 + 30, WEEKDAYS)));
+    t.tm_min = 10;
+    TEST_ASSERT_TRUE(sunrise(msToRing(t, true, 7 * 60 + 30, WEEKDAYS)) < 0);   // too early
+    tm fri = at(104, 5, 23, 0);   // Friday 23:00: the next weekday ring is Monday, not within a day
+    TEST_ASSERT_EQUAL(-1, msToRing(fri, true, 7 * 60 + 30, WEEKDAYS));
+    tm sun = at(106, 0, 23, 0);   // Sunday 23:00: Monday 7:30 is 8 h 30 away
+    TEST_ASSERT_EQUAL((8 * 60 + 30) * 60000, msToRing(sun, true, 7 * 60 + 30, WEEKDAYS));
+    TEST_ASSERT_EQUAL(-1, msToRing(sun, false, 7 * 60 + 30, WEEKDAYS));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_it_rings_once_at_its_minute_on_its_days);
@@ -80,5 +95,6 @@ int main() {
     RUN_TEST(test_the_volume_rises_from_low_to_the_usual_level);
     RUN_TEST(test_the_days_read_as_words);
     RUN_TEST(test_the_zone_is_found_by_id_then_by_name_after_a_regroup);
+    RUN_TEST(test_the_time_to_the_next_ring_and_the_sunrise_before_it);
     return UNITY_END();
 }
