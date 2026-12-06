@@ -122,6 +122,22 @@ def s_hook(c, t):
     c.paste(frame.convert("RGBA"), (0, 0))
     c.alpha_composite(top_shade)
     caption(c, t - 0.2, "Your hi-fi\ndeserves a screen.", None, "screen.")
+    badge(c, t, "For homes with a Roon server", 140)
+
+
+def badge(c, t, text, y):
+    """Who it is for, said first: a green pill above the title."""
+    a = ease(t / 0.35)
+    if a <= 0:
+        return
+    layer = Image.new("RGBA", c.size, (0, 0, 0, 0))
+    ld = ImageDraw.Draw(layer)
+    ft = f(BOLD, 40)
+    w = int(ld.textlength(text, font=ft)) + 56
+    y += int((1 - a) * 20)
+    ld.rounded_rectangle((70, y, 70 + w, y + 70), radius=35, fill=(59, 122, 59, int(240 * a)))
+    ld.text((98, y + 9), text, font=ft, fill=WHITE + (int(255 * a),))
+    c.alpha_composite(layer)
 
 
 lyric_dev = [dev(Image.open(os.path.join(frames_dir, f"f{i:03d}.png")).convert("RGB")) for i in range(25)]
@@ -167,7 +183,8 @@ def s_end(c, t):
     lines = [("Open-source firmware", WHITE, BOLD, 56, 0.7),
              ("for 7\" ESP32 touch screens.", WHITE, BOLD, 56, 0.8),
              ("No app. No computer left running.", SOFT, REG, 42, 1.1),
-             ("It finds your music server by itself.", SOFT, REG, 42, 1.2)]
+             ("For a Roon server at home:", ACCENT, BOLD, 42, 1.2),
+             ("it finds it by itself.", SOFT, REG, 42, 1.3)]
     y = 720
     for text, col, fnt, size, start in lines:
         aa = ease((t - start) / 0.4)
@@ -184,14 +201,19 @@ def s_end(c, t):
         bw, bh = int(640 * pulse), int(110 * pulse)
         layer = Image.new("RGBA", c.size, (0, 0, 0, 0))
         ld = ImageDraw.Draw(layer)
-        x0, y0 = CX - bw // 2, 1200 - bh // 2
+        x0, y0 = CX - bw // 2, 1270 - bh // 2
         ld.rounded_rectangle((x0, y0, x0 + bw, y0 + bh), radius=bh // 2, fill=(59, 122, 59, int(255 * ab)))
         ft = f(BOLD, 46)
         txt = "Install it from your browser"
-        ld.text((CX - ld.textlength(txt, font=ft) / 2, 1200 - 32), txt, font=ft, fill=WHITE + (int(255 * ab),))
+        ld.text((CX - ld.textlength(txt, font=ft) / 2, 1270 - 32), txt, font=ft, fill=WHITE + (int(255 * ab),))
         fu = f(REG, 38)
         url = "r45635.github.io/tft-panel"
-        ld.text((CX - ld.textlength(url, font=fu) / 2, 1290), url, font=fu, fill=ACCENT + (int(255 * ab),))
+        ld.text((CX - ld.textlength(url, font=fu) / 2, 1360), url, font=fu, fill=ACCENT + (int(255 * ab),))
+        fn = f(REG, 26)
+        for i, note in enumerate(("Roon is a trademark of Roon Labs.",
+                                  "TFT Panel is an independent project, not affiliated with Roon Labs.")):
+            ld.text((CX - ld.textlength(note, font=fn) / 2, 1440 + i * 36), note, font=fn,
+                    fill=(150, 146, 156, int(255 * ab)))
         c.alpha_composite(layer)
 
 
