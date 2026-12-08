@@ -1,95 +1,66 @@
 #!/usr/bin/env bash
-# Publishes a TFT Panel release: tag, build, GitHub release assets, web installer.
+# Publishes a TFT Panel release. The firmware is built by CI, not on this Mac:
 #
-#   tools/release.sh v0.1.0 "Short release notes"
+#   tools/release.sh v0.1.0 "Short release notes"            tag, CI build, publish, website
+#   tools/release.sh --draft v0.1.0 "Short release notes"    stop at the draft, to test its image
+#   tools/release.sh --publish v0.1.0 "Short release notes"  publish a draft made with --draft
 #
-# Assets, per board (what the panels' OTA and the web installer expect); <base> is the board's
-# BOARD_ASSET: tft-panel (CrowPanel, the first board kept the plain name),
-# tft-panel-waveshare-p4-7b, tft-panel-p4-s070-wba.
-#   <base>-<tag>.bin          app image, installed over the air
-#   <base>-<tag>.sha256       its SHA-256 ("<hex>  <file>"), checked before the image is committed
-#   <base>-<tag>-factory.bin  bootloader + partitions + app, for a manual flash at the bootloader offset
-# The website (docs + browser installer, tools/site.sh) goes to the gh-pages branch, latest version only.
-# See docs/RELEASING.md.
+# 1. Tags main and pushes the tag. .github/workflows/release.yml builds the three boards
+#    (tools/build-release.sh), checks the version is the tag and makes a DRAFT release with the
+#    nine assets: a draft is invisible to the panels, which install the latest published release.
+# 2. Waits for that run and downloads its files into dist/<tag>/ (the images, to test one first).
+# 3. Publishes the draft with the notes, then the website (tools/site.sh) with the CI-built
+#    installer parts. Publishing ships the update to every panel. See docs/RELEASING.md.
 set -euo pipefail
 
+mode=full
+case "${1:-}" in --draft) mode=draft; shift ;; --publish) mode=publish; shift ;; esac
 tag="${1:-}"
 notes="${2:-}"
-[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "usage: $0 vX.Y.Z \"notes\"" >&2; exit 2; }
+[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "usage: $0 [--draft|--publish] vX.Y.Z \"notes\"" >&2; exit 2; }
 [[ -n "$notes" ]] || { echo "release notes are required" >&2; exit 2; }
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
-pio="${PIO:-$HOME/.local/bin/pio}"
 repo="r45635/tft-panel"
 
-[[ -z "$(git status --porcelain)" ]] || { echo "working tree not clean" >&2; exit 1; }
-[[ "$(git rev-parse --abbrev-ref HEAD)" == "main" ]] || { echo "release from main only" >&2; exit 1; }
-git fetch -q origin main
-[[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] || { echo "main is not pushed / up to date" >&2; exit 1; }
-if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then echo "tag $tag already exists" >&2; exit 1; fi
+if [[ "$mode" != publish ]]; then
+    [[ -z "$(git status --porcelain)" ]] || { echo "working tree not clean" >&2; exit 1; }
+    [[ "$(git rev-parse --abbrev-ref HEAD)" == "main" ]] || { echo "release from main only" >&2; exit 1; }
+    git fetch -q origin main
+    [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] || { echo "main is not pushed / up to date" >&2; exit 1; }
+    if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then echo "tag $tag already exists" >&2; exit 1; fi
+    git tag -a "$tag" -m "TFT Panel $tag"
+    git push -q origin "$tag" || { git tag -d "$tag" >/dev/null; echo "push failed: local tag removed" >&2; exit 1; }
+    echo "pushed $tag; waiting for the release build"
+fi
 
-git tag -a "$tag" -m "TFT Panel $tag"
-trap 'echo "failed: removing local tag $tag" >&2; git tag -d "$tag" >/dev/null' ERR
-
-# Every board gets a manifest of its own, named after its environment, and the install page asks
-# which screen is connected: ESP Web Tools picks a build by chip family alone, and two of the three
-# boards are ESP32-P4, so the chip cannot decide. Asking also stops a look-alike board with the
-# same chip being handed firmware that leaves its screen dark.
-# The VIEWE is built last: it shares the P4 framework with the Waveshare, so there is only one
-# switch to the CrowPanel's custom_sdkconfig rebuild.
-# env  asset-base  chip-family  bootloader-offset  label (underscores become spaces)
-boards=(
-    "crowpanel7 tft-panel ESP32-S3 0 Elecrow_CrowPanel_7.0in_(DIS08070H_V3.0)"
-    "waveshare-p4-7b tft-panel-waveshare-p4-7b ESP32-P4 8192 Waveshare_ESP32-P4-WIFI6-Touch-LCD-7B"
-    "p4-s070-wba tft-panel-p4-s070-wba ESP32-P4 8192 VIEWE_ESP32-P4_7in_(UEP4S070H1024V600C-WB-C)"
-)
-out="dist/$tag"
-fw="$out/site-fw"   # the web installer's files (tools/site.sh)
-rm -rf "$out" && mkdir -p "$fw"
-assets=()
-# Each board's files are copied right after its build: a pioarduino framework rebuild for the
-# other environment can wipe .pio/build. Alternating environments makes it redo the CrowPanel's
-# (custom_sdkconfig), whose first pass can fail on a missing .sconsign file: one retry.
-for b in "${boards[@]}"; do
-    read -r env base chip boot label <<<"$b"
-    label="${label//_/ }"
-    "$pio" run -e "$env" || "$pio" run -e "$env"
-    version=$(grep -o '"v[^"]*"' src/generated/version.cpp | tr -d '"')
-    [[ "$version" == "$tag" ]] || { echo "built version $version is not $tag" >&2; false; }
-    cp ".pio/build/$env/firmware.bin" "$out/$base-$tag.bin"
-    cp ".pio/build/$env/firmware.factory.bin" "$out/$base-$tag-factory.bin"
-    (cd "$out" && shasum -a 256 "$base-$tag.bin" > "$base-$tag.sha256")
-    assets+=("$out/$base-$tag.bin" "$out/$base-$tag.sha256" "$out/$base-$tag-factory.bin")
-    # Web installer: four parts, not the merged factory image, which fills the gap over NVS
-    # (0x9000) with 0xFF and would wipe the Wi-Fi and settings of a panel being reinstalled.
-    cp ".pio/build/$env/bootloader.bin" "$fw/$env-bootloader.bin"
-    cp ".pio/build/$env/partitions.bin" "$fw/$env-partitions.bin"
-    cp "$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin" "$fw/$env-boot_app0.bin"
-    cp "$out/$base-$tag.bin" "$fw/"
-    cat > "$fw/manifest-$env.json" <<MANIFEST
-{
-  "name": "TFT Panel ($label)",
-  "version": "$tag",
-  "new_install_prompt_erase": true,
-  "builds": [
-    { "chipFamily": "$chip", "parts": [
-      { "path": "$env-bootloader.bin", "offset": $boot },
-      { "path": "$env-partitions.bin", "offset": 32768 },
-      { "path": "$env-boot_app0.bin", "offset": 57344 },
-      { "path": "$base-$tag.bin", "offset": 65536 }
-    ] }
-  ]
-}
-MANIFEST
-    python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$fw/manifest-$env.json"
+# The run of release.yml for this tag (headBranch is the tag's name).
+run=""
+for _ in $(seq 60); do
+    run=$(gh run list -R "$repo" -w release.yml -e push -b "$tag" -L 1 --json databaseId -q '.[0].databaseId')
+    [[ -n "$run" ]] && break
+    sleep 5
 done
-echo "built:"; ls -l "$out"
+[[ -n "$run" ]] || { echo "no release.yml run for $tag after 5 minutes" >&2; exit 1; }
+if ! gh run watch "$run" -R "$repo" --exit-status --interval 30 >/dev/null; then
+    echo "the release build failed: https://github.com/$repo/actions/runs/$run" >&2
+    echo "the tag is pushed: fix main, then 'git push origin :refs/tags/$tag && git tag -d $tag'," >&2
+    echo "delete the draft release if one was made, and run this again" >&2
+    exit 1
+fi
 
-git push -q origin "$tag"
-trap - ERR
-gh release create "$tag" --repo "$repo" --title "TFT Panel $tag" --notes "$notes" "${assets[@]}"
+rm -rf "dist/$tag"
+gh run download "$run" -R "$repo" -n release-files -D dist
+n=$(gh release view "$tag" -R "$repo" --json assets -q '.assets | length')
+[[ "$n" == 9 ]] || { echo "the draft release has $n assets, not 9" >&2; exit 1; }
+echo "draft $tag built by CI, files in dist/$tag/"
 
-# Website (docs + browser installer) on gh-pages: tools/site.sh with this release's firmware.
-tools/site.sh "$fw"
+if [[ "$mode" == draft ]]; then
+    echo "test an image (docs/RELEASING.md, upload page), then: $0 --publish $tag \"$notes\""
+    exit 0
+fi
+
+gh release edit "$tag" -R "$repo" --notes "$notes" --draft=false --latest >/dev/null
+tools/site.sh "dist/$tag/site-fw"
 echo "released $tag: https://github.com/$repo/releases/tag/$tag"

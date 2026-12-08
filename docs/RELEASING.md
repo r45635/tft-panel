@@ -5,21 +5,28 @@ release, plus the web installer on GitHub Pages. Panels in the field update from
 GitHub release, so publishing one ships it to everyone: test it on a panel first.
 
 ```bash
-tools/release.sh v0.2.0 "What changed, for users"
+tools/release.sh v0.2.0 "What changed, for users"            # all the way
+tools/release.sh --draft v0.2.0 "What changed, for users"    # stop at the draft, test an image
+tools/release.sh --publish v0.2.0 "What changed, for users"  # then publish that draft
 ```
 
-The script refuses a dirty tree, a branch other than `main`, an unpushed `main` or an existing
-tag. It then:
+The firmware is built by CI, not on the Mac. The script refuses a dirty tree, a branch other than
+`main`, an unpushed `main` or an existing tag. It then:
 
-1. tags, builds each board's environment, and checks that the built version is exactly the tag;
-2. writes `dist/<tag>/`, per board, with `<base>` = the board's `BOARD_ASSET`: `tft-panel` for
+1. tags `main` and pushes the tag. `.github/workflows/release.yml` builds each board with
+   `tools/build-release.sh`, checks that the built version is exactly the tag, and makes a
+   **draft** release with the nine assets. A draft is invisible to the panels: they install the
+   latest *published* release;
+2. waits for that run and downloads its files into `dist/<tag>/`, per board, with `<base>` = the
+   board's `BOARD_ASSET`: `tft-panel` for
    the CrowPanel (the first board kept the plain name, which its panels already look for),
    `tft-panel-waveshare-p4-7b` for the Waveshare, `tft-panel-p4-s070-wba` for the VIEWE:
    - `<base>-<tag>.bin` — app image, what the panels install over the air;
    - `<base>-<tag>.sha256` — `<hex>  <file>`; the panel compares it before committing the image;
    - `<base>-<tag>-factory.bin` — bootloader + partition table + app (PlatformIO's
      `firmware.factory.bin`), for a manual flash at the bootloader offset (0x0 on the S3, 0x2000 on the P4);
-3. pushes the tag and creates the GitHub release with these assets;
+3. publishes the draft with the notes (`--draft` stops before this: upload
+   `dist/<tag>/<base>-<tag>.bin` to a panel through its upload page first, below);
 4. publishes the website with `tools/site.sh` (landing page, user guide rendered from
    `docs/USER_GUIDE.md`, installer page): an orphan `gh-pages` commit with the HTML,
    one `manifest-<env>.json` **per board** and, per board, its bootloader, partition table,
@@ -35,8 +42,15 @@ at 115200 baud, which the CrowPanel's CH340 handles (921600 fails on that board)
 the first that knows the ESP32-P4.
 
 Building both environments one after the other makes pioarduino redo the CrowPanel's framework
-rebuild (its `custom_sdkconfig`), and that first pass can fail on a missing `.sconsign` file: the
-script retries once, and copies each board's files right after its build.
+rebuild (its `custom_sdkconfig`), and that first pass can fail on a missing `.sconsign` file:
+`tools/build-release.sh` retries once, and copies each board's files right after its build.
+
+If the CI build fails, the tag is already pushed: fix `main`, delete the tag
+(`git push origin :refs/tags/vX.Y.Z && git tag -d vX.Y.Z`) and any draft, and run it again.
+Without CI, `tools/build-release.sh vX.Y.Z` builds the same files on the Mac (after `git tag`);
+`gh release create` and `tools/site.sh dist/vX.Y.Z/site-fw` finish by hand.
+Run by hand from the Actions tab, `release.yml` is a dry run: the release files of a branch as an
+artifact, nothing published.
 
 ## What a panel does with it
 
@@ -74,5 +88,5 @@ check: always test a release this way before announcing it).
 
 - The partition tables (`partitions.csv`, `partitions_p4.csv`) are final: an OTA cannot change them.
 - No credentials, companion address or lyrics in a release (settings live in NVS only).
-- Build on the Mac with the pinned toolchain. CI is not set up yet: the pioarduino hybrid build
-  needs the platform-reinstall workaround described in `CLAUDE.md`.
+- Releases are built by CI with the same pinned platform and PlatformIO 6.2.0 (not 6.2.0.post1,
+  which makes pioarduino uninstall itself: `CLAUDE.md`). The Mac builds for testing only.
