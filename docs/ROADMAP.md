@@ -513,6 +513,18 @@ framework-wide, an allocation failure would abort silently), newlib nano printf 
 *-23.5 dB*), a new partition table (one slot could gain 64 KB at most, and every panel would
 need a USB flash).
 
+### CI that checks what a reviewer would (2026-12-08)
+
+`.github/workflows/build.yml` built the three boards and nothing else. It now runs three jobs side
+by side: the host tests (`pio test -e native` and the three tool tests), the simulator at both sizes
+drawing every showcase screen (the PNGs are a run artifact for 14 days: showcase data only), and
+the three boards. Each `firmware.bin` is measured against the app slot of its partition table
+(`tools/ci_sizes.py`, host-tested); the run summary shows the table and, on a pull request, the
+change against the last green build of `main`. It fails when an image no longer fits its slot and
+warns when the CrowPanel has under 64 KB left. PlatformIO is pinned to 6.2.0 (`--upgrade` could
+have pulled the 6.2.0.post1 that uninstalls the platform). A new push to a pull request cancels the
+run of the previous one.
+
 ### Batch 1, tooling and tests: PR #3, merged 2026-11-18
 
 The first batch arrived as its own pull request: host tests, an SDL simulator of the real
@@ -672,7 +684,7 @@ panel had a track again, so the exact trigger that evening is not proven).
   French (UI + setup portal), then mostly translation. Latin Extended-A already covers FR, DE, ES,
   IT, PT, NL, PL, CS, SV… Greek / Cyrillic: +30–50 KB (two font weights), which would also make
   lyrics in those scripts readable (boxes today). CJK: too big for flash, needs the microSD.
-- Smaller ideas: a quick small cover before the big one, a French user guide / site, release CI.
+- Smaller ideas: a quick small cover before the big one, a French user guide / site, release builds in CI.
 
 ## Phase 3 — polish
 
