@@ -24,6 +24,9 @@ tools/flashmap.py [env]                              # where the image's flash g
                                                      # (link map + ELF, self-checking; the CrowPanel is the
                                                      #  board that decides what this firmware can still grow)
 python3 -I tools/test_flashmap.py                    # host test of that tool (no build, no toolchain)
+python3 -I tools/test_ci_sizes.py                    # host test of tools/ci_sizes.py, the CI's image-size table
+                                                     # (.github/workflows/build.yml: host tests, every simulator screen,
+                                                     #  three boards; a PR's summary shows each image vs main's)
 pio run                                              # CrowPanel build (first build ~6 min + framework rebuild ~2 min, then ~30 s)
 pio run -t upload --upload-port /dev/cu.usbserial-*  # CrowPanel flash; 921600 fails on this board, 460800 works
 pio run -e waveshare-p4-7b -t upload --upload-port /dev/cu.usbmodem*   # Waveshare P4 (native USB, 921600 fine)
