@@ -24,9 +24,13 @@ tools/flashmap.py [env]                              # where the image's flash g
                                                      # (link map + ELF, self-checking; the CrowPanel is the
                                                      #  board that decides what this firmware can still grow)
 python3 -I tools/test_flashmap.py                    # host test of that tool (no build, no toolchain)
-python3 -I tools/test_ci_sizes.py                    # host test of tools/ci_sizes.py, the CI's image-size table
+python3 -I tools/test_ci_sizes.py                    # host tests of the CI's image-size table and screen comparison
+uv run --with pillow==11.0.0 python -I tools/test_ci_screens.py
                                                      # (.github/workflows/build.yml: host tests, every simulator screen,
-                                                     #  three boards; a PR's summary shows each image vs main's)
+                                                     #  three boards; a PR's summary shows each image and each changed
+                                                     #  simulator screen against main's)
+tools/release.sh [--draft|--publish] vX.Y.Z "notes"  # tag; CI builds a draft release (release.yml); publish + site
+tools/build-release.sh vX.Y.Z                        # the same release files on this Mac (dist/<tag>/), publishes nothing
 pio run                                              # CrowPanel build (first build ~6 min + framework rebuild ~2 min, then ~30 s)
 pio run -t upload --upload-port /dev/cu.usbserial-*  # CrowPanel flash; 921600 fails on this board, 460800 works
 pio run -e waveshare-p4-7b -t upload --upload-port /dev/cu.usbmodem*   # Waveshare P4 (native USB, 921600 fine)
@@ -58,7 +62,7 @@ a real one, though.
 image built a minute earlier is simply gone — and `curl -F firmware=@…` then uploads 0 bytes and says
 nothing useful. Copy the `.bin` somewhere else before building another environment.
 🪤 Building `crowpanel7` after `waveshare-p4-7b` redoes the CrowPanel's framework rebuild (~2 min) and
-that first run can fail on a missing `.sconsign312.tmp`: run it again (release.sh retries).
+that first run can fail on a missing `.sconsign312.tmp`: run it again (build-release.sh retries).
 Changing `PLATFORMIO_BUILD_FLAGS` rebuilds the whole framework (~3 min).
 `custom_sdkconfig` (64-byte cache lines) makes pioarduino rebuild the IDF libraries into the
 **global** `~/.platformio/packages/framework-arduinoespressif32-libs`. 🪤 With pioarduino 55.03.312-1 its

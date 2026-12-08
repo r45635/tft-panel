@@ -249,7 +249,7 @@ Pin map in code: [`src/board/pins_waveshare_p4_7b.h`](../src/board/pins_waveshar
 - ESP Web Tools learned the ESP32-P4 in 10.4.0; 10.2 does not list it.
 - Building this environment and `crowpanel7` one after the other makes pioarduino redo the
   CrowPanel's framework rebuild (~2 min), whose first pass can fail on a missing `.sconsign` file;
-  run it again. `tools/release.sh` does.
+  run it again. `tools/build-release.sh` does.
 
 ## Power use (not measured)
 

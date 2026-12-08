@@ -524,6 +524,17 @@ change against the last green build of `main`. It fails when an image no longer 
 warns when the CrowPanel has under 64 KB left. PlatformIO is pinned to 6.2.0 (`--upgrade` could
 have pulled the 6.2.0.post1 that uninstalls the platform). A new push to a pull request cancels the
 run of the previous one.
+- [x] Same day: a pull request's simulator pictures are compared with main's, pixel for pixel
+      (the simulator draws byte-identical pictures run after run); the summary lists what changed
+      and the `simulator-changes` artifact shows before | after | changed pixels in magenta
+      (`tools/ci_screens.py`, host-tested). Informative, never fails the build.
+- [x] Same day: releases are built by CI. `tools/release.sh` tags; `release.yml` builds the three
+      boards (`tools/build-release.sh`, shared with the Mac) into a **draft** release, invisible to
+      the panels; the script then publishes it and the website. `--draft` stops before publishing
+      so the CI-built image can be uploaded to a panel first.
+- [ ] The first CI-built release: `--draft`, its image on a panel through the upload page, then
+      `--publish`.
+- [x] `main` requires the three CI jobs (tests, simulator, firmware) before a pull request merges.
 
 ### Batch 1, tooling and tests: PR #3, merged 2026-11-18
 

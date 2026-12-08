@@ -1,0 +1,72 @@
+# Builds a release on a vX.Y.Z tag pushed by tools/release.sh and leaves it as a DRAFT: the panels
+# install the latest *published* release, so publishing stays a deliberate step on the Mac
+# (tools/release.sh publishes the draft once this run is green). See docs/RELEASING.md.
+# Run by hand (workflow_dispatch) it is a dry run: the release files of the chosen branch, as an
+# artifact, nothing published.
+name: release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: write        # the draft release and its assets
+
+env:
+  PLATFORMIO_VERSION: '6.2.0'   # as build.yml; 🪤 not 6.2.0.post1 (CLAUDE.md)
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0      # git describe needs the tags: the built version must be the tag
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # The same cache as build.yml: a tag run reads main's.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio/.cache
+            ~/.platformio/packages
+            ~/.platformio/platforms
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+          restore-keys: pio-${{ runner.os }}-
+
+      - run: pip install "platformio==$PLATFORMIO_VERSION"
+
+      - name: Version
+        id: v
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then tag="$GITHUB_REF_NAME"
+          else tag=$(git describe --tags --always --dirty); fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Building $tag"
+
+      - name: Build the release files
+        env:
+          TAG: ${{ steps.v.outputs.tag }}
+        run: tools/build-release.sh "$TAG"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: dist/
+          retention-days: 30
+
+      - name: Draft release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          gh release create "$TAG" --draft --verify-tag --title "TFT Panel $TAG" \
+            --notes "Built by CI from $GITHUB_SHA. tools/release.sh writes the notes when it publishes." \
+            dist/"$TAG"/*.bin dist/"$TAG"/*.sha256
+          echo "Draft **$TAG** made with $(ls dist/"$TAG"/*.bin dist/"$TAG"/*.sha256 | wc -l) assets." >> "$GITHUB_STEP_SUMMARY"

@@ -2,7 +2,8 @@
 # cannot check from the README — and shows a reviewer what a pull request costs.
 #   tests      the host tests (`pio test -e native`): the pure logic, in seconds
 #   simulator  both simulator sizes build and draw every showcase screen (PNGs as an artifact:
-#              showcase data only, so they can be looked at and shared freely)
+#              showcase data only, so they can be looked at and shared freely); a pull request's
+#              pictures are compared with main's, pixel for pixel, the changed ones shown
 #   firmware   all three boards, because a change that breaks only the P4 display layer is
 #              invisible on the ESP32-S3; each image is measured against its OTA slot, and a pull
 #              request is compared with the last green build of main
@@ -46,13 +47,14 @@ jobs:
             ~/.platformio/platforms
           key: pio-native-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
           restore-keys: pio-native-${{ runner.os }}-
-      - run: pip install "platformio==$PLATFORMIO_VERSION"
+      - run: pip install "platformio==$PLATFORMIO_VERSION" pillow==11.0.0
       - run: pio test -e native
       - name: Host test of the tools
         run: |
           python3 -I tools/test_backup_firmware.py
           python3 -I tools/test_flashmap.py
           python3 -I tools/test_ci_sizes.py
+          python3 -I tools/test_ci_screens.py
 
   simulator:
     runs-on: ubuntu-latest
@@ -71,7 +73,7 @@ jobs:
           key: pio-sim-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
           restore-keys: pio-sim-${{ runner.os }}-
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libsdl2-dev zlib1g-dev
-      - run: pip install "platformio==$PLATFORMIO_VERSION"
+      - run: pip install "platformio==$PLATFORMIO_VERSION" pillow==11.0.0
       # Every screen `show` knows (sim/README.md): an unknown name fails the run, so a screen
       # renamed in the firmware but not here shows up as a red build, not a missing picture.
       - name: Draw every screen at both sizes
@@ -82,7 +84,31 @@ jobs:
         with:
           name: simulator-screens
           path: sim-shots/
+          retention-days: 90     # main's are what pull requests compare with
+
+      - name: Fetch main's screens
+        if: github.event_name == 'pull_request'
+        continue-on-error: true      # none yet: the summary says so
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list -R "$GITHUB_REPOSITORY" -w build.yml -b main -e push -s success -L 1 \
+                --json databaseId -q '.[0].databaseId')
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n simulator-screens -D base-shots
+
+      # The simulator draws a screen byte for byte the same from run to run (checked 2026-12-08),
+      # so every difference is the pull request's. Informative: it never fails the build.
+      - name: Compare with main
+        if: github.event_name == 'pull_request'
+        run: python3 -I tools/ci_screens.py sim-shots base-shots sim-changes
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: simulator-changes
+          path: sim-changes/
           retention-days: 14
+          if-no-files-found: ignore
 
   firmware:
     runs-on: ubuntu-latest
