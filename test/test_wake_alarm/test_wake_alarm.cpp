@@ -46,9 +46,9 @@ void test_a_few_minutes_late_still_rings_not_later() {
     TEST_ASSERT_FALSE(b.due(at(100, 1, 7, 35), true, 7 * 60 + 30, EVERY_DAY));
 }
 
-void test_the_volume_rises_from_low_to_the_usual_level() {
-    TEST_ASSERT_FLOAT_WITHIN(0.001f, START_LEVEL, rampLevel(0));
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, START_LEVEL + (1 - START_LEVEL) / 2, rampLevel(RAMP_MS / 2));
+void test_the_volume_rises_from_silence_to_the_wake_level() {
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, rampLevel(0));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.5f, rampLevel(RAMP_MS / 2));
     TEST_ASSERT_EQUAL_FLOAT(1.0f, rampLevel(RAMP_MS));
     TEST_ASSERT_EQUAL_FLOAT(1.0f, rampLevel(RAMP_MS * 3));
 }
@@ -118,12 +118,33 @@ void test_once_is_saved_as_once() {
     TEST_ASSERT_EQUAL_UINT8(WEEKENDS, savedDays(WEEKENDS));
 }
 
+void test_the_wake_levels_are_kept_and_replaced() {
+    String blob = withLevel("", "out-a", 42);
+    blob = withLevel(blob, "out-b", -23.5f);
+    TEST_ASSERT_EQUAL_STRING("out-a\t42.00\nout-b\t-23.50\n", blob.c_str());
+    blob = withLevel(blob, "out-a", 30);   // a hand on the volume: replaced, not added
+    std::vector<Level> l = parseLevels(blob);
+    TEST_ASSERT_EQUAL(2, (int)l.size());
+    TEST_ASSERT_EQUAL_FLOAT(30.0f, l[0].value);
+    TEST_ASSERT_EQUAL_FLOAT(-23.5f, l[1].value);
+    TEST_ASSERT_EQUAL(0, (int)parseLevels("").size());
+    TEST_ASSERT_EQUAL(0, (int)parseLevels("broken").size());
+}
+
+void test_the_rise_climbs_to_the_wake_level_not_the_volume_left() {
+    std::vector<Level> saved = parseLevels("out-a\t30.00\n");
+    TEST_ASSERT_EQUAL_FLOAT(30.0f, targetLevel(saved, "out-a", 80));   // turned up last night
+    TEST_ASSERT_EQUAL_FLOAT(55.0f, targetLevel(saved, "out-b", 55));   // first wake-up: the volume it has
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_it_rings_once_at_its_minute_on_its_days);
     RUN_TEST(test_not_on_other_days_off_or_without_a_clock);
     RUN_TEST(test_a_few_minutes_late_still_rings_not_later);
-    RUN_TEST(test_the_volume_rises_from_low_to_the_usual_level);
+    RUN_TEST(test_the_volume_rises_from_silence_to_the_wake_level);
+    RUN_TEST(test_the_wake_levels_are_kept_and_replaced);
+    RUN_TEST(test_the_rise_climbs_to_the_wake_level_not_the_volume_left);
     RUN_TEST(test_the_days_read_as_words);
     RUN_TEST(test_the_zone_is_found_by_id_then_by_name_after_a_regroup);
     RUN_TEST(test_the_time_to_the_next_ring_and_the_sunrise_before_it);

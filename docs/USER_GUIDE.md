@@ -232,14 +232,18 @@ play/pause, next, volume − / +, settings.
   (left of the sleep timer's ring); a tap on them opens the page. *Skip the next one* lets a day off go by without turning it off.
   **Music** names what to wake up to (a playlist, an album, an artist or a track, typed once): at
   that time the panel searches the library for it and plays it, or plays what the zone had when
-  nothing is found or nothing is named. The panel follows that zone, the music starting low and
-  rising to its usual level over 2 minutes; if the zone already plays, it is left alone. A zone
+  nothing is found or nothing is named. The panel follows that zone, the music starting from silence and
+  rising to the **wake level** over a minute; if the zone already plays, it is left alone. The wake
+  level is remembered per speaker: the first wake-up takes the volume it finds, and **touching the
+  volume** during the rise or in the 2 minutes after it makes that the level of the mornings to
+  come, whatever the volume was left at the night before (console `wake level`, `wake level
+  reset`). A zone
   with a hi-fi in standby is **switched on first** (player, then amplifier), and the music starts
   about 10 seconds later, once the amplifier is up. During
   the 10 minutes before, the screen comes out of the night like a **sunrise**: warm, from black to
   its usual brightness, on the clock. A *Good morning* banner
   offers **Stop** (pause, and the usual volume back for the next play) and *Let it play*. Pausing
-  it, or touching the volume, also ends the rise. Afterwards the panel follows the zone it followed
+  it during the rise also ends it, the usual volume back. Afterwards the panel follows the zone it followed
   before. The idle clock shows *wake-up 7:30* when it rings within a day. It needs the clock set.
 
   ![Wake-up](images/wake-up.png)

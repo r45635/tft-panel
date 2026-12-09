@@ -1,5 +1,5 @@
-// The wake-up: at a chosen time on chosen days the followed zone plays, its volume starting low
-// and rising to where it was over a couple of minutes. Pure (no clock, no network): the net task
+// The wake-up: at a chosen time on chosen days the followed zone plays, its volume rising from
+// silence to the wake level over a minute. Pure (no clock, no network): the net task
 // feeds it the local time and asks for the volume level. Host-tested in test/test_wake_alarm.
 #pragma once
 
@@ -8,11 +8,13 @@
 #include <cstdint>
 #include <cstring>
 #include <ctime>
+#include <vector>
 
 namespace net::wake {
 
-constexpr uint32_t RAMP_MS = 120000;       // the volume rises over 2 min
-constexpr float START_LEVEL = 0.15f;       // from 15 % of the way between the floor and the usual level
+constexpr uint32_t RAMP_MS = 60000;        // the volume rises over 1 min
+constexpr float START_LEVEL = 0;           // from the floor: the volume before it is not known
+constexpr uint32_t WATCH_MS = 120000;      // a hand on the volume this long after the rise still sets the wake level
 constexpr int LATE_MIN = 5;                // a panel busy reconnecting at the minute still rings within 5 min
 constexpr uint32_t SUNRISE_MS = 600000;    // the screen lights up over the 10 min before it rings
 constexpr uint8_t EVERY_DAY = 0x7F, WEEKDAYS = 0x3E, WEEKENDS = 0x41;   // bit n = tm_wday n (0 = Sunday)
@@ -60,10 +62,57 @@ inline float sunrise(int32_t msToRing) {
     return 1 - (float)msToRing / SUNRISE_MS;
 }
 
-// The volume while it rises: a share of each output's usual level (1 = the usual level).
+// The volume while it rises: a share of each output's wake level (1 = the wake level).
 inline float rampLevel(uint32_t elapsedMs) {
     if (elapsedMs >= RAMP_MS) return 1;
     return START_LEVEL + (1 - START_LEVEL) * (float)elapsedMs / RAMP_MS;
+}
+
+// The wake level of each output, remembered across mornings (settings::wakeLevels): the volume at
+// the ring is whatever was left the night before, so the rise climbs to this, not to that. Lines
+// "output_id\tvalue\n"; a hand on the volume during the rise, or just after, replaces one.
+struct Level {
+    String id;
+    float value;
+};
+
+inline std::vector<Level> parseLevels(const String &blob) {
+    std::vector<Level> out;
+    int at = 0;
+    while (at < (int)blob.length()) {
+        int tab = blob.indexOf('\t', at), nl = blob.indexOf('\n', at);
+        if (tab < 0 || nl < 0 || tab > nl) break;
+        if (tab > at) out.push_back({blob.substring(at, tab), blob.substring(tab + 1, nl).toFloat()});
+        at = nl + 1;
+    }
+    return out;
+}
+
+inline String formatLevels(const std::vector<Level> &levels) {
+    String blob;
+    for (const Level &l : levels) blob += l.id + "\t" + String(l.value, 2) + "\n";
+    return blob;
+}
+
+// The blob with `id` at `value` (replaced, or added at the end).
+inline String withLevel(const String &blob, const String &id, float value) {
+    std::vector<Level> levels = parseLevels(blob);
+    bool found = false;
+    for (Level &l : levels)
+        if (l.id == id) {
+            l.value = value;
+            found = true;
+        }
+    if (!found) levels.push_back({id, value});
+    return formatLevels(levels);
+}
+
+// Where the rise climbs to: the remembered wake level, else (an output's first wake-up) its
+// current volume.
+inline float targetLevel(const std::vector<Level> &saved, const String &id, float current) {
+    for (const Level &l : saved)
+        if (l.id == id) return l.value;
+    return current;
 }
 
 // The zone to wake in: the one with the saved id; else, as a group change renames zones (a new id,

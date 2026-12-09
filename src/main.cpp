@@ -168,7 +168,7 @@ void help() {
     Serial.println("[cmd] status | portal | wifi <ssid> [password] | forget-wifi | companion <http://host:port>|auto");
     Serial.println("[cmd] source auto|companion|direct | server <host:port>|auto | lyrics auto|<url>|none | lyrics-token <t>|none | forget-pairing");
     Serial.println("[cmd] weather <town>|none | news <rss url>|none");
-    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|again|dark on|off|hifi on|off|off | zones | hifi [scan|link <zone> = <player>|unlink <zone>|on|off <zone>] | wake HH:MM [once|daily|weekdays|weekends]|on|off|skip|unskip|music <name>|none|now|stop | night <hour>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
+    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|again|dark on|off|hifi on|off|off | zones | hifi [scan|link <zone> = <player>|unlink <zone>|on|off <zone>] | wake HH:MM [once|daily|weekdays|weekends]|on|off|skip|unskip|music <name>|none|now|stop|level [reset] | night <hour>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
 }
 
 // The zone called `name` (as `zones` lists it, case and spaces aside), or null.
@@ -364,6 +364,22 @@ void handleCommand(String line) {
     } else if (cmd == "timer" && (arg == "dark on" || arg == "dark off")) {   // the "no light" preference
         settings::setTimerDark(arg == "dark on");
         Serial.printf("[cmd] timer: no light %s\n", settings::timerDark() ? "on" : "off");
+    } else if (cmd == "wake" && (arg == "level" || arg == "level reset")) {   // the remembered wake levels
+        if (arg == "level reset") settings::setWakeLevels("");
+        net::Snapshot s = net::snapshot();
+        std::vector<net::wake::Level> levels = net::wake::parseLevels(settings::wakeLevels());
+        if (levels.empty()) Serial.println("[cmd] no wake level yet: the next wake-up rises to the volume it finds");
+        for (const net::wake::Level &l : levels) {
+            String name = l.id;   // the output's name when the panel sees it, else its zone's
+            bool named = false;
+            for (const net::OutputInfo &o : s.outputs)
+                if (o.id == l.id) { name = o.name; named = true; }
+            if (!named && s.zones)
+                for (const net::ZoneInfo &z : *s.zones)
+                    for (const String &id : z.outputIds)
+                        if (id == l.id) name = z.name;
+            Serial.printf("[cmd] wake level \"%s\": %.1f\n", name.c_str(), l.value);
+        }
     } else if (cmd == "wake") {   // wake HH:MM [once|daily|weekdays|weekends] | on | off | skip | unskip | now | stop
         uint8_t days = settings::wakeDays();
         String when = arg;

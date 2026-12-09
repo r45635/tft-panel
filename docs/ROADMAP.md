@@ -537,6 +537,14 @@ with the amplifier's type and control read from `GetExternalDeviceProfile` (here
       DNP had no power button there until the next scan, 10 min later. Scans now merge into what
       was heard before (a player is forgotten after 3 scans in a row miss it), wait 3 s instead
       of 2, and a second one runs a minute after the first. VIEWE: 5 heard at +5 s and at +65 s.
+- [x] Wake-up volume (2026-12-09): the volume at the ring is whatever was left the night before (or
+      what a player switched on comes back at), so the rise no longer climbs to it. It starts at
+      the floor and climbs over 1 min (was 15 % over 2 min) to a **wake level** remembered per
+      output (NVS `wake_levels`; the first wake-up takes the volume found); a hand on the volume
+      during the rise or the 2 min after it sets that level. Stop and a pause during the rise
+      still put the usual level back. `wake level [reset]`; `wake_alarm.h` helpers, 2 host tests.
+      Flash: **+3,568 B** on the CrowPanel (1,840,416 -> 1,843,984 B).
+- [ ] Wake level on hardware: `docs/HARDWARE_TEST.md` *Sleep timer* step 11.
 - [ ] `docs/HARDWARE_TEST.md` *Hi-fi power* steps 4-6 (the button, sleep timer end, wake-up).
 - [ ] `docs/images/zones.png` and `sleep-timer.png` from the next release's showcase (the
       simulator already draws the power buttons and the new row).

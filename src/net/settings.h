@@ -113,6 +113,9 @@ void setWakeMusic(const String &name);
 String wakeMusic();
 void setWakeSkip(bool skip);
 bool wakeSkip();
+// The level the wake-up's rise climbs to, per output (src/net/wake_alarm.h formatLevels()).
+void setWakeLevels(const String &blob);
+String wakeLevels();
 String sleepLevels();
 void setWarmth(uint8_t percent);
 uint8_t warmth();
