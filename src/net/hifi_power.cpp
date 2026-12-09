@@ -19,7 +19,12 @@ namespace {
 struct Player {
     String name, ip;
     int8_t power = -1;
+    uint8_t missed = 0;   // scans in a row that did not hear it
 };
+// A scan does not always hear everyone: right after Wi-Fi comes up, the first one heard 2 of 5
+// players (CrowPanel, 2026-12-08). A player is kept until this many scans in a row miss it.
+constexpr uint8_t FORGET_AFTER_MISSES = 3;
+constexpr uint32_t SECOND_SCAN_MS = 60 * 1000UL, RESCAN_MS = 10 * 60 * 1000UL;
 
 struct Request {
     enum Kind : uint8_t { Power, Watch, Scan } kind;
@@ -30,8 +35,9 @@ struct Request {
 // Created before app_main (static init): the UI may queue a request before the net task runs.
 QueueHandle_t g_requests = xQueueCreate(8, sizeof(Request));
 std::vector<Player> g_players;
-uint32_t g_scannedAt = 0, g_polledAt = 0, g_watchUntil = 0;
-bool g_scanned = false, g_watching = false, g_scanWanted = false;
+uint32_t g_scannedAt = 0, g_polledAt = 0;
+uint8_t g_scans = 0;   // how many scans since boot (the second one comes sooner)
+bool g_watching = false, g_scanWanted = false;
 
 // Steps waiting for their time: the amplifier after the player, a sleep timer's switch-off.
 struct Step {
@@ -47,31 +53,42 @@ void publish() {
     internal::publishHifi(std::move(list));
 }
 
-// The HEOS players announced on the network (_heos-audio._tcp): name and IPv4.
+// The HEOS players announced on the network (_heos-audio._tcp): name and IPv4. Merged into what
+// earlier scans heard: a player heard again gets its current address; one missed stays a while.
 void scan() {
     g_scannedAt = millis();
-    g_scanned = true;
+    if (g_scans < 255) g_scans++;
     if (WiFi.status() != WL_CONNECTED) return;
     internal::ensureMdns();
     mdns_result_t *results = nullptr;
-    if (mdns_query_ptr("_heos-audio", "_tcp", 2000, 16, &results) != ESP_OK) return;
-    std::vector<Player> found;
+    if (mdns_query_ptr("_heos-audio", "_tcp", 3000, 16, &results) != ESP_OK) return;
+    std::vector<bool> heard(g_players.size(), false);
+    unsigned now = 0;
     for (mdns_result_t *r = results; r; r = r->next) {
         if (!r->instance_name) continue;
         for (mdns_ip_addr_t *a = r->addr; a; a = a->next) {
             if (a->addr.type != MDNS_IP_PROTOCOL_V4 || !a->addr.u_addr.ip4.addr) continue;
-            Player p{r->instance_name, IPAddress(a->addr.u_addr.ip4.addr).toString(), -1};
-            for (const Player &old : g_players)
-                if (old.name == p.name) p.power = old.power;
-            bool dup = false;
-            for (const Player &f : found) dup = dup || f.name == p.name;
-            if (!dup) found.push_back(p);
+            String name = r->instance_name, ip = IPAddress(a->addr.u_addr.ip4.addr).toString();
+            size_t i = 0;
+            while (i < g_players.size() && g_players[i].name != name) i++;
+            if (i == g_players.size()) {
+                g_players.push_back({name, ip, -1, 0});
+                heard.push_back(false);
+            }
+            if (!heard[i]) now++;
+            heard[i] = true;
+            g_players[i].ip = ip;
+            g_players[i].missed = 0;
             break;
         }
     }
     if (results) mdns_query_results_free(results);
-    Serial.printf("[hifi] %u player(s) on the network\n", (unsigned)found.size());
-    g_players = std::move(found);
+    for (size_t i = g_players.size(); i-- > 0;)
+        if (!heard[i] && ++g_players[i].missed >= FORGET_AFTER_MISSES) {
+            Serial.printf("[hifi] %s gone from the network\n", g_players[i].name.c_str());
+            g_players.erase(g_players.begin() + i);
+        }
+    Serial.printf("[hifi] %u player(s) heard, %u known\n", now, (unsigned)g_players.size());
     publish();
 }
 
@@ -155,7 +172,7 @@ void runRequest(const Request &r) {
         case Request::Watch:
             g_watching = r.on;
             if (r.on) g_polledAt = 0;
-            if (r.on && !g_scanned) g_scanWanted = true;
+            if (r.on && !g_scans) g_scanWanted = true;
             break;
         case Request::Scan:
             g_scanWanted = true;
@@ -190,9 +207,10 @@ void tick(uint32_t now) {
     Request r;
     while (xQueueReceive(g_requests, &r, 0) == pdTRUE) runRequest(r);
     if (WiFi.status() != WL_CONNECTED) return;
-    // Who is on the network: once Wi-Fi is up (a zone may match a player by name), when asked,
-    // and every 10 minutes after that (a player's address can change).
-    if (g_scanWanted || !g_scanned || now - g_scannedAt > 10 * 60 * 1000UL) {
+    // Who is on the network: once Wi-Fi is up (a zone may match a player by name), again a minute
+    // later (the first scan, so soon after joining, misses some), when asked, and every 10 minutes
+    // after that (a player's address can change).
+    if (g_scanWanted || !g_scans || now - g_scannedAt > (g_scans == 1 ? SECOND_SCAN_MS : RESCAN_MS)) {
         g_scanWanted = false;
         scan();
     }
