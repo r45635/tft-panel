@@ -311,6 +311,27 @@ timer simply ends at its time).
 5. Wake-up off, open its page and turn the hour roller (or tap a day): the switch turns on, the top
    line says when it rings, the bell appears. Opening the page alone changes nothing.
 
+### Hi-fi power (2026-12-08)
+
+A HEOS player (Denon or Marantz network player) with an amplifier wired to its IR control (or
+trigger) connector, its zone in the music server; nobody minding the system going off and on.
+Checked on the VIEWE with a DNP-2000NE and a PMA-1700NE on its IR cable (2026-12-08): steps 1-3.
+
+1. `hifi scan`, then `hifi`: every HEOS player on the network is listed; `zones` shows *hi-fi:*
+   on the zones matched by name or linked.
+2. The panel's own page: a *Hi-fi power* select per zone; pick the player for a zone named
+   otherwise and save: `zones` shows the link.
+3. `hifi off <zone>`: `[hifi] … amplifier off`, then `… off`; the amplifier goes to standby with
+   the player. `hifi on <zone>`: the player, then 4 s later the amplifier.
+4. The zone list: a power button on that zone's row, green while on, grey in standby (within ~4 s
+   of a change made elsewhere, e.g. in the HEOS app); a tap switches the system, and pauses the
+   zone first when it is the followed one and plays.
+5. Sleep timer page on that zone: *Then turn the hi-fi off* shows (and not on a zone without a
+   hi-fi); on, a 5-minute timer: the music pauses, the volumes come back, then
+   `[sleep] … go off in 7 s` and the system goes off. Press play in those seconds: `stays on`.
+6. Wake-up in 2 minutes on that zone with the system in standby: `[wake] … switched on: the music
+   in 10 s`; the amplifier is on before the first note, then the usual rise.
+
 ### Flash headroom
 
 **LVGL cut to what the panel draws** — any board; the simulator already proved every screen

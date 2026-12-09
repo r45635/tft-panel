@@ -153,6 +153,10 @@ net::Snapshot make(int32_t positionMs) {
 #endif
     s.zones = zones;
     s.zonesSerial = 1;
+    // Two HEOS players named like their zones (src/net/hifi.h guesses the match): the zone list
+    // shows a power button on those rows, the sleep timer page its "turn the hi-fi off" row.
+    s.hifi = {{"Living Room", 1}, {"Garden", 0}};
+    s.hifiSerial = 1;
 #if BOARD_HAS_QUEUE || BOARD_HAS_GROUPING
     s.canQueueAndGroup = true;
 #endif

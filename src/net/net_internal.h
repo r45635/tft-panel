@@ -78,6 +78,9 @@ void commandFailed(const String &what, const HttpResult &r);
 void publishLibrary(std::shared_ptr<const LibraryPage> page);
 void publishQueue(std::shared_ptr<const QueuePage> page);
 
+// --- Hi-fi power ---
+void publishHifi(std::vector<HifiDevice> players);
+
 // --- Idle clock extras ---
 void publishWeather(const weather::Now &w);
 void publishNews(const String &headlines, const String &problem = String());

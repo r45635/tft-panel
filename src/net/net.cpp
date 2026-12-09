@@ -31,6 +31,8 @@
 #include "source_companion.h"
 #include "source_roon.h"
 #include "news.h"
+#include "hifi.h"
+#include "hifi_power.h"
 #include "weather.h"
 
 namespace net {
@@ -676,6 +678,13 @@ void publishWeather(const weather::Now &w) {
     });
 }
 
+void publishHifi(std::vector<HifiDevice> players) {
+    update([&](Snapshot &s) {
+        s.hifi = std::move(players);
+        s.hifiSerial++;
+    });
+}
+
 void publishNews(const String &headlines, const String &problem) {
     update([&](Snapshot &s) {
         s.news = headlines;
@@ -863,6 +872,19 @@ uint32_t g_wakeAskedAt = 0;       // waiting for the wake-up's zone to be the fo
 uint32_t g_wakeStopAt = 0;        // "Stop" paused it: the levels go back a moment later
 String g_wakeTarget, g_wakePrevPin;
 bool g_wakeRestorePin = false;    // the wake-up moved the pin: it goes back when it ends
+bool g_wakeHifiChecked = false;   // the zone's hi-fi was looked at (and switched on if it was off)
+uint32_t g_wakeHifiReadyAt = 0;   // switched on: the music waits until then (millis())
+
+// The player that switches the followed zone's system (src/net/hifi.h), empty if none.
+String hifiFor(const std::vector<OutputInfo> &outputs) {
+    std::vector<String> ids;
+    for (const OutputInfo &o : outputs) ids.push_back(o.id);
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    String zoneName = g_snap.zoneName;
+    std::vector<HifiDevice> players = g_snap.hifi;
+    xSemaphoreGive(g_lock);
+    return hifi::deviceForZone(hifi::parseLinks(settings::hifiLinks()), ids, zoneName, players);
+}
 
 void publishWake(bool ringing) {
     update([&](Snapshot &s) { s.wakeRinging = ringing; });
@@ -879,6 +901,8 @@ void wakeFailed(const String &why) {
 void endWake(const char *why) {
     Serial.printf("[wake] %s\n", why);
     g_wakeAt = g_wakeAskedAt = g_wakeStopAt = 0;
+    g_wakeHifiChecked = false;
+    g_wakeHifiReadyAt = 0;
     g_wakeLevels.clear();
     if (g_sleepLevels.empty()) settings::setSleepLevels("");
     if (g_wakeRestorePin) {   // the panel follows what it followed before
@@ -1008,6 +1032,17 @@ void tickWake(uint32_t now) {
     xSemaphoreGive(g_lock);
     if (!g_wakeAt) {   // waiting for the zone
         if (followed == g_wakeTarget && !outputs.empty()) {
+            // A hi-fi linked to the zone and in standby: on first, the music once the amplifier is up.
+            if (!g_wakeHifiChecked) {
+                g_wakeHifiChecked = true;
+                String dev = playing ? String() : hifiFor(outputs);
+                if (dev.length() && hifi::powerState(dev) == 0 && hifi::switchOn(dev)) {
+                    g_wakeHifiReadyAt = millis() + hifi::SETTLE_MS;
+                    Serial.printf("[wake] %s switched on: the music in %u s\n", dev.c_str(),
+                                  (unsigned)(hifi::SETTLE_MS / 1000));
+                }
+            }
+            if (g_wakeHifiReadyAt && (int32_t)(now - g_wakeHifiReadyAt) < 0) return;
             g_wakeAskedAt = 0;
             beginWake(now, playing, outputs);
         } else if (now - g_wakeAskedAt > 20000) {
@@ -1079,6 +1114,23 @@ void runSleepTimer(const Command &c, uint32_t now) {
     publishSleep();
 }
 
+// The sleep timer is over and asked for the hi-fi off: the player linked to the followed zone and
+// its amplifier go off at `at`, unless the zone plays again by then.
+void sleepHifiOff(uint32_t at) {
+    if (!settings::timerHifiOff()) return;
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    std::vector<OutputInfo> outputs = g_snap.outputs;
+    String zone = g_snap.zoneId;
+    xSemaphoreGive(g_lock);
+    String dev = hifiFor(outputs);
+    if (!dev.length()) {
+        Serial.println("[sleep] no hi-fi linked to this zone: nothing to switch off");
+        return;
+    }
+    Serial.printf("[sleep] %s and its amplifier go off in %u s\n", dev.c_str(), (unsigned)((at - millis()) / 1000));
+    hifi::switchOffAt(dev, at, zone);
+}
+
 void tickSleep(uint32_t now) {
     if (!g_sleep.active() && !g_restoreCheckAt && !g_bootRestore) return;
     xSemaphoreTake(g_lock, portMAX_DELAY);
@@ -1119,6 +1171,8 @@ void tickSleep(uint32_t now) {
             c.type = CmdType::Control;
             strlcpy(c.arg, "pause", sizeof c.arg);
             source().command(c);
+            // Once the pause took and the usual levels are back, so the next play is not a whisper.
+            sleepHifiOff(now + sleeptimer::RESTORE_AFTER_MS + 5000);
             break;
         }
         case sleeptimer::Action::Restore:
@@ -1126,7 +1180,10 @@ void tickSleep(uint32_t now) {
             sleepRestore(now);
             break;
         case sleeptimer::Action::None:
-            if (!g_sleep.active()) Serial.println(wasPaused ? "[sleep] timer over" : "[sleep] time is up, nothing playing: timer over");
+            if (!g_sleep.active()) {
+                Serial.println(wasPaused ? "[sleep] timer over" : "[sleep] time is up, nothing playing: timer over");
+                if (!wasPaused) sleepHifiOff(now + 1000);   // the music was already stopped: the hi-fi still goes off
+            }
             break;
     }
     if (g_sleep.waitingSongEnd && !wasWaiting) Serial.println("[sleep] time is up: pausing after this song");
@@ -1316,6 +1373,7 @@ void task(void *) {
         ota::tick(true);   // update check (boot + daily) and a confirmed install; no server needed
         weather::tick(now);   // for the idle clock; it has its own schedule and needs no source
         news::tick(now);
+        hifi::tick(now);   // players on the network, their power, a switch-off waiting its time
         if (!chooseSource(now)) {
             delay(20);
             continue;

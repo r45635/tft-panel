@@ -16,6 +16,7 @@
 #include "board/board_pins.h"
 #include "net/net.h"
 #include "net/wake_alarm.h"
+#include "net/hifi.h"
 #include "net/lyrics_source.h"
 #include "net/news.h"
 #include "net/weather.h"
@@ -167,7 +168,90 @@ void help() {
     Serial.println("[cmd] status | portal | wifi <ssid> [password] | forget-wifi | companion <http://host:port>|auto");
     Serial.println("[cmd] source auto|companion|direct | server <host:port>|auto | lyrics auto|<url>|none | lyrics-token <t>|none | forget-pairing");
     Serial.println("[cmd] weather <town>|none | news <rss url>|none");
-    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|again|dark on|off|off | wake HH:MM [once|daily|weekdays|weekends]|on|off|skip|unskip|music <name>|none|now|stop | night <hour>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
+    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|again|dark on|off|hifi on|off|off | zones | hifi [scan|link <zone> = <player>|unlink <zone>|on|off <zone>] | wake HH:MM [once|daily|weekdays|weekends]|on|off|skip|unskip|music <name>|none|now|stop | night <hour>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
+}
+
+// The zone called `name` (as `zones` lists it, case and spaces aside), or null.
+const net::ZoneInfo *zoneNamed(const net::Snapshot &s, const String &name) {
+    if (!s.zones) return nullptr;
+    for (const net::ZoneInfo &z : *s.zones)
+        if (net::hifi::sameName(z.name, name)) return &z;
+    return nullptr;
+}
+
+// The zones the music server offers, their outputs and the hi-fi linked to each.
+void printZones() {
+    net::Snapshot s = net::snapshot();
+    if (!s.zones || s.zones->empty()) {
+        Serial.println("[cmd] no zone yet");
+        return;
+    }
+    std::vector<net::hifi::Link> links = net::hifi::parseLinks(settings::hifiLinks());
+    for (const net::ZoneInfo &z : *s.zones) {
+        String hifi = net::hifi::deviceForZone(links, z.outputIds, z.name, s.hifi);
+        Serial.printf("[cmd] zone \"%s\" %s, %u output(s)%s%s%s\n", z.name.c_str(), z.state.c_str(),
+                      (unsigned)z.outputIds.size(), z.id == s.zoneId ? ", followed" : "",
+                      hifi.length() ? ", hi-fi: " : "", hifi.c_str());
+    }
+}
+
+// hifi | hifi scan | hifi link <zone> = <player> | hifi unlink <zone> | hifi on|off <zone or player>
+void hifiCommand(const String &arg) {
+    net::Snapshot s = net::snapshot();
+    std::vector<net::hifi::Link> links = net::hifi::parseLinks(settings::hifiLinks());
+    if (arg == "scan") {
+        net::hifiScan();
+        Serial.println("[cmd] looking for players; `hifi` in a few seconds lists them");
+    } else if (arg.startsWith("link ") && arg.indexOf('=') > 0) {
+        int eq = arg.indexOf('=');
+        String zone = arg.substring(5, eq), dev = arg.substring(eq + 1);
+        zone.trim();
+        dev.trim();
+        const net::ZoneInfo *z = zoneNamed(s, zone);
+        String player;
+        for (const net::HifiDevice &d : s.hifi)
+            if (net::hifi::sameName(d.name, dev)) player = d.name;
+        if (!z || z->outputIds.empty()) Serial.printf("[cmd] no zone \"%s\" (see `zones`)\n", zone.c_str());
+        else if (!player.length()) Serial.printf("[cmd] no player \"%s\" (see `hifi`, after `hifi scan`)\n", dev.c_str());
+        else {
+            settings::setHifiLinks(net::hifi::formatLinks(net::hifi::withLink(links, z->outputIds[0], z->name, player)));
+            Serial.printf("[cmd] \"%s\" now switches \"%s\" on and off\n", z->name.c_str(), player.c_str());
+        }
+    } else if (arg.startsWith("unlink ")) {
+        String zone = arg.substring(7);
+        zone.trim();
+        bool found = false;
+        for (const net::hifi::Link &l : links)
+            if (net::hifi::sameName(l.outputName, zone)) {
+                settings::setHifiLinks(net::hifi::formatLinks(net::hifi::withLink(links, l.outputId, l.outputName, "")));
+                found = true;
+                break;
+            }
+        Serial.printf(found ? "[cmd] \"%s\" unlinked\n" : "[cmd] \"%s\" has no hi-fi\n", zone.c_str());
+    } else if (arg.startsWith("on ") || arg.startsWith("off ")) {
+        bool on = arg.startsWith("on ");
+        String name = arg.substring(on ? 3 : 4);
+        name.trim();
+        String player;
+        if (const net::ZoneInfo *z = zoneNamed(s, name)) player = net::hifi::deviceForZone(links, z->outputIds, z->name, s.hifi);
+        for (const net::HifiDevice &d : s.hifi)
+            if (!player.length() && net::hifi::sameName(d.name, name)) player = d.name;
+        if (!player.length()) Serial.printf("[cmd] no hi-fi for \"%s\"\n", name.c_str());
+        else {
+            net::hifiPower(player, on);
+            Serial.printf("[cmd] %s: switching %s requested\n", player.c_str(), on ? "on" : "off");
+        }
+    } else if (!arg.length()) {
+        if (s.hifi.empty()) Serial.println("[cmd] no player known yet: `hifi scan`");
+        for (const net::HifiDevice &d : s.hifi)
+            Serial.printf("[cmd] player \"%s\" %s\n", d.name.c_str(),
+                          d.power == 1 ? "on" : d.power == 0 ? "standby" : "(power not asked)");
+        for (const net::hifi::Link &l : links)
+            Serial.printf("[cmd] link \"%s\" -> \"%s\"\n", l.outputName.c_str(), l.device.c_str());
+        Serial.printf("[cmd] sleep timer switches the hi-fi off: %s\n", settings::timerHifiOff() ? "yes" : "no");
+    } else {
+        Serial.println("[cmd] hifi | hifi scan | hifi link <zone> = <player> | hifi unlink <zone> | hifi on|off <zone or player>");
+    }
 }
 
 // Development console on the USB serial port (115200).
@@ -180,6 +264,8 @@ void handleCommand(String line) {
     arg.trim();
 
     if (cmd == "status") printStatus();
+    else if (cmd == "zones") printZones();
+    else if (cmd == "hifi") hifiCommand(arg);
     else if (cmd == "portal") net::openPortal();
     else if (cmd == "wifi" && arg.length()) {
         // The SSID may not contain spaces here; use the setup portal for those.
@@ -272,6 +358,9 @@ void handleCommand(String line) {
                     Serial.printf("[cmd] volume %s -> %.1f\n", o.name.c_str(), v);
                 }
         }
+    } else if (cmd == "timer" && (arg == "hifi on" || arg == "hifi off")) {   // the "hi-fi off" preference
+        settings::setTimerHifiOff(arg == "hifi on");
+        Serial.printf("[cmd] timer: hi-fi off at the end %s\n", settings::timerHifiOff() ? "on" : "off");
     } else if (cmd == "timer" && (arg == "dark on" || arg == "dark off")) {   // the "no light" preference
         settings::setTimerDark(arg == "dark on");
         Serial.printf("[cmd] timer: no light %s\n", settings::timerDark() ? "on" : "off");

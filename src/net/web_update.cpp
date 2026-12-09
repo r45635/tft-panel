@@ -4,6 +4,7 @@
 #include <mbedtls/sha256.h>
 
 #include "news.h"
+#include "hifi.h"
 #include "weather.h"
 
 #include <Update.h>
@@ -70,7 +71,7 @@ a{color:#6db56d}</style></head><body>
 <input name=weather placeholder="Montreal" value="%WEATHER%"></label>%WNOTE%
 <label>News feed <small>(RSS or Atom, slid under the clock; empty = none)</small>
 <input name=news placeholder="https://example.com/rss" value="%NEWS%"></label>%NNOTE%
-%BMSG%<button>Save</button></form>
+%HIFI%%BMSG%<button>Save</button></form>
 %FORGET%
 <p><small>Firmware update: <a href=/update>/update</a> &middot; open source (MIT):
 <a href="https://github.com/r45635/tft-panel">github.com/r45635/tft-panel</a></small></p>
@@ -313,6 +314,34 @@ String esc(const String &in) {
     return o;
 }
 
+// Hi-fi power (src/net/hifi.h): for each zone, the HEOS player that switches its system on and
+// off with the sleep timer, the wake-up and the zone list's power button. Shown once players were
+// heard on the network. "Automatic" = the player named like the zone, if exactly one is.
+String hifiRows(const net::Snapshot &snap) {
+    if (snap.hifi.empty() || !snap.zones || snap.zones->empty()) return String();
+    std::vector<net::hifi::Link> links = net::hifi::parseLinks(settings::hifiLinks());
+    String out = "<p class=found style=\"margin-top:26px\">Hi-fi power: the player that switches each "
+                 "zone's system (and the amplifier wired to it) on and off - with the sleep timer, the "
+                 "wake-up and the power button in the zone list.</p>";
+    int n = 0;
+    for (const net::ZoneInfo &z : *snap.zones) {
+        if (z.outputIds.empty()) continue;
+        String linked = net::hifi::deviceFor(links, z.outputIds);
+        String guessed = net::hifi::guess(z.name, snap.hifi);
+        String i = String(n++);
+        out += "<label>" + esc(z.name) + "<select name=hifi" + i + ">";
+        out += "<option value=\"\"" + String(linked.length() ? "" : " selected") + ">Automatic: " +
+               (guessed.length() ? esc(guessed) : String("none")) + "</option>";
+        out += "<option value=\"-\"" + String(linked == net::hifi::NO_DEVICE ? " selected" : "") + ">None</option>";
+        for (const net::HifiDevice &d : snap.hifi)
+            out += "<option value=\"" + esc(d.name) + "\"" + String(linked == d.name ? " selected" : "") + ">" +
+                   esc(d.name) + "</option>";
+        out += "</select></label><input type=hidden name=hifiid" + i + " value=\"" + esc(z.outputIds[0]) +
+               "\"><input type=hidden name=hifiname" + i + " value=\"" + esc(z.name) + "\">";
+    }
+    return out + "<input type=hidden name=hifin value=" + String(n) + ">";
+}
+
 // Everything that has to be typed lives here; the choices that do not are on the panel itself.
 // Saving needs the code on its screen, so being on the network is not enough, and so the code
 // also tells you which panel you have open.
@@ -396,6 +425,7 @@ void sendSettings(const String &message, bool error = false, bool keepTyped = fa
     if (snap.newsProblem.length()) nnote = "<p class=warn>" + esc(snap.newsProblem) + "</p>";
     else if (snap.news.length()) nnote = "<p class=found>Showing " + esc(snap.news.substring(0, 60)) + "...</p>";
     h.replace("%NNOTE%", nnote);
+    h.replace("%HIFI%", hifiRows(snap));
     g_server->send(200, "text/html; charset=utf-8", h);
 }
 
@@ -451,6 +481,20 @@ void handleSettingsSave() {
     if (arg("lyricstoken").length()) note("lyrics token");
     if (weather != was.weatherPlace) note("weather town");
     if (news != was.newsUrl) note("news feed");
+    // Hi-fi links: one select per zone, sent only when the page listed players.
+    if (g_server->hasArg("hifin")) {
+        std::vector<net::hifi::Link> links = net::hifi::parseLinks(was.hifiLinks);
+        int n = g_server->arg("hifin").toInt();
+        for (int i = 0; i < n && i < 32; i++) {
+            String id = g_server->arg("hifiid" + String(i)), name = g_server->arg("hifiname" + String(i));
+            if (id.length()) links = net::hifi::withLink(links, id, name, g_server->arg("hifi" + String(i)));
+        }
+        String text = net::hifi::formatLinks(links);
+        if (text != was.hifiLinks) {
+            note("hi-fi");
+            settings::setHifiLinks(text);
+        }
+    }
     settings::setCompanion(companion);
     if (arg("token").length()) settings::setToken(arg("token"));
     settings::setSource(wanted);
