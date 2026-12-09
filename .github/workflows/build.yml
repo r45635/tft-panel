@@ -134,18 +134,21 @@ jobs:
 
       # 🪤 The first build of an environment after another one's framework was fetched can die on a
       # missing .sconsign tmp file; the retry is the documented remedy, not a flake we ignore.
+      # 🪤 Building the next environment can wipe the whole .pio/build/ (CLAUDE.md): each image is
+      # copied out right after its build, and measured there.
       - name: Build every board
         run: |
           for env in crowpanel7 waveshare-p4-7b p4-s070-wba; do
             echo "::group::$env"
             pio run -e "$env" || pio run -e "$env"
+            mkdir -p "images/$env" && cp ".pio/build/$env/firmware.bin" "images/$env/"
             echo "::endgroup::"
           done
 
       # What goes over the air is firmware.bin, so that is what is measured, against the app
       # slot of the board's partition table (the numbers docs/ROADMAP.md uses).
       - name: Measure the images
-        run: python3 -I tools/ci_sizes.py measure sizes.json
+        run: python3 -I tools/ci_sizes.py measure sizes.json images
 
       - uses: actions/upload-artifact@v4
         with:

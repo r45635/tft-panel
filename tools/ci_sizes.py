@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Image sizes for the CI (.github/workflows/build.yml), standard library only.
 
-    ci_sizes.py measure OUT.json            firmware.bin of each board against its OTA slot
+    ci_sizes.py measure OUT.json [DIR]      DIR/<env>/firmware.bin of each board against its OTA slot
+                                            (default DIR: .pio/build)
     ci_sizes.py report NEW.json [BASE.json] markdown table into $GITHUB_STEP_SUMMARY (or stdout),
                                             annotations on stdout; exit 1 if an image overflows
 
@@ -84,7 +85,7 @@ def report(new: dict, base: dict | None) -> tuple[str, list[str], bool]:
 
 def main(argv: list[str]) -> int:
     if len(argv) >= 2 and argv[0] == "measure":
-        measure(Path(argv[1]))
+        measure(Path(argv[1]), Path(argv[2]) if len(argv) > 2 else ROOT / ".pio" / "build")
         return 0
     if len(argv) >= 2 and argv[0] == "report":
         new = json.loads(Path(argv[1]).read_text())
