@@ -533,6 +533,10 @@ with the amplifier's type and control read from `GetExternalDeviceProfile` (here
       is off (so the wake-up need not wait for it to come back); a link saved from the page.
 - [x] Flash: **+27,168 B** on the CrowPanel (1,811,904 -> 1,839,072 B, ~192 KB left): the page
       ~5 KB, the UI ~4 KB, the console ~3.5 KB, the strings ~2.3 KB, the rest the network side.
+- [x] v0.1.36: the CrowPanel's first scan after boot heard 2 of 5 players (Wi-Fi just up), so the
+      DNP had no power button there until the next scan, 10 min later. Scans now merge into what
+      was heard before (a player is forgotten after 3 scans in a row miss it), wait 3 s instead
+      of 2, and a second one runs a minute after the first. VIEWE: 5 heard at +5 s and at +65 s.
 - [ ] `docs/HARDWARE_TEST.md` *Hi-fi power* steps 4-6 (the button, sleep timer end, wake-up).
 - [ ] `docs/images/zones.png` and `sleep-timer.png` from the next release's showcase (the
       simulator already draws the power buttons and the new row).
