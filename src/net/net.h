@@ -53,6 +53,12 @@ struct OutputInfo {
     bool muted = false;
 };
 
+// A HEOS player heard on the network (src/net/hifi.h): what switches a hi-fi on and off.
+struct HifiDevice {
+    String name;          // as it announces itself, e.g. "Denon DNP-2000NE"
+    int8_t power = -1;    // 1 on, 0 standby, -1 not asked yet / no answer
+};
+
 // A Wi-Fi network heard by the panel (2.4 GHz), strongest first, one entry per name.
 struct WifiNet {
     String ssid;
@@ -196,6 +202,8 @@ struct Snapshot {
     // Shown on the idle clock when a place is set. `weatherSerial` changes with it.
     weather::Now weather;
     uint32_t weatherSerial = 0;
+    std::vector<HifiDevice> hifi;   // the players on the network, once looked for
+    uint32_t hifiSerial = 0;
     String news;              // headlines, joined; empty = no feed set
     String newsProblem;       // why there are none, in words for whoever typed the feed
     uint32_t newsSerial = 0;
@@ -242,6 +250,11 @@ void seek(int32_t ms);   // absolute position in the followed zone; the clock sh
 // followed zone, as the picker showed it), or with an empty `hostId` splits group `zoneId` back into
 // its zones. The outputs are read from the zone list when the command runs.
 void groupZone(const String &zoneId, const String &hostId = String());
+
+// Hi-fi power (src/net/hifi.h): a HEOS player and the amplifier wired to it, switched together.
+void hifiPower(const String &device, bool on);
+void hifiWatch(bool on);   // the zone list is open: keep the players' power fresh in the snapshot
+void hifiScan();           // look for players on the network again
 
 // Library (HAS_LIBRARY boards): Open/Close (thumbnails only load while open), Search `text`,
 // Browse (Roon's root), Drill/Actions/Action on item `index`, Back, More (next page), CloseActions.

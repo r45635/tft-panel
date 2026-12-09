@@ -17,6 +17,7 @@ volatile bool g_backdrop = true;
 volatile bool g_scroll = true;
 volatile bool g_timerSong = true;
 volatile bool g_timerDark = false;
+volatile bool g_timerHifiOff = false;
 volatile uint16_t g_timerLast = 0;
 volatile int8_t g_nightFrom = -1;
 volatile bool g_wakeOn = false;
@@ -72,6 +73,9 @@ void begin() {
     g_timerSong = g_s.timerSong;
     g_s.timerDark = g_prefs.getBool("timer_dark", true);
     g_timerDark = g_s.timerDark;
+    g_s.timerHifiOff = g_prefs.getBool("timer_hifi", false);
+    g_timerHifiOff = g_s.timerHifiOff;
+    g_s.hifiLinks = read("hifi_links");
     g_s.timerLastMin = g_prefs.getUShort("timer_last", 0);
     g_timerLast = g_s.timerLastMin;
     g_s.nightFrom = g_prefs.getChar("night_from", -1);
@@ -346,6 +350,32 @@ void setTimerDark(bool on) {
 }
 
 bool timerDark() { return g_timerDark; }
+
+void setTimerHifiOff(bool on) {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.timerHifiOff = on;
+    g_timerHifiOff = on;
+    xSemaphoreGive(g_lock);
+    g_prefs.begin(NS, false);
+    g_prefs.putBool("timer_hifi", on);
+    g_prefs.end();
+}
+
+bool timerHifiOff() { return g_timerHifiOff; }
+
+void setHifiLinks(const String &text) {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.hifiLinks = text;
+    xSemaphoreGive(g_lock);
+    putString("hifi_links", text);
+}
+
+String hifiLinks() {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    String v = g_s.hifiLinks;
+    xSemaphoreGive(g_lock);
+    return v;
+}
 
 void setTimerLast(uint16_t minutes) {
     if (minutes == g_timerLast) return;   // no flash write for the same choice

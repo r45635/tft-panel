@@ -178,6 +178,16 @@ play/pause, next, volume − / +, settings.
 
   ![Queue](images/queue.png)
 
+- **Hi-fi power**: a zone that plays on a HEOS network player (Denon, Marantz) gets a **power
+  button** in the zone list: green when the system is on, grey in standby. One tap switches the
+  player off **and the amplifier wired to it** (by its IR control cable, trigger or network, as
+  the player was set up), the way the HEOS app does; another tap switches both on. Switching off
+  the zone you follow while it plays pauses it first. The panel finds the players on your network
+  by itself and matches one to a zone named like it (*DNP-2000NE* and *Denon DNP-2000NE*); when
+  the names differ, pick the player for that zone on [the panel's own page](#8-the-panels-own-page).
+  The music server's own app has no such switch for these players: this is the panel speaking to
+  the player directly.
+
 - **Group zones**: in the zone list, *+ Add to <zone>* plays the zone you follow there too (only
   where the music server says the two can play together); *Ungroup* splits a group again.
 
@@ -203,7 +213,10 @@ play/pause, next, volume − / +, settings.
   runs the screen goes black 10 seconds after the last touch, and once black only a touch lights it
   again: not the timer's end, not the music starting again, so it never wakes you. After a touch it
   goes black again 10 seconds later while the timer still runs. It is on unless you turn it off,
-  and stays as you leave it.
+  and stays as you leave it. **Then turn the hi-fi off** (shown when the zone has a hi-fi, see
+  *Hi-fi power* above) switches the player and its amplifier off a few seconds after the pause,
+  once the volumes are back, so the whole system goes to sleep with you; if someone presses play
+  again in those seconds, it stays on.
   Every speaker is put back to its own level after the pause and checked a few seconds later (sent again if one did not take; if the panel restarted in
   the middle, it puts them back as soon as the music is stopped), so the next play starts at the
   usual volume. The page remembers the last duration you picked (it is outlined), and a **hold on
@@ -220,7 +233,9 @@ play/pause, next, volume − / +, settings.
   **Music** names what to wake up to (a playlist, an album, an artist or a track, typed once): at
   that time the panel searches the library for it and plays it, or plays what the zone had when
   nothing is found or nothing is named. The panel follows that zone, the music starting low and
-  rising to its usual level over 2 minutes; if the zone already plays, it is left alone. During
+  rising to its usual level over 2 minutes; if the zone already plays, it is left alone. A zone
+  with a hi-fi in standby is **switched on first** (player, then amplifier), and the music starts
+  about 10 seconds later, once the amplifier is up. During
   the 10 minutes before, the screen comes out of the night like a **sunrise**: warm, from black to
   its usual brightness, on the clock. A *Good morning* banner
   offers **Stop** (pause, and the usual volume back for the next play) and *Let it play*. Pausing
@@ -311,7 +326,9 @@ address and firmware are written at the top, so two panels are never confused. T
 itself as soon as the page asks for the code, which is shown on the same screen it was covering.
 
 It carries where the music comes from, the companion's address and token, the fallback lyrics
-server and its token, the weather town and the news feed.
+server and its token, the weather town and the news feed, and - once the panel has heard HEOS
+players on the network - **which player switches each zone's hi-fi** (*Automatic* = the one named
+like the zone, if exactly one is; *None* = no power button for that zone).
 
 Changing something asks once for the **six digits shown on that panel's screen**: being on the
 network is not enough, you have to be in front of it. After that the panel remembers your browser

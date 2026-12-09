@@ -23,6 +23,7 @@
 #include "queue_screen.h"
 #include "wifi_screen.h"
 #include "showcase.h"
+#include "../net/hifi.h"
 #include "view_choice.h"
 #include "volume_view.h"
 #include "../version.h"
@@ -77,6 +78,10 @@ lv_obj_t *g_ringPopup = nullptr;
 bool g_sawRinging = false;
 constexpr uint8_t WAKE_DAYS[] = {net::wake::ONCE, net::wake::EVERY_DAY, net::wake::WEEKDAYS, net::wake::WEEKENDS};
 lv_obj_t *g_slpSong = nullptr, *g_slpDark = nullptr, *g_slpMore = nullptr, *g_slpStop = nullptr;
+// "Turn the hi-fi off": only when the followed zone switches a hi-fi (src/net/hifi.h); the page
+// grows by one row for it, so without one it is the page it was.
+lv_obj_t *g_slpBox = nullptr, *g_slpHifi = nullptr, *g_slpHifiText = nullptr;
+constexpr int SLEEP_PAGE_H = 340, SLEEP_HIFI_ROW_H = 46;
 constexpr uint32_t SLEEP_EXTEND_MIN = 15;
 constexpr uint32_t SLEEP_DARK_MS = 10000;   // "no light": black this long after the last touch
 constexpr int SLEEP_CHOICES_MIN[] = {15, 30, 45, 60, 90};
@@ -133,6 +138,13 @@ lv_obj_t *g_btnPrev = nullptr, *g_btnPlay = nullptr, *g_btnNext = nullptr, *g_pl
 lv_obj_t *g_btnVolDown = nullptr, *g_btnVolUp = nullptr, *g_volLabel = nullptr;
 lv_obj_t *g_picker = nullptr, *g_pickerList = nullptr;
 std::vector<String> g_pickerIds;
+// The zone list's power buttons: the symbol to colour, the player it switches, its zone.
+struct PickerPower {
+    lv_obj_t *icon;
+    String device, zoneId;
+};
+std::vector<PickerPower> g_pickerPower;
+
 uint32_t g_controlsShownAt = 0;
 bool g_errorShown = false;
 bool g_hintStarted = false, g_hintShown = false;
@@ -501,7 +513,51 @@ void onVolUp(lv_event_t *) {
     if (live()) net::volumeStep(+1);
 }
 
-void closePicker() { setHidden(g_picker, true); }
+// The player that switches this zone's hi-fi, empty if none (src/net/hifi.h).
+String hifiForZone(const net::ZoneInfo &z) {
+    return net::hifi::deviceForZone(net::hifi::parseLinks(settings::hifiLinks()), z.outputIds, z.name, g_s.hifi);
+}
+
+// The followed zone's, empty if none.
+String hifiForFollowed() {
+    if (g_s.zones)
+        for (const net::ZoneInfo &z : *g_s.zones)
+            if (z.id == g_s.zoneId) return hifiForZone(z);
+    return String();
+}
+
+int8_t hifiPowerOf(const String &device) {
+    for (const net::HifiDevice &d : g_s.hifi)
+        if (d.name == device) return d.power;
+    return -1;
+}
+
+// On: the accent; standby: grey; not known yet: dim.
+void colourPower(lv_obj_t *icon, int8_t power) {
+    lv_obj_set_style_text_color(icon, lv_color_hex(power == 1 ? COL_ACCENT : power == 0 ? COL_MID : 0x4A4A50), 0);
+}
+
+void syncPickerPower() {
+    for (const PickerPower &p : g_pickerPower) colourPower(p.icon, hifiPowerOf(p.device));
+}
+
+void closePicker() {
+    if (!isHidden(g_picker)) net::hifiWatch(false);
+    setHidden(g_picker, true);
+}
+
+// The power button on a zone row: the whole system - player and amplifier - on or off. Off
+// pauses the zone first when it is the one followed and plays.
+void onZonePower(lv_event_t *e) {
+    intptr_t i = (intptr_t)lv_event_get_user_data(e);
+    if (!live() || i < 0 || i >= (intptr_t)g_pickerPower.size()) return;
+    PickerPower &p = g_pickerPower[i];
+    bool on = hifiPowerOf(p.device) != 1;
+    if (!on && p.zoneId == g_s.zoneId && g_s.playing()) net::control("pause");
+    net::hifiPower(p.device, on);
+    colourPower(p.icon, on ? 1 : 0);   // at once; the next poll confirms
+    Serial.printf("[ui] %s: switching %s\n", p.device.c_str(), on ? "on" : "off");
+}
 
 void onPickZone(lv_event_t *e) {
     intptr_t i = (intptr_t)lv_event_get_user_data(e);
@@ -525,6 +581,7 @@ void onUngroup(lv_event_t *e) { onGroupZone(e, false); }
 void fillPicker() {
     lv_obj_clean(g_pickerList);
     g_pickerIds.clear();
+    g_pickerPower.clear();
     auto add = [](const String &id, const String &text, bool current) {
         lv_obj_t *b = lv_button_create(g_pickerList);
         lv_obj_set_width(b, lv_pct(100));
@@ -580,6 +637,21 @@ void fillPicker() {
         if (z.title.length()) t += "  -  " + z.title + (z.artist.length() ? " (" + z.artist + ")" : "");
         lv_obj_t *row = add(z.id, t, g_s.zonePinned && z.id == g_s.zoneId);
 #if BOARD_HAS_GROUPING
+        String hifi = hifiForZone(z);
+        if (hifi.length()) {   // the system this zone plays on: on / off with one tap
+            lv_obj_t *pb = lv_button_create(row);
+            lv_obj_set_size(pb, S(52), S(40));
+            lv_obj_set_style_radius(pb, S(20), 0);
+            lv_obj_set_style_shadow_width(pb, 0, 0);
+            lv_obj_set_style_bg_color(pb, lv_color_hex(0x2C2C30), 0);
+            lv_obj_set_style_bg_color(pb, lv_color_hex(0x3A3A40), LV_STATE_PRESSED);
+            lv_obj_t *icon = label(pb, fonts::ui20, COL_MID);
+            setText(icon, LV_SYMBOL_POWER);
+            lv_obj_center(icon);
+            colourPower(icon, hifiPowerOf(hifi));
+            lv_obj_add_event_cb(pb, onZonePower, LV_EVENT_CLICKED, (void *)(intptr_t)g_pickerPower.size());
+            g_pickerPower.push_back({icon, hifi, z.id});
+        }
         if (!grouping) continue;
         if (z.outputIds.size() > 1) groupButton(row, "Ungroup", false);
         else if (host && z.id != host->id && net::group::canJoin(host->groupable, host->groupableKnown, z.outputIds))
@@ -593,6 +665,7 @@ void fillPicker() {
 void onZone(lv_event_t *) {
     fillPicker();
     setHidden(g_picker, false);
+    net::hifiWatch(true);   // the power buttons show what is true now
 }
 
 void buildControls() {
@@ -1247,7 +1320,8 @@ void buildSleepButton() {
 }
 
 void buildSleepPage() {
-    lv_obj_t *box = popupBox(340);
+    lv_obj_t *box = popupBox(SLEEP_PAGE_H);
+    g_slpBox = box;
     g_slpPopup = lv_obj_get_parent(box);
     lv_obj_t *t = label(box, fonts::ui20, COL_MID);
     setText(t, "Sleep timer");
@@ -1372,6 +1446,16 @@ void buildSleepPage() {
     lv_obj_add_event_cb(g_slpDark, [](lv_event_t *e) {
         settings::setTimerDark(lv_obj_has_state((lv_obj_t *)lv_event_get_target(e), LV_STATE_CHECKED));
     }, LV_EVENT_VALUE_CHANGED, nullptr);
+    g_slpHifiText = label(box, fonts::ui16, COL_MID);
+    setText(g_slpHifiText, "Then turn the hi-fi off");
+    lv_obj_set_pos(g_slpHifiText, rx, Y(278));
+    g_slpHifi = sw(box, 272);
+    lv_obj_set_state(g_slpHifi, LV_STATE_CHECKED, settings::timerHifiOff());
+    lv_obj_add_event_cb(g_slpHifi, [](lv_event_t *e) {
+        settings::setTimerHifiOff(lv_obj_has_state((lv_obj_t *)lv_event_get_target(e), LV_STATE_CHECKED));
+    }, LV_EVENT_VALUE_CHANGED, nullptr);
+    setHidden(g_slpHifiText, true);
+    setHidden(g_slpHifi, true);
     g_slpSong = sw(box, 180);
     lv_obj_add_event_cb(g_slpSong, [](lv_event_t *e) {
         bool on = lv_obj_has_state((lv_obj_t *)lv_event_get_target(e), LV_STATE_CHECKED);
@@ -1764,6 +1848,16 @@ void syncSleepTimer() {
     if (lv_obj_has_state(g_slpSong, LV_STATE_CHECKED) != song) lv_obj_set_state(g_slpSong, LV_STATE_CHECKED, song);
     if (lv_obj_has_state(g_slpDark, LV_STATE_CHECKED) != settings::timerDark())
         lv_obj_set_state(g_slpDark, LV_STATE_CHECKED, settings::timerDark());
+    bool hifi = hifiForFollowed().length() > 0;
+    if (hifi == isHidden(g_slpHifi)) {   // the zone switches a hi-fi: one more row
+        setHidden(g_slpHifi, !hifi);
+        setHidden(g_slpHifiText, !hifi);
+        lv_obj_set_height(g_slpBox, Y(SLEEP_PAGE_H + (hifi ? SLEEP_HIFI_ROW_H : 0)));
+        lv_obj_update_layout(g_slpBox);   // "Stop" sits next to "+15 min", which just moved down
+        lv_obj_align_to(g_slpStop, g_slpMore, LV_ALIGN_OUT_RIGHT_MID, X(12), 0);
+    }
+    if (lv_obj_has_state(g_slpHifi, LV_STATE_CHECKED) != settings::timerHifiOff())
+        lv_obj_set_state(g_slpHifi, LV_STATE_CHECKED, settings::timerHifiOff());
 }
 
 void onLongPress(lv_event_t *) {
@@ -2771,6 +2865,7 @@ void tick() {
         g_s = net::snapshot();
         applySnapshot();
         syncVolumePopup();
+        if (!isHidden(g_picker)) syncPickerPower();
         wifiui::refresh(g_s);
         if (board::HAS_LIBRARY) libui::refresh(g_s);
         if (board::HAS_QUEUE) queueui::refresh(g_s);

@@ -214,7 +214,9 @@ with that, and lyrics became a section. What is still missing to be a credible r
 - [x] Zone grouping / ungrouping, in both modes, offered only where the server says outputs can group
 - [x] Scrub on the progress bar: written in PR #2 (batch 2) and tried by finger on the VIEWE
       2026-11-17 — tap and drag both behave; it reaches main with that batch
-- [ ] Output standby and convenience switch
+- [x] Output standby: the music server offers none for HEOS players, so the panel speaks to the
+      player itself (2026-12-08, below: *Hi-fi power*). The server's own standby / convenience
+      switch for outputs that have one is not used yet.
 - [x] First run should not ask "companion or direct": the panel can look for both and say what it
       found, so a newcomer never has to understand the project's history to hear music
       (`source auto`, the default on a new panel: music through the companion at once, the server
@@ -512,6 +514,28 @@ join), IPv6 off (~20 KB; Arduino 3.x and mDNS use it), no C++ exceptions (~43 KB
 framework-wide, an allocation failure would abort silently), newlib nano printf (~25 KB; breaks
 *-23.5 dB*), a new partition table (one slot could gain 64 KB at most, and every panel would
 need a USB flash).
+
+### Hi-fi power (2026-12-08)
+
+Asked by the owner: his Denon DNP-2000NE drives a PMA-1700NE through the IR control cable, and the
+HEOS app switches both off together - the music server cannot (no standby for that output) and the
+player's telnet `PWSTANDBY` puts the player alone in standby. Found on the player's UPnP
+description (port 60006): the `ACT` service's `SetDevicePowerState` and `SetExternalPowerState`,
+with the amplifier's type and control read from `GetExternalDeviceProfile` (here *HIFI*,
+*HIFI_EXTERNAL*). Off = amplifier then player; on = player, then the amplifier 4 s later.
+`src/net/hifi.h` (protocol, links, matching by name; 12 host tests) and `src/net/hifi_power.cpp`
+(mDNS `_heos-audio._tcp`, the requests, the power states while the zone list is open).
+- [x] The zone list's power button; *Then turn the hi-fi off* on the sleep timer page; the
+      wake-up switches a system in standby on and waits 10 s; a select per zone on the panel's
+      page; console `zones`, `hifi [scan|link|unlink|on|off]`, `timer hifi on|off`.
+- [x] VIEWE (2026-12-08): 5 players found; `hifi off` / `hifi on` switched the DNP-2000NE and
+      its amplifier off and on again; the zone stays listed by the music server while the player
+      is off (so the wake-up need not wait for it to come back); a link saved from the page.
+- [x] Flash: **+27,168 B** on the CrowPanel (1,811,904 -> 1,839,072 B, ~192 KB left): the page
+      ~5 KB, the UI ~4 KB, the console ~3.5 KB, the strings ~2.3 KB, the rest the network side.
+- [ ] `docs/HARDWARE_TEST.md` *Hi-fi power* steps 4-6 (the button, sleep timer end, wake-up).
+- [ ] `docs/images/zones.png` and `sleep-timer.png` from the next release's showcase (the
+      simulator already draws the power buttons and the new row).
 
 ### CI that checks what a reviewer would (2026-12-08)
 

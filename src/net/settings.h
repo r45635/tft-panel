@@ -36,6 +36,9 @@ struct Settings {
     bool clock = true;     // big clock on the dimmed screen when nothing plays
     bool timerSong = true; // sleep timer: let the song playing when the time is up finish first
     bool timerDark = true;  // sleep timer: the screen goes black 10 s after a touch while it runs
+    bool timerHifiOff = false;  // sleep timer: the hi-fi linked to the zone is switched off at the end
+    // Which hi-fi switches on and off with which output (src/net/hifi.h, "id\tname\tdevice\n").
+    String hifiLinks;
     uint16_t timerLastMin = 0; // sleep timer: the last duration started (0 = none yet)
     int8_t nightFrom = -1;     // night screen: dimmer and warmer from this hour until 7:00 (-1 = off)
     bool wakeOn = false;       // wake-up: play the zone at wakeMinute on wakeDays
@@ -88,6 +91,10 @@ void setTimerSong(bool on);   // the sleep timer's "finish the song" preference
 bool timerSong();
 void setTimerDark(bool on);   // the sleep timer's "no light" preference
 bool timerDark();
+void setTimerHifiOff(bool on);   // the sleep timer's "turn the hi-fi off" preference
+bool timerHifiOff();
+void setHifiLinks(const String &text);   // src/net/hifi.h formatLinks()
+String hifiLinks();
 void setTimerLast(uint16_t minutes);   // the last duration started, for "again"
 uint16_t timerLast();
 // The volumes a sleep timer's fade is to put back ("id\tvalue\n" per output), kept in flash from

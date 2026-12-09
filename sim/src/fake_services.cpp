@@ -62,6 +62,10 @@ void setTimerSong(bool on) { g.timerSong = on; }
 bool timerSong() { return g.timerSong; }
 void setTimerDark(bool on) { g.timerDark = on; }
 bool timerDark() { return g.timerDark; }
+void setTimerHifiOff(bool on) { g.timerHifiOff = on; }
+bool timerHifiOff() { return g.timerHifiOff; }
+void setHifiLinks(const String &t) { g.hifiLinks = t; }
+String hifiLinks() { return g.hifiLinks; }
 void setTimerLast(uint16_t m) { g.timerLastMin = m; }
 uint16_t timerLast() { return g.timerLastMin; }
 void setSleepLevels(const String &) {}
@@ -121,6 +125,9 @@ void seek(int32_t) {}
 void library(LibOp, int, const String &) {}
 void queue(QueueOp, uint32_t) {}
 void groupZone(const String &, const String &) {}
+void hifiPower(const String &, bool) {}
+void hifiWatch(bool) {}
+void hifiScan() {}
 
 namespace weather {
 const char *describe(uint8_t) { return "Clear"; }

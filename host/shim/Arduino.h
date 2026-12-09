@@ -52,6 +52,11 @@ public:
         size_t p = s_.find(c, from);
         return p == std::string::npos ? -1 : (int)p;
     }
+    int indexOf(const char *t, unsigned int from = 0) const {
+        size_t p = s_.find(t ? t : "", from);
+        return p == std::string::npos ? -1 : (int)p;
+    }
+    int indexOf(const String &t, unsigned int from = 0) const { return indexOf(t.c_str(), from); }
     String substring(unsigned int from) const { return substring(from, length()); }
     String substring(unsigned int from, unsigned int to) const {
         if (from > to) std::swap(from, to);
