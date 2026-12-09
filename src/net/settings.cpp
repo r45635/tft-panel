@@ -476,6 +476,15 @@ bool wakeSkip() { return g_wakeSkip; }
 
 void setSleepLevels(const String &blob) { putString("sleep_levels", blob); }
 
+void setWakeLevels(const String &blob) { putString("wake_levels", blob); }
+
+String wakeLevels() {
+    g_prefs.begin(NS, true);
+    String v = g_prefs.isKey("wake_levels") ? g_prefs.getString("wake_levels", "") : String();
+    g_prefs.end();
+    return v;
+}
+
 String sleepLevels() {
     g_prefs.begin(NS, true);
     String v = g_prefs.isKey("sleep_levels") ? g_prefs.getString("sleep_levels", "") : String();

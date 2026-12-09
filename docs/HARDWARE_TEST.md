@@ -264,10 +264,14 @@ Any board, a zone playing with a volume the panel can set (an output with `numbe
 9. Tap *30* on the page, *Stop*, close it; with the controls up, hold the faint ring: the timer
    starts at 30 min (`[ui] sleep timer: 30 min again`), the page opens with *30* outlined.
 11. Wake-up (a zone with music in its queue, nobody minding): `wake <in 2 minutes> daily`; at the
-   minute `[wake] time to wake up: playing, the volume rising over 120 s`, the volume climbs from
-   low, `[wake] the volume is at its usual level` 2 min later, `status` shows the level it had.
-   Again with a pause during the rise: `[wake] the zone stopped: the volume back to its usual
-   level`; again with a volume step during the rise: `[wake] the volume was changed by hand`.
+   minute `[wake] time to wake up: playing, the volume rising to the wake level over 60 s`, the
+   volume climbs from silence, `[wake] at the wake level` a minute later, then `[wake] the volume
+   is at its wake level` 2 min after that; `status` shows the level it had. Again with a pause
+   during the rise: `[wake] the zone stopped: the volume back to its usual level`; again with a
+   volume step during the rise (or in the 2 min after it): `[wake] "<output>" wake level now <v>`
+   and `kept for the next wake-ups`. Then turn the zone up, play and pause, ring again: it climbs
+   to the level set by hand, not the louder one. `wake level` lists them, `wake level reset`
+   forgets them.
    A zone already playing at the minute: `the zone already plays, left as it is`. The *Good
    morning* banner shows while it rings: *Stop* pauses, and 2.5 s later the usual volume is back
    (`[wake] the volume back to its usual level for the next play`). With the panel pinned to

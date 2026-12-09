@@ -747,6 +747,7 @@ struct Kept {
     String id;
     float value, min, step, sent;
     float prev = NAN;   // the level sent before `sent`: a report still on its way may show it
+    float usual = NAN;  // wake-up: the level before it rang (`value` is the wake level it climbs to)
 };
 std::vector<Kept> g_sleepLevels;
 uint32_t g_sleepFadeSentAt = 0;
@@ -866,8 +867,9 @@ void checkRestore(uint32_t now, const std::vector<OutputInfo> &outputs, bool pla
 // ---- Wake-up (net task only) ----
 
 wake::Alarm g_alarm;
-std::vector<Kept> g_wakeLevels;   // the usual levels the rise climbs back to
+std::vector<Kept> g_wakeLevels;   // the wake levels the rise climbs to, and the usual ones before it
 uint32_t g_wakeAt = 0, g_wakeSentAt = 0;   // the rise: when it began, the last step sent
+uint32_t g_wakeRisenAt = 0;       // the rise reached the wake level: a hand still sets it for a while
 uint32_t g_wakeAskedAt = 0;       // waiting for the wake-up's zone to be the followed one
 uint32_t g_wakeStopAt = 0;        // "Stop" paused it: the levels go back a moment later
 String g_wakeTarget, g_wakePrevPin;
@@ -900,7 +902,7 @@ void wakeFailed(const String &why) {
 
 void endWake(const char *why) {
     Serial.printf("[wake] %s\n", why);
-    g_wakeAt = g_wakeAskedAt = g_wakeStopAt = 0;
+    g_wakeAt = g_wakeAskedAt = g_wakeStopAt = g_wakeRisenAt = 0;
     g_wakeHifiChecked = false;
     g_wakeHifiReadyAt = 0;
     g_wakeLevels.clear();
@@ -948,25 +950,40 @@ void ringWake(uint32_t now) {
     publishWake(true);
 }
 
-// The zone plays, from low: each output with an absolute volume is set to a share of its usual
-// level, then the play goes out. A zone already playing is left alone.
+// The levels from before the wake-up, back for the next play (Stop, or a pause during the rise).
+void wakeRestoreUsual() {
+    for (Kept &k : g_wakeLevels) k.value = k.usual;
+    setLevels(g_wakeLevels, 1, true);
+}
+
+// The zone plays, from silence: each output with an absolute volume is set to its floor, then the
+// play goes out and the rise climbs to its wake level (remembered; the first time, the volume it
+// had). A zone already playing is left alone.
 void beginWake(uint32_t now, bool playing, const std::vector<OutputInfo> &outputs) {
     if (playing) {
         endWake("time to wake up: the zone already plays, left as it is");
         return;
     }
     g_wakeLevels.clear();
+    String savedBlob = settings::wakeLevels(), blob = savedBlob;
+    std::vector<wake::Level> saved = wake::parseLevels(savedBlob);
     for (const OutputInfo &o : outputs) {
         if (o.volumeType != "number" && o.volumeType != "db") continue;
         float usual = o.value;
         for (const Kept &k : g_sleepLevels)   // a sleep timer's levels not yet back are the usual ones
             if (k.id == o.id) usual = k.value;
-        g_wakeLevels.push_back({o.id, usual, o.min, o.step > 0 ? o.step : 1, o.value});
+        float target = wake::targetLevel(saved, o.id, usual);
+        if (o.max > o.min) target = fminf(fmaxf(target, o.min), o.max);   // a level saved on another scale
+        Kept k{o.id, target, o.min, o.step > 0 ? o.step : 1, o.value};
+        k.usual = usual;
+        g_wakeLevels.push_back(k);
+        blob = wake::withLevel(blob, o.id, target);   // the first wake-up of an output sets its level
     }
+    if (blob != savedBlob) settings::setWakeLevels(blob);
     if (g_sleepLevels.empty()) {   // a restart mid-rise must not leave the next play at a whisper
-        String blob;
-        for (const Kept &k : g_wakeLevels) blob += k.id + "\t" + String(k.value, 2) + "\n";
-        settings::setSleepLevels(blob);
+        String usualBlob;
+        for (const Kept &k : g_wakeLevels) usualBlob += k.id + "\t" + String(k.usual, 2) + "\n";
+        settings::setSleepLevels(usualBlob);
     }
     setLevels(g_wakeLevels, wake::START_LEVEL, true);
     // The music chosen for it, found by name in the library; else what the zone had.
@@ -985,7 +1002,7 @@ void beginWake(uint32_t now, bool playing, const std::vector<OutputInfo> &output
     now = millis();   // the search took a moment
     g_wakeAt = now ? now : 1;
     g_wakeSentAt = now;
-    Serial.printf("[wake] time to wake up: playing, the volume rising over %u s on %u output(s)\n",
+    Serial.printf("[wake] time to wake up: playing, the volume rising to the wake level over %u s on %u output(s)\n",
                   (unsigned)(wake::RAMP_MS / 1000), (unsigned)g_wakeLevels.size());
 }
 
@@ -1053,34 +1070,55 @@ void tickWake(uint32_t now) {
     }
     if (g_wakeStopAt) {
         if (now - g_wakeStopAt >= sleeptimer::RESTORE_AFTER_MS) {
-            setLevels(g_wakeLevels, 1, true);
+            wakeRestoreUsual();
             endWake("the volume back to its usual level for the next play");
         }
         return;
     }
     uint32_t elapsed = now - g_wakeAt;
     if (!playing && elapsed > 10000) {   // paused by someone, or it never started
-        setLevels(g_wakeLevels, 1, true);
+        if (g_wakeRisenAt) {   // after the rise: the volume is where the morning left it
+            endWake("the zone stopped");
+            return;
+        }
+        wakeRestoreUsual();
         endWake("the zone stopped: the volume back to its usual level");
         return;
     }
     if (now - g_wakeSentAt < 2000) return;
-    // A hand on the volume during the rise: that level wins, the rise stops there. A value between
-    // the last two levels sent is a report still catching up, not a hand.
+    // A hand on the volume during the rise or just after it: that level wins, the rise stops there,
+    // and it is the wake level of the mornings to come. A value between the last two levels sent
+    // is a report still catching up, not a hand.
+    bool hand = false;
+    String blob = settings::wakeLevels();
     for (const Kept &k : g_wakeLevels)
         for (const OutputInfo &o : outputs) {
             if (o.id != k.id || isnan(k.sent)) continue;
             float lo = isnan(k.prev) ? k.sent : fminf(k.prev, k.sent), hi = isnan(k.prev) ? k.sent : fmaxf(k.prev, k.sent);
             float tol = k.step * 1.5f + 0.01f;
             if (o.value < lo - tol || o.value > hi + tol) {
-                endWake("the volume was changed by hand: the rise stops there");
-                return;
+                hand = true;
+                blob = wake::withLevel(blob, o.id, o.value);
+                Serial.printf("[wake] \"%s\" wake level now %.1f\n", o.name.c_str(), o.value);
             }
         }
+    if (hand) {
+        settings::setWakeLevels(blob);
+        endWake(g_wakeRisenAt ? "the volume was changed by hand: kept for the next wake-ups"
+                              : "the volume was changed by hand: the rise stops there, kept for the next wake-ups");
+        return;
+    }
     g_wakeSentAt = now;
+    if (g_wakeRisenAt) {   // risen: only watching for a hand a little longer
+        if (now - g_wakeRisenAt >= wake::WATCH_MS) endWake("the volume is at its wake level");
+        return;
+    }
     float level = wake::rampLevel(elapsed);
     setLevels(g_wakeLevels, level, false);
-    if (level >= 1) endWake("the volume is at its usual level");
+    if (level >= 1) {
+        g_wakeRisenAt = now ? now : 1;
+        Serial.println("[wake] at the wake level: a hand on the volume in the next 2 min sets it for the next wake-ups");
+    }
 }
 
 // CmdType::SleepTimer: value = minutes (0 = cancel), direction = finish the song first;

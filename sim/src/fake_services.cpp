@@ -69,6 +69,7 @@ String hifiLinks() { return g.hifiLinks; }
 void setTimerLast(uint16_t m) { g.timerLastMin = m; }
 uint16_t timerLast() { return g.timerLastMin; }
 void setSleepLevels(const String &) {}
+void setWakeLevels(const String &) {}
 void setNightFrom(int8_t h) { g.nightFrom = h; }
 int8_t nightFrom() { return g.nightFrom; }
 void setWake(bool on, uint16_t m, uint8_t d) { g.wakeOn = on; g.wakeMinute = m; g.wakeDays = d; }
@@ -83,6 +84,7 @@ void setWakeMusic(const String &n) { g.wakeMusic = n; }
 String wakeMusic() { return g.wakeMusic; }
 bool wakeSkip() { return g.wakeSkip; }
 String sleepLevels() { return ""; }
+String wakeLevels() { return ""; }
 void setWarmth(uint8_t percent) { g.warmth = percent; }
 uint8_t warmth() { return g.warmth; }
 void setTz(const String &tz) { g.tz = tz; }

@@ -25,6 +25,12 @@ public:
     String(unsigned long v) : s_(std::to_string(v)) {}
     String(long long v) : s_(std::to_string(v)) {}
     String(unsigned long long v) : s_(std::to_string(v)) {}
+    String(float v, unsigned int decimals = 2) : String((double)v, decimals) {}
+    String(double v, unsigned int decimals = 2) {
+        char b[48];
+        snprintf(b, sizeof b, "%.*f", (int)decimals, v);
+        s_ = b;
+    }
 
     unsigned int length() const { return (unsigned int)s_.size(); }
     const char *c_str() const { return s_.c_str(); }
@@ -47,6 +53,7 @@ public:
         return n <= s_.size() && s_.compare(s_.size() - n, n, p) == 0;
     }
     long toInt() const { return strtol(s_.c_str(), nullptr, 10); }
+    float toFloat() const { return strtof(s_.c_str(), nullptr); }
 
     int indexOf(char c, unsigned int from = 0) const {
         size_t p = s_.find(c, from);
