@@ -27,6 +27,15 @@ void test_it_rings_once_at_its_minute_on_its_days() {
     TEST_ASSERT_TRUE(a.due(at(101, 2, 7, 30), true, 7 * 60 + 30, WEEKDAYS));    // Tuesday again
 }
 
+// Rung at 7:20, then set for 7:27 the same morning: 7:27 rings too.
+void test_a_time_changed_after_the_ring_rings_the_same_day() {
+    Alarm a;
+    TEST_ASSERT_TRUE(a.due(at(100, 1, 7, 20), true, 7 * 60 + 20, ONCE));
+    TEST_ASSERT_FALSE(a.due(at(100, 1, 7, 21), true, 7 * 60 + 20, ONCE));
+    TEST_ASSERT_TRUE(a.due(at(100, 1, 7, 27), true, 7 * 60 + 27, ONCE));
+    TEST_ASSERT_FALSE(a.due(at(100, 1, 7, 28), true, 7 * 60 + 27, ONCE));
+}
+
 void test_not_on_other_days_off_or_without_a_clock() {
     Alarm a;
     TEST_ASSERT_FALSE(a.due(at(105, 6, 7, 30), true, 7 * 60 + 30, WEEKDAYS));   // Saturday
@@ -140,6 +149,7 @@ void test_the_rise_climbs_to_the_wake_level_not_the_volume_left() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_it_rings_once_at_its_minute_on_its_days);
+    RUN_TEST(test_a_time_changed_after_the_ring_rings_the_same_day);
     RUN_TEST(test_not_on_other_days_off_or_without_a_clock);
     RUN_TEST(test_a_few_minutes_late_still_rings_not_later);
     RUN_TEST(test_the_volume_rises_from_silence_to_the_wake_level);

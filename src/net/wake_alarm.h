@@ -33,15 +33,18 @@ inline bool ringsOn(uint8_t days, int wday) { return (days & ONCE) || (days >> w
 
 // Rings once a day, at `minute` (after midnight) or up to LATE_MIN later, on the days of `days`.
 struct Alarm {
-    int firedOn = -1;   // tm_yday it last rang, so a day rings once
+    // The day (tm_yday) and the minute it last rang: that ring rings once, and a time changed
+    // after it (the same day) rings too - keying on the day alone silenced it (2026-12-09).
+    int firedOn = -1;
 
     bool due(const tm &t, bool on, uint16_t minute, uint8_t days) {
         if (!on || t.tm_year + 1900 < 2025) return false;   // no clock yet: never guess
         if (!ringsOn(days, t.tm_wday)) return false;
         int now = t.tm_hour * 60 + t.tm_min, late = now - (int)minute;
         if (late < 0 || late >= LATE_MIN) return false;
-        if (t.tm_yday == firedOn) return false;
-        firedOn = t.tm_yday;
+        int key = t.tm_yday * 1440 + (int)minute;
+        if (key == firedOn) return false;
+        firedOn = key;
         return true;
     }
 };
