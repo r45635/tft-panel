@@ -551,6 +551,9 @@ with the amplifier's type and control read from `GetExternalDeviceProfile` (here
       `-` during the rise was lost under the next step (the panel's own volume commands now count
       as a hand for sure); and a day rang once, so a time changed after that day's ring stayed
       silent (the alarm now keys on the day and the minute). `status` prints each output's volume.
+- [x] The wake-up page shows the wake level of its zone (*Up to 4: forget*, "+1" for a group); a
+      tap forgets it. `ota install` checks for a release first: it used to trust the last check,
+      and said "no newer release" for 25 min after v0.1.37 was published (an `ota check` fixed it).
 - [ ] `docs/HARDWARE_TEST.md` *Hi-fi power* steps 4-6 (the button, sleep timer end, wake-up).
 - [ ] `docs/images/zones.png` and `sleep-timer.png` from the next release's showcase (the
       simulator already draws the power buttons and the new row).

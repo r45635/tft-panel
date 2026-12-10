@@ -146,6 +146,13 @@ void test_the_rise_climbs_to_the_wake_level_not_the_volume_left() {
     TEST_ASSERT_EQUAL_FLOAT(55.0f, targetLevel(saved, "out-b", 55));   // first wake-up: the volume it has
 }
 
+void test_the_page_shows_the_zone_wake_level() {
+    std::vector<Level> saved = parseLevels("a\t4.00\nb\t-23.50\nc\t30.00\n");
+    TEST_ASSERT_EQUAL_STRING("4", levelText(saved, std::vector<String>{"a"}).c_str());
+    TEST_ASSERT_EQUAL_STRING("-23.5 +1", levelText(saved, std::vector<String>{"b", "c"}).c_str());
+    TEST_ASSERT_EQUAL_STRING("", levelText(saved, std::vector<String>{"z"}).c_str());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_it_rings_once_at_its_minute_on_its_days);
@@ -154,6 +161,7 @@ int main() {
     RUN_TEST(test_a_few_minutes_late_still_rings_not_later);
     RUN_TEST(test_the_volume_rises_from_silence_to_the_wake_level);
     RUN_TEST(test_the_wake_levels_are_kept_and_replaced);
+    RUN_TEST(test_the_page_shows_the_zone_wake_level);
     RUN_TEST(test_the_rise_climbs_to_the_wake_level_not_the_volume_left);
     RUN_TEST(test_the_days_read_as_words);
     RUN_TEST(test_the_zone_is_found_by_id_then_by_name_after_a_regroup);

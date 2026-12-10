@@ -171,6 +171,12 @@ bool installOnce(bool &retryable);
 
 // A CDN stall or a Wi-Fi hiccup should not need the user to start over: up to 3 attempts.
 void install() {
+    // What the last check saw may be old (the console's `ota install` long after it, a release
+    // published since): look again first, so a new release is installed without an `ota check`.
+    if (!g_binUrl.length() || status().state != State::Available) {
+        check();
+        if (status().state == State::Failed) return;   // the check said why
+    }
     if (!g_binUrl.length() || status().state != State::Available) {
         fail("no newer release to install");
         return;

@@ -71,6 +71,7 @@ lv_obj_t *g_slpChips[5] = {}, *g_slpWakeLabel = nullptr;
 // The wake-up's page: on/off, the hour and minutes, the days.
 lv_obj_t *g_wakePopup = nullptr, *g_wakeOn = nullptr, *g_wakeHour = nullptr, *g_wakeMin = nullptr, *g_wakeDayBtn[4] = {}, *g_wakeNext = nullptr;
 lv_obj_t *g_wakeZone = nullptr, *g_wakeSkipLabel = nullptr, *g_wakeMusicLabel = nullptr;
+lv_obj_t *g_wakeVolLabel = nullptr;   // the wake level the rise climbs to; a tap forgets it
 lv_obj_t *g_musicEdit = nullptr, *g_musicTa = nullptr;   // typing the wake-up's music
 std::vector<String> g_wakeZoneIds;   // the dropdown's zones, in its order
 // While the wake-up rings: "Good morning", Stop / Let it play.
@@ -1546,8 +1547,25 @@ void syncWakeNext() {
     setText(g_wakeNext, buf);
 }
 
+// The wake level of the wake-up's zone (src/net/wake_alarm.h): "Volume up to 4: forget", or the
+// volume it finds when none is kept.
+void syncWakeVolume() {
+    String zoneId = settings::wakeZoneId().length() ? settings::wakeZoneId() : g_s.zoneId;
+    std::vector<String> ids;
+    if (g_s.zones)
+        for (const net::ZoneInfo &z : *g_s.zones)
+            if (z.id == zoneId) ids = z.outputIds;
+    String level = net::wake::levelText(net::wake::parseLevels(settings::wakeLevels()), ids);
+    setText(g_wakeVolLabel, (String(LV_SYMBOL_VOLUME_MAX "  ") +
+                             (level.length() ? "Up to " + level + ": forget" : String("Up to the volume it finds"))).c_str());
+    lv_obj_t *skip = lv_obj_get_parent(g_wakeSkipLabel);   // beside "Skip", whose text changes
+    lv_obj_update_layout(skip);
+    lv_obj_align_to(lv_obj_get_parent(g_wakeVolLabel), skip, LV_ALIGN_OUT_RIGHT_MID, X(12), 0);
+}
+
 void syncWakeSkip() {
     setText(g_wakeSkipLabel, settings::wakeSkip() ? "Next one skipped: undo" : "Skip the next one");
+    syncWakeVolume();
     syncWakeNext();
     String m = settings::wakeMusic();
     setText(g_wakeMusicLabel, (m.length() ? LV_SYMBOL_AUDIO "  " + m : String(LV_SYMBOL_AUDIO "  What the zone had")).c_str());
@@ -1713,6 +1731,7 @@ void buildWakePage() {
                 settings::setWakeZone(z.id, z.name);
                 Serial.printf("[ui] wake-up zone \"%s\"\n", z.name.c_str());
             }
+        syncWakeVolume();
     }, LV_EVENT_VALUE_CHANGED, nullptr);
     // What it plays: found by name at the time, else what the zone had.
     lv_obj_t *music = textButton(box, "", 0x232326, [](lv_event_t *) { openMusicEdit(); });
@@ -1731,6 +1750,15 @@ void buildWakePage() {
     g_wakeSkipLabel = lv_obj_get_child(skip, 0);
     lv_obj_set_style_text_font(g_wakeSkipLabel, fonts::ui16, 0);
     lv_obj_align(skip, LV_ALIGN_BOTTOM_LEFT, X(36), -Y(20));
+    // The volume it rises to (kept from a hand on the volume during a wake-up); a tap forgets it.
+    lv_obj_t *vol = textButton(box, "", 0x232326, [](lv_event_t *) {
+        if (!settings::wakeLevels().length()) return;
+        settings::setWakeLevels("");
+        Serial.println("[ui] wake level forgotten: the next wake-up rises to the volume it finds");
+        syncWakeVolume();
+    });
+    g_wakeVolLabel = lv_obj_get_child(vol, 0);
+    lv_obj_set_style_text_font(g_wakeVolLabel, fonts::ui16, 0);
     lv_obj_t *done = textButton(box, "Done", COL_PRIMARY, [](lv_event_t *) {
         setHidden(g_wakePopup, true);
         syncSleepTimer();
