@@ -870,6 +870,8 @@ wake::Alarm g_alarm;
 std::vector<Kept> g_wakeLevels;   // the wake levels the rise climbs to, and the usual ones before it
 uint32_t g_wakeAt = 0, g_wakeSentAt = 0;   // the rise: when it began, the last step sent
 uint32_t g_wakeRisenAt = 0;       // the rise reached the wake level: a hand still sets it for a while
+uint32_t g_wakeHandAt = 0;        // a volume command from the screen or the console while it rang
+String g_wakeHandId;              // ... for that output ("" = every output)
 uint32_t g_wakeAskedAt = 0;       // waiting for the wake-up's zone to be the followed one
 uint32_t g_wakeStopAt = 0;        // "Stop" paused it: the levels go back a moment later
 String g_wakeTarget, g_wakePrevPin;
@@ -902,7 +904,7 @@ void wakeFailed(const String &why) {
 
 void endWake(const char *why) {
     Serial.printf("[wake] %s\n", why);
-    g_wakeAt = g_wakeAskedAt = g_wakeStopAt = g_wakeRisenAt = 0;
+    g_wakeAt = g_wakeAskedAt = g_wakeStopAt = g_wakeRisenAt = g_wakeHandAt = 0;
     g_wakeHifiChecked = false;
     g_wakeHifiReadyAt = 0;
     g_wakeLevels.clear();
@@ -977,6 +979,7 @@ void beginWake(uint32_t now, bool playing, const std::vector<OutputInfo> &output
         Kept k{o.id, target, o.min, o.step > 0 ? o.step : 1, o.value};
         k.usual = usual;
         g_wakeLevels.push_back(k);
+        Serial.printf("[wake] \"%s\": %.1f to %.1f (usual %.1f)\n", o.name.c_str(), o.min, target, usual);
         blob = wake::withLevel(blob, o.id, target);   // the first wake-up of an output sets its level
     }
     if (blob != savedBlob) settings::setWakeLevels(blob);
@@ -1085,23 +1088,32 @@ void tickWake(uint32_t now) {
         endWake("the zone stopped: the volume back to its usual level");
         return;
     }
-    if (now - g_wakeSentAt < 2000) return;
     // A hand on the volume during the rise or just after it: that level wins, the rise stops there,
-    // and it is the wake level of the mornings to come. A value between the last two levels sent
-    // is a report still catching up, not a hand.
+    // and it is the wake level of the mornings to come. The panel's own volume buttons and console
+    // are known for sure (the rise stops at once, the level is read once the server reported it);
+    // another remote shows as a value outside the last two levels sent (inside, it is a report
+    // still catching up). A report with no volume in it (a track loading) is no hand.
+    if (g_wakeHandAt && now - g_wakeHandAt < 2000) return;
+    if (now - g_wakeSentAt < 2000 && !g_wakeHandAt) return;
     bool hand = false;
     String blob = settings::wakeLevels();
     for (const Kept &k : g_wakeLevels)
         for (const OutputInfo &o : outputs) {
             if (o.id != k.id || isnan(k.sent)) continue;
+            if (o.volumeType != "number" && o.volumeType != "db") continue;
             float lo = isnan(k.prev) ? k.sent : fminf(k.prev, k.sent), hi = isnan(k.prev) ? k.sent : fmaxf(k.prev, k.sent);
             float tol = k.step * 1.5f + 0.01f;
-            if (o.value < lo - tol || o.value > hi + tol) {
+            bool ours = g_wakeHandAt && (!g_wakeHandId.length() || g_wakeHandId == o.id);
+            if (ours || o.value < lo - tol || o.value > hi + tol) {
                 hand = true;
                 blob = wake::withLevel(blob, o.id, o.value);
                 Serial.printf("[wake] \"%s\" wake level now %.1f\n", o.name.c_str(), o.value);
             }
         }
+    if (g_wakeHandAt && !hand) {   // the server never reported a level: nothing to keep
+        endWake("the volume was changed by hand: the rise stops there");
+        return;
+    }
     if (hand) {
         settings::setWakeLevels(blob);
         endWake(g_wakeRisenAt ? "the volume was changed by hand: kept for the next wake-ups"
@@ -1248,6 +1260,11 @@ void handleCommand(const Command &c) {
     if (c.type == CmdType::SleepTimer) {
         runSleepTimer(c, millis());
         return;
+    }
+    if ((c.type == CmdType::Volume || c.type == CmdType::VolumeSet) && g_wakeAt && !g_wakeStopAt && !g_wakeHandAt) {
+        g_wakeHandAt = millis();   // a hand on the volume while it rings (tickWake reads the level)
+        if (!g_wakeHandAt) g_wakeHandAt = 1;
+        g_wakeHandId = c.arg;
     }
     if (c.type == CmdType::Zone) {
         settings::setZone(String(c.arg));

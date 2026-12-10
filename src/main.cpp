@@ -73,6 +73,10 @@ void printStatus() {
                   s.zoneId.c_str(), s.zonePinned ? "pinned" : "auto", s.state.c_str(),
                   s.artist.c_str(), s.title.c_str(),
                   (int)s.positionAt(millis()), (unsigned)s.durationMs);
+    for (const net::OutputInfo &o : s.outputs)
+        Serial.printf("[status] output \"%s\" volume %s %.1f (%.1f to %.1f, step %.1f)%s\n", o.name.c_str(),
+                      o.volumeType.length() ? o.volumeType.c_str() : "none", o.value, o.min, o.max, o.step,
+                      o.muted ? " muted" : "");
     Serial.printf("[status] lyrics status=%d lines=%u synced=%d offset=%d lead=%d source=%s clock window=%d ms\n",
                   (int)s.lyricsStatus, s.lyrics ? (unsigned)s.lyrics->lines.size() : 0u, s.lyrics ? s.lyrics->synced : 0,
                   (int)s.offsetMs, (int)settings::leadMs(), s.lyricsSource.c_str(), (int)s.positionUncertaintyMs);

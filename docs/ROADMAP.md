@@ -544,7 +544,13 @@ with the amplifier's type and control read from `GetExternalDeviceProfile` (here
       during the rise or the 2 min after it sets that level. Stop and a pause during the rise
       still put the usual level back. `wake level [reset]`; `wake_alarm.h` helpers, 2 host tests.
       Flash: **+3,568 B** on the CrowPanel (1,840,416 -> 1,843,984 B).
-- [ ] Wake level on hardware: `docs/HARDWARE_TEST.md` *Sleep timer* step 11.
+- [x] VIEWE (2026-12-09, `wake now` on the Denon 150 R): rose 0 -> 10, a `-` at 30 s stopped it at
+      4 and kept 4; volume set to 12, the next ring rose 0 -> 4 (`usual 12.0`), *Stop* put 12 back.
+      The first try found three bugs, fixed: a report with no volume in it (the server sends one
+      as a track loads) read as 0 and was taken for a hand, saving 0 as the wake level; a single
+      `-` during the rise was lost under the next step (the panel's own volume commands now count
+      as a hand for sure); and a day rang once, so a time changed after that day's ring stayed
+      silent (the alarm now keys on the day and the minute). `status` prints each output's volume.
 - [ ] `docs/HARDWARE_TEST.md` *Hi-fi power* steps 4-6 (the button, sleep timer end, wake-up).
 - [ ] `docs/images/zones.png` and `sleep-timer.png` from the next release's showcase (the
       simulator already draws the power buttons and the new row).
