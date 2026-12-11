@@ -236,8 +236,9 @@ play/pause, next, volume − / +, settings.
   rising to the **wake level** over a minute; if the zone already plays, it is left alone. The wake
   level is remembered per speaker: the first wake-up takes the volume it finds, and **touching the
   volume** during the rise or in the 2 minutes after it makes that the level of the mornings to
-  come, whatever the volume was left at the night before (console `wake level`, `wake level
-  reset`). A zone
+  come, whatever the volume was left at the night before. The page shows it (*Up to 24: forget*); a tap
+  forgets it, and the next wake-up takes the volume it finds again (console `wake level`, `wake
+  level reset`). A zone
   with a hi-fi in standby is **switched on first** (player, then amplifier), and the music starts
   about 10 seconds later, once the amplifier is up. During
   the 10 minutes before, the screen comes out of the night like a **sunrise**: warm, from black to

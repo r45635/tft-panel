@@ -6,6 +6,7 @@
 #include <Arduino.h>
 
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <vector>
@@ -108,6 +109,27 @@ inline String withLevel(const String &blob, const String &id, float value) {
         }
     if (!found) levels.push_back({id, value});
     return formatLevels(levels);
+}
+
+// The wake level of a zone, for its page: the first of its outputs with one ("4", "-23.5"), "+N"
+// when more of them have one; "" when none has (the rise takes the volume it finds).
+template <class Ids>
+String levelText(const std::vector<Level> &saved, const Ids &outputIds) {
+    String first;
+    int more = 0;
+    for (const auto &id : outputIds)
+        for (const Level &l : saved)
+            if (l.id == id) {
+                if (!first.length()) {
+                    char b[16];
+                    snprintf(b, sizeof b, l.value == (float)(long)l.value ? "%.0f" : "%.1f", l.value);
+                    first = b;
+                } else {
+                    more++;
+                }
+            }
+    if (more) first += " +" + String(more);
+    return first;
 }
 
 // Where the rise climbs to: the remembered wake level, else (an output's first wake-up) its
