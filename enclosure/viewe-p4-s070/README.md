@@ -16,7 +16,8 @@ back's components with the estimates below, which therefore hold for this unit. 
 after those prints and has not been printed yet: the UART USB-C opening was widened from 13 x 7.5
 to 14.5 x 8.5 mm (`usb_open_w`, `usb_open_h`), because a cable with a thicker overmould only just
 went in; the back cover's notch beside it follows (`back.stl` and `fit.stl` changed with it). The
-screws had not been driven yet, and the plain `stand` has not been printed.
+four M3 x 16 countersunk screws bite well in the 2.6 mm pilots and hold the board firmly. The
+plain `stand` has not been printed.
 
 ## Measure first
 

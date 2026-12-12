@@ -373,7 +373,7 @@ board: PCB thickness, hole diameter, where the glass sits on the PCB, tallest pa
 A case and desk stand modelled on those numbers (`enclosure/viewe-p4-s070/`) printed and fitted
 first time (2026-12-12), so the estimates in its `case.scad` hold for this unit: glass front →
 PCB front 5.3 mm, glass 8.0 mm from the PCB's left edge and 2.4 mm from its bottom (seen from the
-front), holes 3.2 mm (on the pillars; the M3 screws not driven yet), back parts under 8 mm with margin, UART USB-C centre 53.7 mm above
+front), holes 3.2 mm (M3 x 16 countersunk, self-tapping in 2.6 mm pilots: they hold), back parts under 8 mm with margin, UART USB-C centre 53.7 mm above
 the PCB's bottom edge.
 
 ### Guition JC1060P470C (asked about 2026-11-11, still no board)
