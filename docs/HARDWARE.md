@@ -358,6 +358,24 @@ The board's factory image is backed up whole and verified against the chip:
 `esptool --baud 230400 write-flash 0 <file>`; the first 4 MB are enough, the demo's assets above
 8 MB are never touched by our firmware. The board now runs the panel firmware.
 
+Mechanical (for an enclosure), from VIEWE's *Smart Display Module Specification* V2.0
+(2026-07-02, model UEP4S070H1024V600C-WBA; not redistributed here) and the glass's own drawing
+(`datasheet/display/ALL-UE070WS-RB30-A106A_SPEC_V1.0.pdf` in the vendor repo above): PCB
+**181 x 105.5 mm**, four corner mounting holes **174 x 98 mm** apart (centre to centre); glass
+module (LCD + touch) **164.9 x 100.0 x 4.83 mm**, touch glass 164.3 x 99.4, active area
+**154.21 x 85.92 mm**, about 4.9 mm from the glass's top edge and 9.2 mm from its bottom (the FPC
+side). Seen from the front (the spec's photos show the back, mirrored): three USB-C on the right
+edge (UART, USB2, USB3/OTG) with RESET and BOOT beside them, the microSD slot on the left edge,
+the 2x20 P4 and 14-pin C6 2.54 mm headers along the top; the speaker and RS485 PH2.0 sockets
+and the camera/display FPC connectors sit on the back. The spec's block
+diagram says CP2102N; this unit's console is a CH340. Not given by the spec, to measure on the
+board: PCB thickness, hole diameter, where the glass sits on the PCB, tallest part on the back.
+A case and desk stand modelled on those numbers (`enclosure/viewe-p4-s070/`) printed and fitted
+first time (2026-12-12), so the estimates in its `case.scad` hold for this unit: glass front →
+PCB front 5.3 mm, glass 8.0 mm from the PCB's left edge and 2.4 mm from its bottom (seen from the
+front), holes 3.2 mm (on the pillars; the M3 screws not driven yet), back parts under 8 mm with margin, UART USB-C centre 53.7 mm above
+the PCB's bottom edge.
+
 ### Guition JC1060P470C (asked about 2026-11-11, still no board)
 
 A user asked for this one on 2026-11-11. It is a different product from the S070 above, with the

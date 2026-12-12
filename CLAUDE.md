@@ -115,3 +115,7 @@ new `LV_SYMBOL_*` is added to `tools/fonts/symbols.txt` (a build that uses one n
 - Pin versions (platform, libraries). Keep `src/board/` free of app logic.
 - English for code, comments, docs and commits. No assistant attribution in commits.
 - After a hardware finding, update the bring-up log / pitfalls in `docs/HARDWARE.md`.
+
+## Memory hub
+
+Before acting, read the hub fiche `~/Github/r45635-lab-memories/memory/project_tft_panel.md` (current state, decisions, pitfalls), then `project_tft_panel_pitfalls.md` in the same folder. Keep the fiche in step with reality when this session changes something durable.
