@@ -809,6 +809,8 @@ screen that never slept on a menu. Audited from the code; what the audit proved,
 - [x] Proved on the Waveshare, direct mode, from the console: both ways, position kept, pin moved.
 - [ ] On a board: `docs/HARDWARE_TEST.md` "Play here" steps 1 and 5 (the button on the glass, a
       refusal) and a companion panel.
+- [x] Zone list rows read at a glance (name fixed, state as a symbol, track scrolling); the actions
+      sit behind a *•••* that asks first (*Move it here*, *Play here too*, *Ungroup*, *Cancel*).
 - Flash with *Play here*: CrowPanel 1,853,152 B (+2,384), 178,464 B left in its slot; about
   +2.5 KB on each P4.
 - Flash: CrowPanel 1,850,768 B, 180,848 B left in its slot; about +4.3 KB on each P4.

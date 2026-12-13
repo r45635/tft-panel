@@ -227,8 +227,11 @@ remove, move or clear items: the panel plays from one.
 
 ### Zone grouping (`HAS_GROUPING`)
 
-In the zone picker, a zone that is a group (more than one output) offers "Ungroup", and a zone the
-followed one can group with offers "+ Add to <followed zone>". Can: every one of its outputs is in
+In the zone picker, each row is the zone's name (one line, never scrolling), its state as a symbol
+and its track (scrolling); the actions sit behind the row's "•••", which opens a sheet that asks
+(`openZoneSheet`, buttons only for what applies, `zoneActs`): nothing is sent from the row itself.
+A zone that is a group (more than one output) offers "Ungroup", and a zone the followed one can
+group with offers "Play here too" (a join). Can: every one of its outputs is in
 the followed zone's `can_group_with_output_ids`, as the music server says (`ZoneInfo::groupable`,
 `net::group::canJoin`). The direct source always has the list; a companion that does not pass it on
 (the field is absent from its `GET /zones`) leaves `groupableKnown` false, and then every other

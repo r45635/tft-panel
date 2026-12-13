@@ -195,12 +195,16 @@ play/pause, next, volume − / +, settings.
   The music server's own app has no such switch for these players: this is the panel speaking to
   the player directly.
 
-- **Group zones**: in the zone list, *+ Add to <zone>* plays the zone you follow there too (only
-  where the music server says the two can play together); *Ungroup* splits a group again.
-
-- **Move the music to another room**: in the zone list, *Play here* on a zone takes what you are
-  listening to there, at the same point in the song, and pauses it where it was. The panel follows
-  the music to its new room.
+- **The zone list**: each row shows the zone's name, its state as a symbol (▶ playing, ❚❚ paused,
+  ■ stopped) and what it plays, which scrolls when it is long. Tap a row to follow that zone.
+  A zone that can take the music has a **•••** button; it opens a box that asks before anything
+  happens:
+  - **Move it here** takes what you are listening to there, at the same point in the song, and
+    pauses it where it was. The panel follows the music to its new room.
+  - **Play here too** groups the two zones: both play the same thing (only where the music server
+    says they can play together).
+  - **Ungroup**, on a group, splits it again.
+  - **Cancel** (or a tap outside the box) does nothing.
 
 - **Volume**: tap the number between − and + for a slider and **Mute**. In a group, every speaker
   gets its own slider and its own mute (a big amplifier and a small speaker rarely want the same

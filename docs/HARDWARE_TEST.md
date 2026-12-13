@@ -261,13 +261,14 @@ playing and more tracks queued, and at least two other zones.
 3. Leave the screen open and skip a track from the Roon app: direct mode follows at once, companion
    mode within ~5 s.
 4. Close the queue. In direct mode the console shows no more queue traffic (`[queue]` lines stop).
-5. Open the zone picker. Every zone the followed one can play with shows *+ Add to <followed zone>*;
+5. Open the zone picker. Every zone the followed one can play with offers *Play here too* in its
+   *•••* box;
    in direct mode, a zone the Roon app will not let you group with it (another kind of device, if
    you have one) shows none. In companion mode the same, if the companion passes the server's
    `can_group_with_output_ids` on; if it does not, every other zone shows it and a refusal reads
    *Group failed*.
-6. *+ Add to* on one: within ~2 s both zones play the followed zone's track, and the zone button
-   shows the group's name. Open the picker again: the group offers *Ungroup*. Tap it: the zones
+6. *Play here too* on one: within ~2 s both zones play the followed zone's track, and the zone button
+   shows the group's name. Open the picker again: the group's box offers *Ungroup*. Tap it: the zones
    split, the followed one plays on.
 7. With the group of two: tap the bar's number. The popup lists both outputs with their own
    values; move one slider: only that output changes (the other panel's `status` prints both
@@ -399,7 +400,7 @@ Console open with `dtr=True, rts=False` (Waveshare or CrowPanel: the VIEWE is on
    library open while music plays: it closes after 2 min, the screen stays on (music).
 3. Pick, in the zone list, a zone with nothing loaded: the volume bar acts on *its* outputs (the
    popup lists them), and Play is enabled when the server allows it and starts it.
-4. *+ Add to* the followed zone, then *Ungroup* it: `[net] following zone` lands on the zone
+4. *Play here too* (a zone's *•••*), then *Ungroup* it: `[net] following zone` lands on the zone
    holding the first output (and `pinned zone regrouped` if it was pinned), never on another
    room. Then the library: Play Now an album; `[lib] Play Now "…" on zone <id>: 200` and the music
    starts in that zone. If it does not, keep the `[lib]` line: it says what the server answered.
@@ -413,9 +414,10 @@ Console open with `dtr=True, rts=False` (Waveshare or CrowPanel: the VIEWE is on
 Any board, direct mode first, then a companion panel if one is at hand; two zones, music playing
 on the followed one, the sound low. Console open with `dtr=True, rts=False`.
 
-1. Open the zone list: every other zone shows *Play here*; none does once the followed zone is
-   stopped.
-2. *Play here* on the second zone: `[ui] play here: zone <id>`, then `[net] music moved from zone
+1. Open the zone list: each row reads name, state symbol, track; every other zone has a *•••*,
+   whose box offers *Move it here*. With the followed zone stopped, no box offers it. *Cancel* and a
+   tap outside the box send nothing (no `[ui] play here` line).
+2. *Move it here* on the second zone's box: `[ui] play here: zone <id>`, then `[net] music moved from zone
    … to …` and `[net] following zone "<second>"`. The music goes on in the second room at the same
    point, the first room is left paused, and the panel shows the second zone's name.
 3. Same with the panel pinned to the first zone: the pin moves (in the zone list, the tick is now on

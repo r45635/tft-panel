@@ -21,6 +21,7 @@ PREV
 REFRESH
 RIGHT
 SETTINGS
+STOP
 VOLUME_MAX
 # Drawn by LVGL's own widgets: the keyboard (BACKSPACE, KEYBOARD, NEW_LINE, LEFT, RIGHT, OK),
 # the dropdown's arrow (DOWN) and the message box's close button (CLOSE).
