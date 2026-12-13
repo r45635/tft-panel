@@ -387,6 +387,27 @@ Checked on the VIEWE with a DNP-2000NE and a PMA-1700NE on its IR cable (2026-12
 6. Wake-up in 2 minutes on that zone with the system in standby: `[wake] … switched on: the music
    in 10 s`; the amplifier is on before the first note, then the usual rise.
 
+### Menus, zones and the sleep (2026-12-13)
+
+Any board, direct mode, two zones of which one can be grouped with the other; the sound low.
+Console open with `dtr=True, rts=False` (Waveshare or CrowPanel: the VIEWE is on the rack).
+
+1. Open the volume popup on a group (several rows) and drag a slider fast left and right: the
+   view behind does not change (it used to swipe and cut the drag). Same on the sleep-timer page.
+2. Leave the panel on the settings screen, untouched: dimmed after 1 min, `[ui] menu left open:
+   closed` after 2 min, the clock or the lyrics again, then off after `sleep <min>`. Same with the
+   library open while music plays: it closes after 2 min, the screen stays on (music).
+3. Pick, in the zone list, a zone with nothing loaded: the volume bar acts on *its* outputs (the
+   popup lists them), and Play is enabled when the server allows it and starts it.
+4. *+ Add to* the followed zone, then *Ungroup* it: `[net] following zone` lands on the zone
+   holding the first output (and `pinned zone regrouped` if it was pinned), never on another
+   room. Then the library: Play Now an album; `[lib] Play Now "…" on zone <id>: 200` and the music
+   starts in that zone. If it does not, keep the `[lib]` line: it says what the server answered.
+5. Pause the followed zone (auto mode) while another zone plays: the panel stays on it for 5 min,
+   then follows the one that plays.
+6. With the library open, ask for the code from the settings page in a browser: the code shows
+   above the library.
+
 ### Flash headroom
 
 **LVGL cut to what the panel draws** — any board; the simulator already proved every screen

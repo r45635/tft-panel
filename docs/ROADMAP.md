@@ -779,6 +779,35 @@ already finds for the hi-fi power feature.
 - [x] The CrowPanel, on since 2026-12-15: the image grows by 23,888 B (`source_heos.cpp.o`
       20,220 B), from 1,857,264 to 1,881,152 B of the 2,031,616 B slot, 150,464 B left.
 
+## Menus, zones and the sleep: a code audit (2026-12-13)
+
+Reported on a panel (which one is not known): swipes misbehaving between menus, music that could
+not be moved onto a speaker, a library that played nothing after a group then an ungroup, and a
+screen that never slept on a menu. Audited from the code; what the audit proved, and what it did:
+- [x] A horizontal drag inside a popup (volume slider, sleep page...) bubbled up to the screen and
+      swiped the view behind, cutting the drag: gestures and the long press now stop at any open
+      menu or popup (`overlayOpen()`).
+- [x] A zone with nothing loaded kept the outputs and the Play/Next flags of the zone followed
+      before: the volume bar drove the previous room, and a wake-up on another zone would have
+      set the levels of the wrong outputs. `publishIdle` now carries the zone's own outputs
+      (direct: from the server; companion: from `/zones`), and Play is enabled when the server
+      allows it.
+- [x] The followed zone is chosen by `src/net/zone_pick.h` (host test `test/test_zone_pick`,
+      10 cases): after a group change the successor is looked for during 10 s, so a removal and
+      an addition sent in two messages no longer lose the pin; a paused zone is kept 5 min before
+      auto mode follows another room that plays.
+- [x] A menu left open closes after 2 min without a touch, so the screen dims and goes off as
+      usual (an update, the wake-up's ring and a code the page waits for still hold it).
+- [x] The code, update and wake-up popups now come to the front over the library and the queue.
+- [x] `[lib] <action> "<item>" on zone <id>: <code>` says where a library action went; a refusal
+      stays 10 s on screen.
+- [ ] On a board: `docs/HARDWARE_TEST.md` "Menus, zones and the sleep", above all step 4 (the
+      library after an ungroup), which the code alone could not settle.
+- [ ] *Play here* in the zone list: Roon's `transfer_zone` (moves the queue to another zone).
+      Needs `Client::transferZone` in tft-core-client and a new tag; the companion already has
+      `POST /api/roon/transfer`.
+- Flash: CrowPanel 1,850,768 B, 180,848 B left in its slot; about +4.3 KB on each P4.
+
 ## Other boards (not started)
 
 - **Guition JC1060P470C** (ESP32-P4, JD9165, 16 MB flash) — asked by a user 2026-11-11; about half a day

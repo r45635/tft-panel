@@ -62,7 +62,10 @@ void currentTrack(String &title, String &artist, String &album, uint32_t *durati
 // Takes ownership: the outputs move into the snapshot rather than being copied under
 // the lock, three times a second.
 void publishNowPlaying(NowPlaying np);
-void publishIdle();                        // the followed zone has nothing loaded
+// The followed zone has nothing loaded. `zone`: its outputs and what the server allows on it
+// (zoneId, outputs, can*), so the volume and Play act on this zone and not on the one followed
+// before; null when the source cannot say: outputs from another zone are then dropped.
+void publishIdle(const NowPlaying *zone = nullptr);
 
 // --- Lyrics ---
 void publishLyricsLoading();

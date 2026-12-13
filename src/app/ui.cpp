@@ -163,6 +163,9 @@ int32_t g_scrollFrom = 0;
 // A touch wakes it; the touch that wakes a dark screen does nothing else.
 enum class Screen : uint8_t { On, Dimmed, Off };
 constexpr uint32_t DIM_AFTER_MS = 60 * 1000;
+// A menu or popup left open closes by itself after this long without a touch, so the screen can
+// dim, show the clock and go off as usual.
+constexpr uint32_t MENU_IDLE_MS = 2 * 60 * 1000;
 constexpr uint8_t BRIGHT_DIM = 12;   // awake level: settings::brightness()
 // The night screen (settings::nightFrom() to 7:00): awake no brighter than this, and warmer.
 constexpr uint8_t NIGHT_BRIGHT = 25, NIGHT_WARMTH = 80, NIGHT_UNTIL = 7;
@@ -458,6 +461,13 @@ void buildSetup() {
 }
 
 bool isHidden(lv_obj_t *o) { return lv_obj_is_hidden(o); }
+
+// Shows a popup that may come while the library or the queue is open: those two move to the
+// front when they open, and would hide it.
+void showOnTop(lv_obj_t *o, bool show = true) {
+    if (show && isHidden(o)) lv_obj_move_foreground(o);
+    setHidden(o, !show);
+}
 
 void touchControls() { g_controlsShownAt = millis(); }
 
@@ -805,7 +815,9 @@ void updateControls() {
                                           : LV_SYMBOL_LIST " Zone");
     bool track = g_s.phase == net::Phase::Playing;
     setText(g_playIcon, g_s.playing() ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
-    lv_obj_set_state(g_btnPlay, LV_STATE_DISABLED, !track || !(g_s.canPlay || g_s.canPause));
+    // Play also starts a zone with nothing loaded when the server allows it (its queue, or radio).
+    bool zone = track || g_s.phase == net::Phase::Idle;
+    lv_obj_set_state(g_btnPlay, LV_STATE_DISABLED, !zone || !(g_s.canPlay || g_s.canPause));
     lv_obj_set_state(g_btnPrev, LV_STATE_DISABLED, !track || !g_s.canPrevious);
     lv_obj_set_state(g_btnNext, LV_STATE_DISABLED, !track || !g_s.canNext);
 
@@ -1004,19 +1016,17 @@ void chooseView(View v) {
 // A swipe that started on the line is not a tap: onGesture waits for the release, so no click.
 void onLibraryLink(lv_event_t *e) {
     bool album = (bool)(intptr_t)lv_event_get_user_data(e);
-    if (!board::HAS_LIBRARY || g_demo || g_s.portalActive || !isHidden(g_picker) || settingsui::isOpen() ||
-        wifiui::isOpen() || libui::isOpen() || !hasTrack())
-        return;
+    if (!board::HAS_LIBRARY || g_demo || g_s.portalActive || overlayOpen() || !hasTrack()) return;
     const String &name = album ? g_s.album : g_s.artist;
     if (!name.length()) return;
     libui::openFind(album, name, g_s.artist);
 }
 
+// Gestures bubble up to the screen from any child, a popup's slider included: with anything open
+// on top, a horizontal drag belongs to it, not to the view underneath.
 void onGesture(lv_event_t *) {
     lv_indev_t *indev = lv_indev_active();
-    if (!indev || g_s.portalActive || !isHidden(g_picker) || settingsui::isOpen() || wifiui::isOpen() || libui::isOpen() ||
-        (board::HAS_QUEUE && queueui::isOpen()))
-        return;
+    if (!indev || g_s.portalActive || overlayOpen()) return;
     if (seekHolding(millis())) return;   // a drag on the bar is not a swipe
     lv_dir_t dir = lv_indev_get_gesture_dir(indev);
     if (dir != LV_DIR_LEFT && dir != LV_DIR_RIGHT) return;
@@ -1829,7 +1839,7 @@ void syncRing() {
     g_sawRinging = g_s.wakeRinging;
     if (g_demo) return;
     if (g_s.wakeRinging) showControls(false);
-    setHidden(g_ringPopup, !g_s.wakeRinging);
+    showOnTop(g_ringPopup, g_s.wakeRinging);
 }
 
 // Header ring and page from the snapshot; every second while anything shows.
@@ -1929,9 +1939,7 @@ void syncSleepTimer() {
 
 void onLongPress(lv_event_t *) {
     lv_indev_t *indev = lv_indev_active();
-    if (g_view != View::Lyrics || g_s.portalActive || !isHidden(g_picker) || settingsui::isOpen() || wifiui::isOpen() || libui::isOpen() ||
-        (board::HAS_QUEUE && queueui::isOpen()))
-        return;
+    if (g_view != View::Lyrics || g_s.portalActive || overlayOpen()) return;
     if (g_s.lyricsStatus != net::LyricsStatus::Found || !g_s.lyrics || !g_s.lyrics->synced) return;
     if (indev) lv_indev_wait_release(indev);   // no tap (controls toggle) at the release
     showControls(false);
@@ -1984,7 +1992,7 @@ void tickCode() {
         g_activeAt = millis();   // wake the screen: the user is in front of it
         settingsui::closePageQr();   // the QR that opened the page would hide the code
     }
-    setHidden(g_codePopup, code == 0);
+    showOnTop(g_codePopup, code != 0);
 }
 
 void buildClock() {
@@ -2035,7 +2043,7 @@ void buildOta() {
     lv_obj_set_pos(g_otaBadge, X(430), Y(7));
     g_otaBadgeLabel = label(g_otaBadge, fonts::ui16, 0x15161A);
     lv_obj_center(g_otaBadgeLabel);
-    lv_obj_add_event_cb(g_otaBadge, [](lv_event_t *) { setHidden(g_otaConfirm, false); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(g_otaBadge, [](lv_event_t *) { showOnTop(g_otaConfirm); }, LV_EVENT_CLICKED, nullptr);
     lv_obj_set_hidden(g_otaBadge, true);
 
     g_otaConfirm = fullScreen(LV_OPA_90);
@@ -2081,7 +2089,7 @@ void applyOta() {
         if (!board::staticScreenActive()) {
             // Draw the update screen once, then freeze it in internal RAM: flash writes stall
             // PSRAM and would make the live image jerk (board::staticScreenBegin).
-            setHidden(g_otaProgress, false);
+            showOnTop(g_otaProgress);
             setHidden(g_otaClose, true);
             setHidden(g_otaBar, false);
             setText(g_otaProgressText, ("Updating to " + g_ota.latest + "\nDo not unplug the panel").c_str());
@@ -2275,7 +2283,7 @@ void build() {
             board::setBacklight((uint8_t)percent);
         },
         []() { onZone(nullptr); },
-        []() { setHidden(g_otaConfirm, false); },
+        []() { showOnTop(g_otaConfirm); },
         []() { wifiui::open(); },
         []() { openSleepPage(); },
         []() { openWakePage(); },
@@ -2655,11 +2663,37 @@ void tickClock() {
     fillClock(false);
 }
 
+// Every menu and popup a user may walk away from. Not the update's progress, the wake-up's ring
+// or the code a browser is waiting for: those close themselves when they are done.
+void closeMenus() {
+    closePicker();
+    settingsui::close();
+    wifiui::close();
+    if (board::HAS_LIBRARY) libui::close();
+    if (board::HAS_QUEUE) queueui::close();
+    for (lv_obj_t *o : {g_volPopup, g_offPopup, g_slpPopup, g_wakePopup, g_musicEdit, g_otaConfirm}) setHidden(o, true);
+    showControls(false);
+}
+
+// What must keep the screen awake while it shows: an update running, the wake-up ringing, a code
+// the settings page is waiting for.
+bool heldOpen() { return !isHidden(g_otaProgress) || !isHidden(g_ringPopup) || !isHidden(g_codePopup); }
+
 void tickSleep(uint32_t now) {
     hookTouch();
-    bool busy = g_demo || g_s.portalActive || g_s.playing() || !isHidden(g_picker) || g_swallowTouch ||
-                !isHidden(g_otaConfirm) || !isHidden(g_otaProgress) || settingsui::isOpen() || wifiui::isOpen() || libui::isOpen() ||
-                !isHidden(g_volPopup) || !isHidden(g_offPopup) || !isHidden(g_codePopup) || !isHidden(g_slpPopup) || !isHidden(g_wakePopup) || !isHidden(g_ringPopup) || !isHidden(g_musicEdit);
+    // A menu left open no longer keeps the screen on: it closes after MENU_IDLE_MS without a touch
+    // (counted from its opening when that came from the console, not from a finger).
+    static uint32_t menuOpenAt = 0;
+    bool open = overlayOpen();
+    if (!open || heldOpen()) menuOpenAt = 0;   // the count starts again once those are gone
+    else if (!menuOpenAt) menuOpenAt = now ? now : 1;
+    uint32_t lastHand = (int32_t)(g_touchAt - menuOpenAt) > 0 ? g_touchAt : menuOpenAt;
+    if (open && !g_demo && !g_s.portalActive && !heldOpen() && now - lastHand >= MENU_IDLE_MS) {
+        Serial.println("[ui] menu left open: closed");
+        closeMenus();
+        applyView();
+    }
+    bool busy = g_demo || g_s.portalActive || g_s.playing() || g_swallowTouch || heldOpen();
     if (busy) g_activeAt = now;
     // The sleep timer paused the zone: the screen goes off with the music (with a touch to wake
     // it; without one it could not come back but by playback, so it only dims as usual). A touch,
@@ -2720,16 +2754,7 @@ void tickSleep(uint32_t now) {
     }
     if (want == g_screen) return;
     Serial.printf("[ui] screen %s\n", want == Screen::On ? "on" : want == Screen::Dimmed ? "dimmed" : "off");
-    if (want == Screen::Off) {
-        showControls(false);
-        closePicker();
-        settingsui::close();
-        setHidden(g_volPopup, true);
-        setHidden(g_offPopup, true);
-        setHidden(g_slpPopup, true);
-        setHidden(g_wakePopup, true);
-        setHidden(g_musicEdit, true);
-    }
+    if (want == Screen::Off) closeMenus();
     g_screen = want;
     tickClock();   // show / hide the idle clock with the dim, not up to a frame later
     if (g_sunrise && want == Screen::Dimmed) return;   // the sunrise sets the light itself
