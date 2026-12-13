@@ -417,12 +417,20 @@ on the followed one, the sound low. Console open with `dtr=True, rts=False`.
    stopped.
 2. *Play here* on the second zone: `[ui] play here: zone <id>`, then `[net] music moved from zone
    … to …` and `[net] following zone "<second>"`. The music goes on in the second room at the same
-   point, the first room stops, and the panel shows the second zone's name.
+   point, the first room is left paused, and the panel shows the second zone's name.
 3. Same with the panel pinned to the first zone: the pin moves (in the zone list, the tick is now on
    the second zone).
 4. Console `transfer <first zone's name>`: the music comes back the same way.
 5. A refusal (e.g. *Play here* towards a zone switched off at the amplifier): a red "Play here
    failed" line, and the panel stays on the zone it followed.
+
+Run on the Waveshare, direct mode, 2026-12-13: steps 2 to 4 from the console (`transfer`), pinned,
+"Denon 150 R" to "System Output" and back. Roon answered Success both times; the panel followed
+within the same second (`the pin follows the music`), the music went on at the same position
+(29.3 s, then 36.6 s on the other zone a few seconds later), the zone it left stayed *paused*
+(not stopped). Each move shows "Nothing playing" / stopped for under a second before the track
+comes back. Still to do: step 1 and a tap on the button itself (on the glass), step 5, and a
+companion panel.
 
 ### Flash headroom
 

@@ -547,12 +547,14 @@ bool publishZones(std::shared_ptr<std::vector<ZoneInfo>> zones) {
         if (!pinHere && wantedHere) pin = g_wantedZone;
     }
     bool wasLooking = g_pickMemory.lostAt != 0;
+    bool moving = g_pickMemory.movedAt != 0;   // "Play here": the pin follows the music
     pick::Choice c = pick::choose(*zones, pin, current, g_pickMemory, millis(), outputsOf);
     if (c.index < 0) return false;
     const ZoneInfo *chosen = &(*zones)[c.index];
     bool isPinned = c.pinned;
     if (c.newPin.length() && pin == pinned) {
-        Serial.printf("[net] pinned zone regrouped: now \"%s\"\n", chosen->name.c_str());
+        Serial.printf("[net] %s: now \"%s\"\n", moving ? "the pin follows the music" : "pinned zone regrouped",
+                      chosen->name.c_str());
         settings::setZone(c.newPin);
         pinned = c.newPin;
     }

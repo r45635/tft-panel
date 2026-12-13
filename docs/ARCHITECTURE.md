@@ -241,11 +241,13 @@ the first output's queue: what plays goes on in the whole group (`src/net/zone_g
 
 "Play here" moves the music instead: on every zone but the followed one, while the followed one
 plays, is paused or loading (`net::group::canPlayHere`). Roon's `transfer_zone` takes the queue,
-the track and the position to that zone and stops the followed one (companion:
+the track and the position to that zone and leaves the followed one paused (companion:
 `POST /api/roon/transfer {from_zone_id, to_zone_id}`; direct: tft-core-client
 `Client::transferZone`). The panel goes with the music: `pick::moved` makes the destination the
 followed zone for up to 10 s or until it plays (it is stopped or loading for a moment, and the
 zone it left must not win meanwhile), and a pin moves to it. Console: `transfer <zone name>`.
+Proved on the Waveshare in direct mode (2026-12-13): both ways between two zones, the position
+kept to the second, the pin moved each time.
 
 The queue button and the grouping buttons show when the source in use offers
 them (`Capabilities::queueAndGrouping`, `Snapshot::canQueueAndGroup`): both do; none while the

@@ -73,7 +73,7 @@ inline bool canJoin(const String &hostGroupable, bool known, const std::vector<S
 
 // Whether to offer "Play here" on zone `zoneId`: the followed zone (`hostId`, in state
 // `hostState`) has something to move there (Roon's transfer_zone moves its queue, track and
-// position; the followed zone stops), and it is another zone.
+// position; the followed zone is left paused), and it is another zone.
 inline bool canPlayHere(const String &hostId, const String &hostState, const String &zoneId) {
     if (!hostId.length() || !zoneId.length() || hostId == zoneId) return false;
     return hostState == "playing" || hostState == "paused" || hostState == "loading";

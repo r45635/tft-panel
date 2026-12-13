@@ -125,7 +125,7 @@ class Source {
         (void)outputIds, (void)group;
         return {501, "", "no grouping with this source"};
     }
-    // Moves what zone `fromId` plays (queue, track, position) to zone `toId`; `fromId` stops.
+    // Moves what zone `fromId` plays (queue, track, position) to zone `toId`; `fromId` is left paused.
     virtual internal::HttpResult transferZone(const String &fromId, const String &toId) {
         (void)fromId, (void)toId;
         return {501, "", "no transfer with this source"};

@@ -199,7 +199,7 @@ play/pause, next, volume − / +, settings.
   where the music server says the two can play together); *Ungroup* splits a group again.
 
 - **Move the music to another room**: in the zone list, *Play here* on a zone takes what you are
-  listening to there, at the same point in the song, and stops it where it was. The panel follows
+  listening to there, at the same point in the song, and pauses it where it was. The panel follows
   the music to its new room.
 
 - **Volume**: tap the number between − and + for a slider and **Mute**. In a group, every speaker
