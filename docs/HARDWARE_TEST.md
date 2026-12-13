@@ -414,10 +414,12 @@ Console open with `dtr=True, rts=False` (Waveshare or CrowPanel: the VIEWE is on
 Any board, direct mode first, then a companion panel if one is at hand; two zones, music playing
 on the followed one, the sound low. Console open with `dtr=True, rts=False`.
 
-1. Open the zone list: each row reads name, state symbol, track; every other zone has a *•••*,
-   whose box offers *Move it here*. With the followed zone stopped, no box offers it. *Cancel* and a
-   tap outside the box send nothing (no `[ui] play here` line).
-2. *Move it here* on the second zone's box: `[ui] play here: zone <id>`, then `[net] music moved from zone
+1. Open the zone list: each row reads the speakers (a group: each of its speakers, not "+ 1"),
+   then a state symbol and the track; every other zone has a *•••*, whose box offers *Move it
+   here* or asks it at once. With the followed zone stopped, no box offers it. *Cancel* and a tap
+   outside the box send nothing (no `[ui]` line); neither does *Move it here* in a choice, which
+   only asks.
+2. *Move it* in the second zone's question: `[ui] play here: zone <id>`, then `[net] music moved from zone
    … to …` and `[net] following zone "<second>"`. The music goes on in the second room at the same
    point, the first room is left paused, and the panel shows the second zone's name.
 3. Same with the panel pinned to the first zone: the pin moves (in the zone list, the tick is now on

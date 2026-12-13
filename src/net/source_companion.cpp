@@ -170,6 +170,8 @@ bool CompanionSource::refreshZones() {
         std::vector<String> lists;
         for (JsonObjectConst o : z["outputs"].as<JsonArrayConst>()) {
             zi.outputIds.push_back(o["output_id"] | "");
+            if (z["outputs"].size() > 1)
+                zi.outputNames += String(zi.outputNames.length() ? " + " : "") + String(o["display_name"] | "");
             JsonArrayConst with = o["can_group_with_output_ids"].as<JsonArrayConst>();
             if (with.isNull()) continue;
             zi.groupableKnown = true;

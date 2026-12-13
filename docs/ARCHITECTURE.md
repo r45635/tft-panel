@@ -227,9 +227,11 @@ remove, move or clear items: the panel plays from one.
 
 ### Zone grouping (`HAS_GROUPING`)
 
-In the zone picker, each row is the zone's name (one line, never scrolling), its state as a symbol
-and its track (scrolling); the actions sit behind the row's "•••", which opens a sheet that asks
-(`openZoneSheet`, buttons only for what applies, `zoneActs`): nothing is sent from the row itself.
+In the zone picker, each row is two lines: the zone's speakers (`ZoneInfo::outputNames`, the
+outputs' names for a group, since the server names one "Kitchen + 1"; never scrolling), then its
+state as a symbol and its track (scrolling). The actions sit behind the row's "•••"
+(`openZoneSheet`, only what applies, `zoneActs`): a choice when more than one applies, then a
+question per action (`askZone`) whose green button is the only thing that sends a command.
 A zone that is a group (more than one output) offers "Ungroup", and a zone the followed one can
 group with offers "Play here too" (a join). Can: every one of its outputs is in
 the followed zone's `can_group_with_output_ids`, as the music server says (`ZoneInfo::groupable`,

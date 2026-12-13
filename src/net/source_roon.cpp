@@ -223,6 +223,7 @@ void DirectSource::publishEverything(const tftcore::ZoneList &zones, const tftco
             for (const tftcore::Output &o : z.outputs) {
                 zi.outputIds.push_back(o.id.c_str());
                 lists.push_back(o.canGroupWith.c_str());
+                if (z.outputs.size() > 1) zi.outputNames += String(zi.outputNames.length() ? " + " : "") + o.name.c_str();
             }
             zi.groupable = group::groupableByAll(lists);
 #endif

@@ -223,9 +223,9 @@ void printZones() {
     if (s.zonesHeading.length()) Serial.printf("[cmd] %s:\n", s.zonesHeading.c_str());
     for (const net::ZoneInfo &z : *s.zones) {
         String hifi = net::hifi::deviceForZone(links, z.outputIds, z.name, s.hifi);
-        Serial.printf("[cmd] zone \"%s\" %s, %u output(s)%s%s%s\n", z.name.c_str(), z.state.c_str(),
-                      (unsigned)z.outputIds.size(), z.id == s.zoneId ? ", followed" : "",
-                      hifi.length() ? ", hi-fi: " : "", hifi.c_str());
+        Serial.printf("[cmd] zone \"%s\" %s, %u output(s)%s%s%s%s%s\n", z.name.c_str(), z.state.c_str(),
+                      (unsigned)z.outputIds.size(), z.outputNames.length() ? ": " : "", z.outputNames.c_str(),
+                      z.id == s.zoneId ? ", followed" : "", hifi.length() ? ", hi-fi: " : "", hifi.c_str());
     }
     if (!s.otherZones || s.otherZones->empty()) return;
     Serial.printf("[cmd] %s (`zone pick <name>` moves there):\n", s.otherHeading.c_str());

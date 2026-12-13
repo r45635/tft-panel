@@ -44,6 +44,9 @@ struct ZoneInfo {
     // `groupableKnown` false = the source did not say.
     String groupable;
     bool groupableKnown = false;
+    // A group's outputs by name, " + " between them ("Kitchen + Dining Room"); empty for a zone of
+    // one output. The server's own name for a group is "Kitchen + 1".
+    String outputNames;
 #endif
 };
 
