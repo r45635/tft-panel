@@ -596,6 +596,17 @@ void onGroupZone(lv_event_t *e, bool join) {
 }
 void onGroup(lv_event_t *e) { onGroupZone(e, true); }
 void onUngroup(lv_event_t *e) { onGroupZone(e, false); }
+
+// "Play here" on a zone row: the followed zone's music moves to that zone, and the panel with it.
+void onPlayHere(lv_event_t *e) {
+    intptr_t i = (intptr_t)lv_event_get_user_data(e);
+    if (live() && i >= 0 && i < (intptr_t)g_pickerIds.size()) {
+        Serial.printf("[ui] play here: zone %s\n", g_pickerIds[i].c_str());
+        net::transferZone(g_s.zoneId, g_pickerIds[i]);
+    }
+    closePicker();
+    showControls(false);
+}
 #endif
 
 void fillPicker() {
@@ -641,7 +652,7 @@ void fillPicker() {
     };
 #if BOARD_HAS_GROUPING
     // A small button at the end of a zone row; a tap on it does not pick the zone.
-    auto groupButton = [](lv_obj_t *row, const char *text, bool join) {
+    auto groupButton = [](lv_obj_t *row, const char *text, lv_event_cb_t cb) {
         lv_obj_t *g = lv_button_create(row);
         lv_obj_set_style_radius(g, S(18), 0);
         lv_obj_set_style_shadow_width(g, 0, 0);
@@ -655,7 +666,7 @@ void fillPicker() {
         lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
         lv_obj_center(l);
         setText(l, text);
-        lv_obj_add_event_cb(g, join ? onGroup : onUngroup, LV_EVENT_CLICKED, (void *)(intptr_t)(g_pickerIds.size() - 1));
+        lv_obj_add_event_cb(g, cb, LV_EVENT_CLICKED, (void *)(intptr_t)(g_pickerIds.size() - 1));
     };
     bool grouping = g_s.canQueueAndGroup;
     const net::ZoneInfo *host = nullptr;   // the followed zone: whom "+ Add to" joins
@@ -685,9 +696,11 @@ void fillPicker() {
             g_pickerPower.push_back({icon, hifi, z.id});
         }
         if (!grouping) continue;
-        if (z.outputIds.size() > 1) groupButton(row, "Ungroup", false);
+        if (host && net::group::canPlayHere(host->id, host->state, z.id))
+            groupButton(row, LV_SYMBOL_PLAY "  Play here", onPlayHere);
+        if (z.outputIds.size() > 1) groupButton(row, "Ungroup", onUngroup);
         else if (host && z.id != host->id && net::group::canJoin(host->groupable, host->groupableKnown, z.outputIds))
-            groupButton(row, (String(LV_SYMBOL_PLUS "  Add to ") + g_s.zoneName).c_str(), true);
+            groupButton(row, (String(LV_SYMBOL_PLUS "  Add to ") + g_s.zoneName).c_str(), onGroup);
 #else
         (void)row;
 #endif

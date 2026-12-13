@@ -1,6 +1,9 @@
 // Which zone the panel follows, at each new zone list. Pure, so the host tests build it
 // (test/test_zone_pick).
 //
+// 0. The music was just moved to another zone ("Play here", moved()): that zone, for
+//    MOVE_GRACE_MS or until it plays, whatever its state - it stops a moment before it plays, and
+//    the zone the music left must not win in between. A pin moves with the music.
 // 1. The pinned zone, when the list has it.
 // 2. The followed zone was grouped or split: the server gave it a new id, and its outputs moved.
 //    Follow them (group::successor); the pin moves with them only if the zone that vanished was
@@ -23,6 +26,7 @@ namespace net::pick {
 
 constexpr uint32_t SUCCESSOR_GRACE_MS = 10000;
 constexpr uint32_t PAUSED_HOLD_MS = 5 * 60 * 1000;
+constexpr uint32_t MOVE_GRACE_MS = 10000;
 
 // What the picker remembers between two lists (net task).
 struct Memory {
@@ -31,7 +35,17 @@ struct Memory {
     bool wasPinned = false;          // it was the pinned zone (only then does the pin move)
     uint32_t lostAt = 0;             // it vanished with no successor yet; 0 = not looking
     uint32_t pausedSince = 0;        // it has been paused since; 0 = not paused
+    String movedTo;                  // the music was sent to this zone ("Play here")
+    uint32_t movedAt = 0;            // when; 0 = no move under way
 };
+
+// The music is being sent to zone `to`: follow it there (rule 0). `cancelMove` when the server
+// refused.
+inline void moved(Memory &mem, const String &to, uint32_t now) {
+    mem.movedTo = to;
+    mem.movedAt = now ? now : 1;
+}
+inline void cancelMove(Memory &mem) { mem.movedAt = 0; }
 
 struct Choice {
     int index = -1;    // into the list; -1 = the list is empty
@@ -55,6 +69,24 @@ Choice choose(const Zones &zones, const String &pinned, const String &current, M
     int count = i;
     if (!count) return c;
     c.pinned = c.index >= 0;
+
+    if (mem.movedAt && now - mem.movedAt >= MOVE_GRACE_MS) mem.movedAt = 0;   // it never started
+    if (mem.movedAt) {
+        int i = 0;
+        for (const auto &z : zones) {
+            if (z.id == mem.movedTo) {
+                c.index = i;
+                mem.lostAt = 0;
+                if (pinned.length()) {
+                    c.pinned = true;
+                    if (pinned != z.id) c.newPin = z.id;
+                }
+                if (z.state == "playing") mem.movedAt = 0;   // it plays: rule 3 keeps it now
+                break;
+            }
+            i++;
+        }
+    }
 
     if (mem.lostAt && now - mem.lostAt >= SUCCESSOR_GRACE_MS) mem.lostAt = 0;   // gave up
     bool searching = c.index < 0 && mem.outputs.size() && (cur < 0 || mem.lostAt);

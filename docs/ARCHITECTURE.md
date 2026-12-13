@@ -237,13 +237,24 @@ zone is offered and a refusal shows as a "Group failed" message. The command car
 zone list as it is when the command runs. The followed zone's outputs go first, because Roon keeps
 the first output's queue: what plays goes on in the whole group (`src/net/zone_group.h`, host test
 `test/test_zone_group`). Companion: `POST /api/roon/group` / `ungroup`; direct: `group_outputs` /
-`ungroup_outputs`. The queue button and the grouping buttons show when the source in use offers
+`ungroup_outputs`.
+
+"Play here" moves the music instead: on every zone but the followed one, while the followed one
+plays, is paused or loading (`net::group::canPlayHere`). Roon's `transfer_zone` takes the queue,
+the track and the position to that zone and stops the followed one (companion:
+`POST /api/roon/transfer {from_zone_id, to_zone_id}`; direct: tft-core-client
+`Client::transferZone`). The panel goes with the music: `pick::moved` makes the destination the
+followed zone for up to 10 s or until it plays (it is stopped or loading for a moment, and the
+zone it left must not win meanwhile), and a pin moves to it. Console: `transfer <zone name>`.
+
+The queue button and the grouping buttons show when the source in use offers
 them (`Capabilities::queueAndGrouping`, `Snapshot::canQueueAndGroup`): both do; none while the
 panel still looks for one.
 
 ### Following the playback
 
-- Zone (`src/net/zone_pick.h`, host test `test/test_zone_pick`): the pinned one (`zone <id>` on
+- Zone (`src/net/zone_pick.h`, host test `test/test_zone_pick`): just after a "Play here", the
+  zone the music went to (10 s at most, the pin moving to it); else the pinned one (`zone <id>` on
   the console, or a row of the zone picker); else, when the followed zone was grouped or split
   (its id vanished), the zone now holding its outputs, the pin moving with it if it was pinned —
   looked for during 10 s, because the server may announce the removal and the new zone in two

@@ -198,6 +198,10 @@ play/pause, next, volume − / +, settings.
 - **Group zones**: in the zone list, *+ Add to <zone>* plays the zone you follow there too (only
   where the music server says the two can play together); *Ungroup* splits a group again.
 
+- **Move the music to another room**: in the zone list, *Play here* on a zone takes what you are
+  listening to there, at the same point in the song, and stops it where it was. The panel follows
+  the music to its new room.
+
 - **Volume**: tap the number between − and + for a slider and **Mute**. In a group, every speaker
   gets its own slider and its own mute (a big amplifier and a small speaker rarely want the same
   level); the bar's − and + still step all of them together, each in its own scale, and the bar's

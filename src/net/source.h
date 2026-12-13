@@ -18,7 +18,7 @@
 
 namespace net {
 
-enum class CmdType : uint8_t { Control, Volume, Zone, VolumeSet, Mute, Offset, Library, Seek, Queue, Group, SleepTimer };
+enum class CmdType : uint8_t { Control, Volume, Zone, VolumeSet, Mute, Offset, Library, Seek, Queue, Group, SleepTimer, Transfer };
 
 // A user action, queued from the UI so a tap never blocks it.
 struct Command {
@@ -124,6 +124,11 @@ class Source {
     virtual internal::HttpResult groupOutputs(const std::vector<String> &outputIds, bool group) {
         (void)outputIds, (void)group;
         return {501, "", "no grouping with this source"};
+    }
+    // Moves what zone `fromId` plays (queue, track, position) to zone `toId`; `fromId` stops.
+    virtual internal::HttpResult transferZone(const String &fromId, const String &toId) {
+        (void)fromId, (void)toId;
+        return {501, "", "no transfer with this source"};
     }
 #endif
 

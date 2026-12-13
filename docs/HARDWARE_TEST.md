@@ -408,6 +408,22 @@ Console open with `dtr=True, rts=False` (Waveshare or CrowPanel: the VIEWE is on
 6. With the library open, ask for the code from the settings page in a browser: the code shows
    above the library.
 
+### Play here (2026-12-13)
+
+Any board, direct mode first, then a companion panel if one is at hand; two zones, music playing
+on the followed one, the sound low. Console open with `dtr=True, rts=False`.
+
+1. Open the zone list: every other zone shows *Play here*; none does once the followed zone is
+   stopped.
+2. *Play here* on the second zone: `[ui] play here: zone <id>`, then `[net] music moved from zone
+   … to …` and `[net] following zone "<second>"`. The music goes on in the second room at the same
+   point, the first room stops, and the panel shows the second zone's name.
+3. Same with the panel pinned to the first zone: the pin moves (in the zone list, the tick is now on
+   the second zone).
+4. Console `transfer <first zone's name>`: the music comes back the same way.
+5. A refusal (e.g. *Play here* towards a zone switched off at the amplifier): a red "Play here
+   failed" line, and the panel stays on the zone it followed.
+
 ### Flash headroom
 
 **LVGL cut to what the panel draws** — any board; the simulator already proved every screen

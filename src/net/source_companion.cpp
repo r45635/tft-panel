@@ -395,6 +395,15 @@ HttpResult CompanionSource::groupOutputs(const std::vector<String> &outputIds, b
     if (r.code == 200) lastZonesAt_ = 0;   // the zone list changes: read it again now
     return r;
 }
+
+HttpResult CompanionSource::transferZone(const String &fromId, const String &toId) {
+    JsonDocument body, resp;
+    body["from_zone_id"] = fromId;
+    body["to_zone_id"] = toId;
+    HttpResult r = request("/api/roon/transfer", &body, resp, 5000);
+    if (r.code == 200) lastZonesAt_ = 0;   // both zones change state: read the list again now
+    return r;
+}
 #endif
 
 String CompanionSource::imageUrl(const String &imageKey, int px) const {

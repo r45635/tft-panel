@@ -257,6 +257,10 @@ void seek(int32_t ms);   // absolute position in the followed zone; the clock sh
 // followed zone, as the picker showed it), or with an empty `hostId` splits group `zoneId` back into
 // its zones. The outputs are read from the zone list when the command runs.
 void groupZone(const String &zoneId, const String &hostId = String());
+// "Play here" (HAS_GROUPING boards, either source): moves what zone `fromId` plays (the followed
+// zone, as the picker showed it) to zone `toId`, and the panel follows the music there (a pin
+// moves with it).
+void transferZone(const String &fromId, const String &toId);
 
 // Hi-fi power (src/net/hifi.h): a HEOS player and the amplifier wired to it, switched together.
 void hifiPower(const String &device, bool on);

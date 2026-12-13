@@ -72,6 +72,16 @@ void test_a_grouped_zone_can_take_in_only_what_every_output_lists() {
     TEST_ASSERT_EQUAL_STRING("out-kitchen", net::group::groupableByAll(Ids{"out-kitchen"}).c_str());
 }
 
+void test_play_here_is_offered_on_other_zones_when_the_followed_one_has_music() {
+    using net::group::canPlayHere;
+    TEST_ASSERT_TRUE(canPlayHere("living", "playing", "kitchen"));
+    TEST_ASSERT_TRUE(canPlayHere("living", "paused", "kitchen"));
+    TEST_ASSERT_TRUE(canPlayHere("living", "loading", "kitchen"));
+    TEST_ASSERT_FALSE(canPlayHere("living", "stopped", "kitchen"));   // nothing to move
+    TEST_ASSERT_FALSE(canPlayHere("living", "playing", "living"));    // onto itself
+    TEST_ASSERT_FALSE(canPlayHere("", "playing", "kitchen"));         // no zone followed yet
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_joining_puts_the_followed_zones_outputs_first);
@@ -81,5 +91,6 @@ int main() {
     RUN_TEST(test_a_zone_is_offered_only_if_the_server_says_its_outputs_can_join);
     RUN_TEST(test_a_source_that_does_not_say_offers_every_zone);
     RUN_TEST(test_a_grouped_zone_can_take_in_only_what_every_output_lists);
+    RUN_TEST(test_play_here_is_offered_on_other_zones_when_the_followed_one_has_music);
     return UNITY_END();
 }

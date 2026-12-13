@@ -335,6 +335,10 @@ HttpResult DirectSource::groupOutputs(const std::vector<String> &outputIds, bool
     return replyResult(group ? g_client.groupOutputs(ids.data(), ids.size())
                              : g_client.ungroupOutputs(ids.data(), ids.size()));
 }
+
+HttpResult DirectSource::transferZone(const String &fromId, const String &toId) {
+    return replyResult(g_client.transferZone(fromId.c_str(), toId.c_str()));
+}
 #endif
 
 // ---- Lyrics, from a server that has them ----
