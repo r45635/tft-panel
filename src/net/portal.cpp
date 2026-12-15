@@ -83,7 +83,12 @@ void sendForm(const String &error, const String &typedSsid = String()) {
          "<option value=companion" + String(s.source == settings::SourceKind::Companion ? " selected" : "") +
          ">The TextFromTrack companion</option>"
          "<option value=direct" + String(s.source == settings::SourceKind::Direct ? " selected" : "") +
-         ">The music server, directly</option></select></label>"
+         ">The music server, directly</option>"
+#if defined(SOURCE_HEOS)
+         "<option value=heos" + String(s.source == settings::SourceKind::Heos ? " selected" : "") +
+         ">The hi-fi itself (a HEOS player: Denon, Marantz)</option>"
+#endif
+         "</select></label>"
          "<label>Fallback lyrics server <small>(direct only; a companion found on the network "
          "always comes first; this is asked when there is none. <code>none</code> = no lyrics)</small>"
          "<input name=lyrics placeholder=\"http://192.168.1.30:3300\" value=\"" + esc(s.lyricsUrl) + "\"></label>"

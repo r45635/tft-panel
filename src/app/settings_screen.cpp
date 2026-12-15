@@ -204,9 +204,14 @@ lv_obj_t *g_sourceSub = nullptr;
 
 // The source list's order on screen.
 constexpr settings::SourceKind SOURCE_ROWS[] = {settings::SourceKind::Auto, settings::SourceKind::Companion,
-                                                settings::SourceKind::Direct};
+                                                settings::SourceKind::Direct
+#if defined(SOURCE_HEOS)
+                                                , settings::SourceKind::Heos
+#endif
+};
+constexpr int SOURCE_ROW_COUNT = sizeof SOURCE_ROWS / sizeof SOURCE_ROWS[0];
 int sourceRow(settings::SourceKind k) {
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < SOURCE_ROW_COUNT; i++)
         if (SOURCE_ROWS[i] == k) return i;
     return 0;
 }
@@ -214,6 +219,9 @@ int sourceRow(settings::SourceKind k) {
 String sourceText(settings::SourceKind k, const String &found) {
     if (k == settings::SourceKind::Auto)
         return found.length() ? found : String("Looks for a music server and a TextFromTrack companion at every start.");
+    if (k == settings::SourceKind::Heos)
+        return "The hi-fi says what it plays, whoever sends it: Spotify Connect, AirPlay, Bluetooth, a radio. "
+               "Lyrics come from the Lyrics setting.";
     return "The companion reads your own files and ranks what it finds. Direct talks to the music server "
            "itself, with nothing in between.";
 }
@@ -230,10 +238,15 @@ void showLyricsSource() {
 
 // A source owns its connection to its server, so swapping one for the other is a restart.
 void confirmSource(settings::SourceKind kind) {
-    bool direct = kind == settings::SourceKind::Direct, automatic = kind == settings::SourceKind::Auto;
+    bool direct = kind == settings::SourceKind::Direct, automatic = kind == settings::SourceKind::Auto,
+         heos = kind == settings::SourceKind::Heos;
     lv_obj_t *mb = lv_msgbox_create(nullptr);
-    lv_msgbox_add_title(mb, automatic ? "Find it by itself?" : direct ? "Talk to the music server?" : "Use the companion?");
-    lv_msgbox_add_text(mb, automatic ? "The panel restarts and looks for both. A music server is used for the "
+    lv_msgbox_add_title(mb, automatic ? "Find it by itself?" : direct ? "Talk to the music server?"
+                            : heos ? "Follow the hi-fi?" : "Use the companion?");
+    lv_msgbox_add_text(mb, heos ? "The panel restarts and asks a HEOS player (Denon, Marantz) on the network "
+                                  "what it plays, from any service. Lyrics come from wherever the Lyrics "
+                                  "setting points."
+                           : automatic ? "The panel restarts and looks for both. A music server is used for the "
                                        "music, and a companion, if there is one, for the lyrics."
                            : direct ? "The panel restarts, finds the server itself and asks you to "
                                       "enable it there once. Lyrics then come from wherever the "
@@ -391,7 +404,11 @@ void buildRows() {
     // whatever the board, because a panel has to be usable with no console attached.
     r = row("Music from", nullptr, &g_sourceSub);
     setText(g_sourceSub, sourceText(settings::source(), net::snapshot().sourceNote));
-    g_sourceDrop = dropdown(r, "Whatever it finds\nTextFromTrack companion\nThe music server, directly",
+    g_sourceDrop = dropdown(r, "Whatever it finds\nTextFromTrack companion\nThe music server, directly"
+#if defined(SOURCE_HEOS)
+                               "\nThe hi-fi itself (HEOS)"
+#endif
+                            ,
                             sourceRow(settings::source()), [](lv_event_t *) {
         settings::SourceKind chosen = SOURCE_ROWS[lv_dropdown_get_selected(g_sourceDrop)];
         if (chosen == settings::source()) return;

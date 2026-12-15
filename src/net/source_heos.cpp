@@ -1,0 +1,467 @@
+#include "source_heos.h"
+
+#if defined(SOURCE_HEOS)
+
+#include <WiFi.h>
+
+#include "lyrics_source.h"
+#include "settings.h"
+
+namespace net {
+
+using namespace internal;
+
+namespace {
+
+constexpr uint32_t DISCOVERY_PERIOD_MS = 5000;
+constexpr uint32_t ZONES_PERIOD_MS = 10000;      // every player's state, in case an event was missed
+constexpr uint32_t NOW_PLAYING_PERIOD_MS = 1000; // publish the followed player from what is known
+constexpr uint32_t FOLLOWED_ASK_MS = 5000;       // ...and ask it again this often
+constexpr uint32_t HEARTBEAT_MS = 30000;         // a player drops a silent socket after a while
+// A track just learnt: wait this long for its length. A change the player announces brings
+// its progress (position 0, length) in the same instant; a track found at start brings it with
+// the next progress event, which a DNP-2000NE sends every 5 s (2026-12-14). A paused player sends
+// none: after this, the track shows without its length, and gets it when the music resumes.
+constexpr uint32_t LENGTH_WAIT_MS = 6000;
+constexpr size_t MAX_LINE = 16 * 1024;           // get_players with a house full of players
+constexpr int VOLUME_STEP = 3;                   // percent per press on the panel's - and +
+
+// "http://192.168.2.50:1255" -> "192.168.2.50"
+String hostOf(const String &url) {
+    int a = url.indexOf("://");
+    String rest = a < 0 ? url : url.substring(a + 3);
+    int colon = rest.indexOf(':');
+    int slash = rest.indexOf('/');
+    int end = colon >= 0 ? colon : slash >= 0 ? slash : (int)rest.length();
+    return rest.substring(0, end);
+}
+
+}  // namespace
+
+// ---- Socket ----
+
+void HeosSource::reset() {
+    dropConnection(nullptr);
+    players_.clear();
+    playersDirty_ = true;
+    lastDiscoveryAt_ = 0;
+}
+
+void HeosSource::dropConnection(const char *why) {
+    if (connected_ && why) Serial.printf("[heos] connection lost: %s\n", why);
+    sock_.stop();
+    connected_ = false;
+    lineBuf_ = "";
+    lastZonesAt_ = 0;
+    for (PlayerState &p : players_) p.state = "";   // not known any more
+}
+
+bool HeosSource::connect(uint32_t now) {
+    if (lastDiscoveryAt_ && now - lastDiscoveryAt_ < DISCOVERY_PERIOD_MS) return false;
+    lastDiscoveryAt_ = now ? now : 1;
+    if (WiFi.status() != WL_CONNECTED) return false;
+
+    ensureMdns();
+    setPhase(Phase::Discovering, "Looking for a HEOS player (Denon, Marantz) on the network...");
+    String announced;
+    String url = mdnsServiceUrl("heos-audio", "tcp", &announced);
+    if (!url.length()) {
+        setPhase(Phase::Discovering, "No HEOS player found on the network yet (is the hi-fi on?)");
+        return false;
+    }
+    String ip = hostOf(url);
+    if (!sock_.connect(ip.c_str(), heos::CLI_PORT, 3000)) {
+        setPhase(Phase::CompanionError, "The HEOS player at " + ip + " refuses the connection");
+        return false;
+    }
+    sock_.setNoDelay(true);
+    connected_ = true;
+    lineBuf_ = "";
+    host_ = announced.length() ? announced : ip;
+    Serial.printf("[heos] connected to %s (%s)\n", host_.c_str(), ip.c_str());
+
+    JsonDocument doc(psram());
+    heos::Reply r;
+    if (!request(heos::command("system/register_for_change_events", "enable=on"), doc, r)) {
+        dropConnection("no answer to register_for_change_events");
+        setPhase(Phase::CompanionError, "The HEOS player at " + ip + " does not answer");
+        return false;
+    }
+    publishServer(host_);
+    playersDirty_ = true;
+    lastZonesAt_ = 0;
+    lastHeartbeatAt_ = millis();
+    return true;
+}
+
+// Reads one "\r\n"-terminated line into `line`, waiting at most `timeoutMs` (0 = what is there).
+bool HeosSource::readLine(String &line, uint32_t timeoutMs) {
+    uint32_t start = millis();
+    for (;;) {
+        while (sock_.available()) {
+            char c = (char)sock_.read();
+            if (c == '\n') {
+                if (lineBuf_.endsWith("\r")) lineBuf_.remove(lineBuf_.length() - 1);
+                line = lineBuf_;
+                lineBuf_ = "";
+                if (line.length()) return true;
+                continue;
+            }
+            if (lineBuf_.length() < MAX_LINE) lineBuf_ += c;
+        }
+        if (!sock_.connected()) {
+            dropConnection("socket closed");
+            return false;
+        }
+        if (!timeoutMs || millis() - start >= timeoutMs) return false;
+        delay(5);
+    }
+}
+
+bool HeosSource::request(const String &line, JsonDocument &doc, heos::Reply &r, uint32_t timeoutMs) {
+    if (!connected_) return false;
+    // The command's own name, to match its answer: "heos://player/get_players?pid=1\r\n" -> "player/get_players"
+    int q = line.indexOf('?');
+    int end = q >= 0 ? q : line.indexOf("\r\n");
+    String name = line.substring(7, end < 0 ? line.length() : end);
+    if (sock_.print(line) != line.length()) {
+        dropConnection("write failed");
+        return false;
+    }
+    uint32_t deadline = millis() + timeoutMs;
+    String answer;
+    while ((int32_t)(deadline - millis()) > 0) {
+        if (!readLine(answer, deadline - millis())) return false;
+        doc.clear();
+        if (deserializeJson(doc, answer)) {
+            Serial.printf("[heos] unreadable line (%u bytes)\n", answer.length());
+            continue;
+        }
+        r = heos::reply(doc.as<JsonVariantConst>());
+        if (r.isEvent()) {
+            handleEvent(r);
+            continue;
+        }
+        if (r.command != name || r.pending) continue;
+        return r.success;
+    }
+    Serial.printf("[heos] %s: no answer in %u ms\n", name.c_str(), (unsigned)timeoutMs);
+    return false;
+}
+
+// Events arrive on their own: read what is there, every loop.
+void HeosSource::pump() {
+    if (!connected_) return;
+    String line;
+    JsonDocument doc(psram());
+    while (readLine(line, 0)) {
+        doc.clear();
+        if (deserializeJson(doc, line)) continue;
+        heos::Reply r = heos::reply(doc.as<JsonVariantConst>());
+        if (r.isEvent()) handleEvent(r);
+    }
+    uint32_t now = millis();
+    if (connected_ && now - lastHeartbeatAt_ >= HEARTBEAT_MS) {
+        lastHeartbeatAt_ = now;
+        heos::Reply r;
+        if (!request(heos::command("system/heart_beat"), doc, r, 3000)) dropConnection("no heartbeat");
+    }
+}
+
+HeosSource::PlayerState *HeosSource::find(heos::Pid pid) {
+    for (PlayerState &p : players_)
+        if (p.info.pid == pid) return &p;
+    return nullptr;
+}
+
+HeosSource::PlayerState *HeosSource::followed() {
+    String id = followedZoneId();
+    return id.length() ? find(heos::pidFrom(id)) : nullptr;
+}
+
+void HeosSource::handleEvent(const heos::Reply &r) {
+    const String &m = r.message;
+    heos::Pid pid = heos::pidFrom(heos::messageValue(m, "pid"));
+    PlayerState *p = find(pid);
+    if (r.command == "event/players_changed") {
+        playersDirty_ = true;
+        lastZonesAt_ = 0;
+    } else if (!p) {
+        return;
+    } else if (r.command == "event/player_state_changed") {
+        String state = heos::messageValue(m, "state");
+        if (state != p->state) {
+            if (state == "play") p->positionAt = millis();   // goes on from where it stood
+            p->state = state;
+            followedDirty_ = true;
+            lastZonesAt_ = 0;   // the zone list carries the state: a playing zone may now be followed
+        }
+    } else if (r.command == "event/player_now_playing_changed") {
+        p->mediaKnown = false;
+        p->hasProgress = false;
+        p->mediaChangedAt = millis() ? millis() : 1;
+        followedDirty_ = true;
+    } else if (r.command == "event/player_now_playing_progress") {
+        heos::Progress pr;
+        if (heos::progress(m, pr)) {
+            p->positionMs = pr.positionMs;
+            if (pr.durationMs) p->durationMs = pr.durationMs;
+            p->positionAt = millis();
+            p->hasProgress = true;
+            followedDirty_ = true;
+        }
+    } else if (r.command == "event/player_volume_changed") {
+        String level = heos::messageValue(m, "level");
+        if (level.length()) p->volume = level.toInt();
+        p->muted = heos::messageValue(m, "mute") == "on";
+        followedDirty_ = true;
+    } else if (r.command == "event/player_playback_error") {
+        String err = heos::messageValue(m, "error");
+        Serial.printf("[heos] %s: playback error: %s\n", p->info.name.c_str(), err.c_str());
+        setPhase(Phase::CompanionError, p->info.name + ": " + err);
+    }
+}
+
+// ---- Zones ----
+
+bool HeosSource::zonesDue(uint32_t now) const {
+    return connected_ && (!lastZonesAt_ || now - lastZonesAt_ >= ZONES_PERIOD_MS);
+}
+
+// The player's state, volume and, when asked, its track. false when it did not answer.
+bool HeosSource::refreshPlayer(PlayerState &p, bool withMedia) {
+    JsonDocument doc(psram());
+    heos::Reply r;
+    if (!request(heos::playerCommand("player/get_play_state", p.info.pid), doc, r)) return false;
+    String state = heos::messageValue(r.message, "state");
+    if (state != p.state && state == "play") p.positionAt = millis();
+    p.state = state;
+    if (withMedia) {
+        if (!request(heos::playerCommand("player/get_now_playing_media", p.info.pid), doc, r)) return false;
+        heos::Media m = heos::media(doc["payload"]);
+        bool changed = m.title != p.media.title || m.artist != p.media.artist || m.album != p.media.album;
+        if (changed && p.mediaKnown) {   // seen through a poll, not an event: the length is stale too
+            p.hasProgress = false;
+            p.mediaChangedAt = millis() ? millis() : 1;
+        }
+        if (!p.mediaKnown) p.mediaChangedAt = millis() ? millis() : 1;   // first seen: its length is coming
+        p.media = m;
+        p.mediaKnown = true;
+        if (request(heos::playerCommand("player/get_volume", p.info.pid), doc, r))
+            p.volume = heos::messageValue(r.message, "level").toInt();
+        if (request(heos::playerCommand("player/get_mute", p.info.pid), doc, r))
+            p.muted = heos::messageValue(r.message, "state") == "on";
+    }
+    return true;
+}
+
+bool HeosSource::refreshZones() {
+    lastZonesAt_ = millis() ? millis() : 1;
+    if (!connected_) return false;
+    JsonDocument doc(psram());
+    heos::Reply r;
+    if (playersDirty_) {
+        if (!request(heos::command("player/get_players"), doc, r)) {
+            setPhase(Phase::CompanionError, "The HEOS player does not list the players");
+            return false;
+        }
+        std::vector<heos::Player> list = heos::players(doc["payload"]);
+        std::vector<PlayerState> kept;
+        for (const heos::Player &pl : list) {
+            PlayerState *old = find(pl.pid);
+            PlayerState s;
+            if (old) s = *old;
+            s.info = pl;
+            kept.push_back(std::move(s));
+        }
+        players_ = std::move(kept);
+        playersDirty_ = false;
+        Serial.printf("[heos] %u player(s)\n", (unsigned)players_.size());
+    }
+    if (players_.empty()) {
+        setPhase(Phase::Idle, "The HEOS player knows no player");
+        return false;
+    }
+    String followedId = followedZoneId();
+    for (PlayerState &p : players_) {
+        bool mine = heos::pidText(p.info.pid) == followedId;
+        if (!refreshPlayer(p, !p.mediaKnown || mine)) {
+            if (!connected_) return false;
+            Serial.printf("[heos] %s did not answer\n", p.info.name.c_str());
+        }
+    }
+    auto zones = std::make_shared<std::vector<ZoneInfo>>();
+    for (const PlayerState &p : players_) {
+        bool loaded = p.media.present() && p.state != "stop";
+        zones->push_back({heos::pidText(p.info.pid), p.info.name, heos::panelState(p.state),
+                          loaded ? p.media.title : String(), loaded ? p.media.artist : String()});
+#if BOARD_HAS_GROUPING
+        zones->back().outputIds.push_back(heos::pidText(p.info.pid));
+#endif
+    }
+    if (!publishZones(zones)) {
+        setPhase(Phase::Idle, "No HEOS player to follow");
+        return false;
+    }
+    followedDirty_ = true;
+    return true;
+}
+
+// ---- Now playing ----
+
+bool HeosSource::nowPlayingDue(uint32_t now) const {
+    return connected_ && (followedDirty_ || !lastNowPlayingAt_ || now - lastNowPlayingAt_ >= NOW_PLAYING_PERIOD_MS);
+}
+
+void HeosSource::pollNowPlaying() {
+    uint32_t now = millis();
+    lastNowPlayingAt_ = now ? now : 1;
+    followedDirty_ = false;
+    PlayerState *p = followed();
+    if (!p) return;
+    if (!p->mediaKnown || !lastFollowedAskAt_ || now - lastFollowedAskAt_ >= FOLLOWED_ASK_MS) {
+        lastFollowedAskAt_ = now ? now : 1;
+        if (!refreshPlayer(*p, true)) return;
+    }
+    publishPlayer(*p);
+}
+
+void HeosSource::publishPlayer(PlayerState &p) {
+    uint32_t now = millis();
+    if (!p.media.present() || p.state == "stop") {
+        publishIdle();
+        return;
+    }
+    // A new track: its length arrives with the first progress event, a moment after its title.
+    // The net task keys a track on its length too, so wait for it rather than publish twice.
+    if (!p.hasProgress && p.mediaChangedAt && now - p.mediaChangedAt < LENGTH_WAIT_MS) return;
+    NowPlaying np;
+    np.zoneId = heos::pidText(p.info.pid);
+    np.state = heos::panelState(p.state);
+    np.title = p.media.title;
+    np.artist = p.media.artist;
+    np.album = p.media.album;
+    np.imageKey = p.media.imageUrl;
+    np.durationMs = p.durationMs;
+    np.seekMs = (int32_t)p.positionMs;
+    np.sampleAtMs = p.positionAt ? p.positionAt : now;
+    // The player pushes its position every 5 s, in whole seconds (a DNP-2000NE, 2026-12-14):
+    // the second it names had just begun, give or take the event's way out and, after a pause,
+    // how old the sample is.
+    np.quantumMs = 1000;
+    np.slackMs = p.hasProgress ? 200 : 1500;
+    np.canPlay = p.state != "play";
+    np.canPause = p.state == "play";
+    // `type` says "station" for a Spotify song too (seen 2026-12-14): the player, not the type,
+    // decides whether a skip works, and says so when it does not.
+    np.canNext = true;
+    np.canPrevious = true;
+    np.canSeek = false;   // the CLI has no seek
+    OutputInfo oi;
+    oi.id = np.zoneId;
+    oi.name = p.info.name;
+    if (p.volume >= 0) {
+        oi.volumeType = "number";
+        oi.value = (float)p.volume;
+        oi.min = 0;
+        oi.max = 100;
+        oi.step = 1;
+        oi.muted = p.muted;
+    }
+    np.outputs.push_back(std::move(oi));
+    publishNowPlaying(std::move(np));
+}
+
+// ---- Lyrics: the ladder, as in direct mode ----
+
+String HeosSource::whyNoLyrics() const { return lyricsrc::whyNoLyrics(); }
+bool HeosSource::lyricsMayAppear() const { return lyricsrc::waitingForServer(); }
+
+bool HeosSource::fetchLyrics(const String &) {
+    PlayerState *p = followed();
+    // An input (AUX, HDMI, Bluetooth: sid 1027) or a radio names no song: nothing to look up.
+    if (p && (p->media.sid == 1027 || !p->media.artist.length())) {
+        publishLyricsFailed(LyricsStatus::NotFound, "", false);
+        return true;
+    }
+    String title, artist, album;
+    uint32_t durationMs = 0;
+    currentTrack(title, artist, album, &durationMs);
+    return lyricsrc::lookup(title, artist, album, durationMs);
+}
+
+// ---- Commands ----
+
+void HeosSource::command(const Command &c) {
+    PlayerState *p = followed();
+    if (!connected_ || !p) return;
+    heos::Pid pid = p->info.pid;
+    JsonDocument doc(psram());
+    heos::Reply r;
+    auto report = [&](const String &what, bool ok) {
+        if (ok) return;
+        HttpResult res;
+        res.code = -1;
+        res.message = heos::failureText(r);
+        commandFailed(what, res);
+    };
+    auto mine = [&](const OutputInfo &o) { return forOutput(c, o); };
+    OutputInfo out;
+    out.id = heos::pidText(pid);
+
+    if (c.type == CmdType::Control) {
+        String a = c.arg;
+        bool ok;
+        if (a == "next") ok = request(heos::playerCommand("player/play_next", pid), doc, r);
+        else if (a == "previous") ok = request(heos::playerCommand("player/play_previous", pid), doc, r);
+        else {
+            if (a == "playpause") a = p->state == "play" ? "pause" : "play";
+            ok = request(heos::playerCommand("player/set_play_state", pid, "state=" + a), doc, r);
+            if (ok) {
+                if (a == "play" && p->state != "play") p->positionAt = millis();
+                p->state = a;
+            }
+        }
+        if (ok) Serial.printf("[heos] control %s ok\n", c.arg);
+        report(String("Control ") + c.arg, ok);
+    } else if (c.type == CmdType::Seek) {
+        HttpResult res;
+        res.code = -1;
+        res.message = "the hi-fi cannot seek";
+        commandFailed("Seek", res);
+        return;
+    } else if (c.type == CmdType::VolumeSet) {
+        if (!mine(out)) return;
+        int level = (int)(c.value + 0.5f);
+        level = level < 0 ? 0 : level > 100 ? 100 : level;
+        bool ok = request(heos::playerCommand("player/set_volume", pid, "level=" + String(level)), doc, r);
+        if (ok) p->volume = level;
+        report("Volume " + p->info.name, ok);
+    } else if (c.type == CmdType::Mute) {
+        if (!mine(out)) return;
+        bool ok = request(heos::playerCommand("player/set_mute", pid, c.direction ? "state=on" : "state=off"), doc, r);
+        if (ok) p->muted = c.direction != 0;
+        report(String(c.direction ? "Mute " : "Unmute ") + p->info.name, ok);
+    } else if (c.type == CmdType::Offset) {
+        publishOffset((int32_t)c.value);   // nothing to persist here: holds for this track
+        return;
+    } else if (c.type == CmdType::Volume) {
+        if (!mine(out)) return;
+        bool ok = request(heos::playerCommand(c.direction > 0 ? "player/volume_up" : "player/volume_down", pid,
+                                              "step=" + String(VOLUME_STEP)), doc, r);
+        if (ok && p->volume >= 0) {
+            int v = p->volume + (c.direction > 0 ? VOLUME_STEP : -VOLUME_STEP);
+            p->volume = v < 0 ? 0 : v > 100 ? 100 : v;
+        }
+        report("Volume " + p->info.name, ok);
+    } else {
+        return;   // library, queue, grouping, sleep timer: not this source's
+    }
+    followedDirty_ = true;   // show the effect right away
+}
+
+String HeosSource::imageUrl(const String &imageKey, int) const { return imageKey; }
+
+}  // namespace net
+
+#endif  // SOURCE_HEOS

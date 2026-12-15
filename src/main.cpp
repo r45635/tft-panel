@@ -60,6 +60,8 @@ void printStatus() {
     if (kind == settings::SourceKind::Direct)
         Serial.printf("[status] source=direct server=%s (%s) pairing=%s%s\n", s.companion.c_str(),
                       st.serverHost.length() ? "manual" : "discovered", pairing, pairedId);
+    else if (kind == settings::SourceKind::Heos)
+        Serial.printf("[status] source=heos player=%s\n", s.companion.c_str());
     else if (kind == settings::SourceKind::Companion)
         Serial.printf("[status] source=companion server=%s (%s) token=%s\n", s.companion.c_str(),
                       st.companionUrl.length() ? "manual" : "mDNS", st.accessToken.length() ? "set" : "none");

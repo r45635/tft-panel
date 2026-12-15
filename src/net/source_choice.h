@@ -10,9 +10,10 @@
 namespace settings {
 
 // Where the panel gets what it shows. The companion reads the lyrics in the listener's own
-// files; Direct talks to the music server itself. Auto looks for both at every start.
+// files; Direct talks to the music server itself. Auto looks for both at every start. Heos
+// follows a HEOS player (Denon, Marantz): whatever the hi-fi plays, from any service.
 // Stored in NVS as this number.
-enum class SourceKind : uint8_t { Companion = 0, Direct = 1, Auto = 2 };
+enum class SourceKind : uint8_t { Companion = 0, Direct = 1, Auto = 2, Heos = 3 };
 
 }  // namespace settings
 
@@ -22,11 +23,12 @@ using settings::SourceKind;
 
 // The words used for it on the console, the setup portal and the web page.
 inline const char *name(SourceKind k) {
-    return k == SourceKind::Direct ? "direct" : k == SourceKind::Auto ? "auto" : "companion";
+    return k == SourceKind::Direct ? "direct" : k == SourceKind::Auto ? "auto" : k == SourceKind::Heos ? "heos" : "companion";
 }
 inline SourceKind parse(const char *word) {
     if (!strcmp(word, "direct") || !strcmp(word, "roon")) return SourceKind::Direct;
     if (!strcmp(word, "auto")) return SourceKind::Auto;
+    if (!strcmp(word, "heos") || !strcmp(word, "hifi")) return SourceKind::Heos;
     return SourceKind::Companion;
 }
 
@@ -38,6 +40,7 @@ inline SourceKind fromStored(bool present, uint8_t value, bool wifiStored) {
     if (!present) return wifiStored ? SourceKind::Companion : SourceKind::Auto;
     if (value == (uint8_t)SourceKind::Direct) return SourceKind::Direct;
     if (value == (uint8_t)SourceKind::Auto) return SourceKind::Auto;
+    if (value == (uint8_t)SourceKind::Heos) return SourceKind::Heos;
     return SourceKind::Companion;
 }
 
@@ -60,7 +63,7 @@ struct Seen {
     bool waiting = false;
 };
 
-enum class Active : uint8_t { Looking, Companion, Direct };
+enum class Active : uint8_t { Looking, Companion, Direct, Heos };
 
 // Which source plays, step by step as things answer or stop answering. A choice made by hand is
 // fixed. Auto plays through a companion as soon as one answers, keeps the server's pairing going
@@ -71,6 +74,7 @@ class Chooser {
     Chooser(SourceKind setting, bool pairedBefore) : setting_(setting), pairedBefore_(pairedBefore) {
         if (setting == SourceKind::Companion) active_ = Active::Companion;
         if (setting == SourceKind::Direct) active_ = Active::Direct;
+        if (setting == SourceKind::Heos) active_ = Active::Heos;   // by hand only: auto does not look for it yet
     }
 
     Active step(const Seen &seen, uint32_t nowMs) {
@@ -112,6 +116,8 @@ class Chooser {
                 } else {
                     losing_ = false;
                 }
+                break;
+            case Active::Heos:
                 break;
         }
         return active_;
@@ -172,6 +178,9 @@ inline void describe(const Chooser &c, const Seen &seen, bool companionLyrics, c
                                     "server, lyrics from the companion.");
             else
                 snprintf(out, size, "Found your music server: music comes from it directly.");
+            break;
+        case Active::Heos:
+            snprintf(out, size, "Following the hi-fi: it says what it plays, whoever sends it.");
             break;
     }
 }

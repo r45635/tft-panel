@@ -4,6 +4,7 @@
 #include <ESPmDNS.h>
 #include <mdns.h>
 #include <HTTPClient.h>
+#include <NetworkClientSecure.h>
 #include <WiFi.h>
 
 #include <algorithm>
@@ -29,6 +30,7 @@
 #include "source_choice.h"
 #include "lyrics_source.h"   // companionInfo(), for the auto line
 #include "source_companion.h"
+#include "source_heos.h"
 #include "source_roon.h"
 #include "news.h"
 #include "hifi.h"
@@ -164,16 +166,22 @@ HttpResult getBytes(const String &url, uint8_t *&buf, size_t &len, size_t maxLen
     buf = nullptr;
     len = 0;
     WiFiClient client;
+    NetworkClientSecure secure;
     HTTPClient http;
     http.setConnectTimeout(3000);
     http.setTimeout(timeoutMs);
     http.useHTTP10(true);
-    if (!http.begin(client, url)) {
+    // A HEOS player hands over the cover's address on its service's CDN, which is https: the
+    // same roots the update check trusts. The companion's token goes to plain LAN addresses only,
+    // never to a stranger.
+    bool https = url.startsWith("https://");
+    if (https) secure.useBuiltinCACertBundle();
+    if (!(https ? http.begin(secure, url) : http.begin(client, url))) {
         r.code = -100;
         r.message = "bad image URL";
         return r;
     }
-    String token = settings::get().accessToken;
+    String token = https ? String() : settings::get().accessToken;
     if (token.length()) http.addHeader("Authorization", "Bearer " + token);
     r.code = http.GET();
     if (r.code != 200) {
@@ -1476,6 +1484,9 @@ CompanionSource g_companion;
 #if defined(SOURCE_ROON)
 DirectSource g_direct;
 #endif
+#if defined(SOURCE_HEOS)
+HeosSource g_heos;
+#endif
 Source *g_source = &g_companion;
 }  // namespace
 
@@ -1582,6 +1593,9 @@ void begin() {
     g_probing = st.source == settings::SourceKind::Auto;
 #if defined(SOURCE_ROON)
     if (st.source == settings::SourceKind::Direct) g_source = &g_direct;
+#endif
+#if defined(SOURCE_HEOS)
+    if (st.source == settings::SourceKind::Heos) g_source = &g_heos;
 #endif
     Serial.printf("[net] source: %s\n", g_probing ? "auto, looking for both" : g_source->name());
 #if BOARD_HAS_QUEUE || BOARD_HAS_GROUPING

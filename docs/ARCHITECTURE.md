@@ -83,7 +83,15 @@ Rules learned on the watch client:
 information comes from. `source_companion.*` is the TextFromTrack companion over its LAN HTTP API,
 which is what the panel has always used; `source_roon.*` (built where `-DSOURCE_ROON` is set) is the
 direct mode, which discovers the server, pairs with it once, subscribes to its zones and is pushed
-a position about once a second. Lyrics sit beside both, in `lyrics_source.*`. The net task keeps
+a position about once a second; `source_heos.*` (built where `-DSOURCE_HEOS` is set: the P4 boards)
+follows a **HEOS player** (Denon, Marantz) over its CLI socket (`heos.h`, port 1255): the player says
+what it plays whoever sends it - Spotify Connect, AirPlay, Bluetooth, a radio, its inputs - so the
+music server's blind spot (*Paused* while Spotify plays into the amplifier) is covered without any
+account, token or approval from the streaming service. Every player is a zone with one output, its
+own volume; the player pushes state, track and position as events and is asked again every few
+seconds. No library, queue, grouping or seek there, and lyrics climb the ladder as in direct mode.
+It is a choice made by hand (`source heos`); `auto` does not look for it yet. Lyrics sit beside
+all of them, in `lyrics_source.*`. The net task keeps
 everything that is the same whatever answers: the snapshot and its version counter, the position
 clock, the track change, the covers, the lyrics retries, the command queue and the status line. A
 source only discovers a server, reads it, and calls the `publish*` functions of `net_internal.h`.

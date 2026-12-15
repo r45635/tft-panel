@@ -56,7 +56,7 @@ a{color:#6db56d}</style></head><body>
 <label>Where the music information comes from
 <select name=source><option value=auto%ASEL%>Whatever the panel finds on the network</option>
 <option value=companion%CSEL%>The TextFromTrack companion</option>
-<option value=direct%DSEL%>The music server, directly</option></select></label>%SNOTE%
+<option value=direct%DSEL%>The music server, directly</option>%HOPT%</select></label>%SNOTE%
 <label>Companion address <small>(empty = found on the network)</small>
 <input name=companion placeholder="http://192.168.1.20:3888" value="%COMPANION%"></label>
 <label>Companion access token <small>(only if it has one; empty leaves it unchanged)</small>
@@ -378,6 +378,12 @@ void sendSettings(const String &message, bool error = false, bool keepTyped = fa
     h.replace("%ASEL%", shown == settings::SourceKind::Auto ? " selected" : "");
     h.replace("%CSEL%", shown == settings::SourceKind::Companion ? " selected" : "");
     h.replace("%DSEL%", shown == settings::SourceKind::Direct ? " selected" : "");
+#if defined(SOURCE_HEOS)
+    h.replace("%HOPT%", String("<option value=heos") + (shown == settings::SourceKind::Heos ? " selected" : "") +
+                          ">The hi-fi itself (a HEOS player: Denon, Marantz)</option>");
+#else
+    h.replace("%HOPT%", "");
+#endif
     String found = st.source == settings::SourceKind::Auto ? net::snapshot().sourceNote : String();
     h.replace("%SNOTE%", found.length() ? "<p class=found>" + esc(found) + "</p>" : String());
     h.replace("%LYRICS%", esc(val("lyrics", st.lyricsUrl)));

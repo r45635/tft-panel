@@ -36,6 +36,17 @@ void test_a_stored_source_reads_back_whatever_the_wifi() {
     TEST_ASSERT_EQUAL(SourceKind::Auto, sourcechoice::fromStored(true, 2, true));
 }
 
+void test_the_hifi_is_a_choice_made_by_hand() {
+    TEST_ASSERT_EQUAL(SourceKind::Heos, sourcechoice::fromStored(true, 3, false));
+    TEST_ASSERT_EQUAL(SourceKind::Heos, sourcechoice::parse("heos"));
+    TEST_ASSERT_EQUAL(SourceKind::Heos, sourcechoice::parse("hifi"));
+    TEST_ASSERT_EQUAL_STRING("heos", sourcechoice::name(SourceKind::Heos));
+    Chooser heos(SourceKind::Heos, false);
+    TEST_ASSERT_EQUAL(Active::Heos, heos.active());
+    TEST_ASSERT_EQUAL(Active::Heos, heos.step(BOTH_APPROVED, 1000));
+    TEST_ASSERT_EQUAL(Active::Heos, heos.step(NOTHING, 600000));
+}
+
 void test_a_choice_made_by_hand_never_moves() {
     Chooser companion(SourceKind::Companion, false);
     TEST_ASSERT_EQUAL(Active::Companion, companion.step(BOTH_APPROVED, 1000));
@@ -177,6 +188,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_a_panel_updated_with_wifi_keeps_its_companion_and_a_new_one_looks);
     RUN_TEST(test_a_stored_source_reads_back_whatever_the_wifi);
+    RUN_TEST(test_the_hifi_is_a_choice_made_by_hand);
     RUN_TEST(test_a_choice_made_by_hand_never_moves);
     RUN_TEST(test_both_found_plays_through_the_companion_at_once_then_moves_on_approval);
     RUN_TEST(test_a_companion_alone_plays_at_once);
