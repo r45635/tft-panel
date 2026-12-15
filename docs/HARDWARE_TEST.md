@@ -78,10 +78,13 @@ too — measured 2026-11-19, correcting what this file said about the VIEWE (doc
    `source=auto in use=<server>`; pause the server and play Spotify Connect into the player:
    within ~5 s the console says `[net] auto: playing through the hi-fi`, the track shows, and
    `status` names the player. Press play on the server again: back to it at once. Pause Spotify
-   instead: the panel stays on the hi-fi for a minute, then goes back to the server. Not proved
-   on a board yet (2026-12-15: written against the Denon's recorded answers and the host tests;
-   the one thing to watch is how late the player reports a pause of a stream the server sends
-   to it, which the 5 s wait must cover).
+   instead: the panel stays on the hi-fi for a minute, then goes back to the server.
+   Proved on the Waveshare 2026-12-15 (Spotify Connect into a Denon Home 150, Roon paused on the
+   same zone): the hand-over at boot and while running, the Spotify cover over https (639x640,
+   which the decoder refused until its limit went from 512 to 1024 px), 24 synced lines from the
+   companion, `control next|pause|play` and `volume +` acting on the player (3 → 6 %). A pinned
+   server zone logs "pinned zone not found" once while the hi-fi is followed: expected. Still to
+   see: the way back once the server plays again, and the minute after Spotify stops.
 8. **Lyrics timing**: on a song with synced lyrics, each line lights up as the singer starts it.
    `status` prints `lead=250` unless it was changed (the default, src/net/settings.h) and a
    🪤 `clock window` is **not a board characteristic and a single reading means nothing**. It is
