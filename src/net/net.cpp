@@ -1508,13 +1508,34 @@ void quietly(F &&fn) {
     g_quiet = false;
 }
 
-// Auto: asks both sources whether they answer, lets the chooser pick (source_choice.h) and hands
-// the snapshot to the one it picked. The one not in use is asked quietly, so the server's pairing
-// goes on behind the companion's music. false while nothing plays yet.
+// Auto: asks every source whether it answers, lets the chooser pick (source_choice.h) and hands
+// the snapshot to the one it picked. The ones not in use are asked quietly, so the server's
+// pairing goes on behind the companion's music, and the hi-fi's state is known while the server
+// plays. false while nothing plays yet.
+#if defined(SOURCE_HEOS)
+// Behind another source, the players are asked for their state on their own schedule; the
+// socket needs no more than its events read. A player is taken from the hi-fi power scan
+// (hifi_power.cpp), which already knows who is on the network: no mDNS query here, whose 3 s
+// would stall the net task every few seconds on a network with no HEOS player at all.
+void tendHeosQuietly(uint32_t now) {
+    quietly([&] {
+        if (!g_heos.ready()) {
+            String name, ip;
+            if (hifi::knownPlayer(name, ip)) g_heos.connectTo(ip, name, now);
+            if (!g_heos.ready() && g_heos.zonesDue(now)) g_heos.refreshZones();   // connected, players not listed yet
+            return;
+        }
+        g_heos.pump();
+        if (g_heos.zonesDue(now)) g_heos.refreshZones();
+    });
+}
+#endif
+
 bool chooseSource(uint32_t now) {
     using sourcechoice::Active;
     if (settings::source() != settings::SourceKind::Auto) return true;
     Active was = g_chooser.active();
+    Active music = g_chooser.music();
     sourcechoice::Seen seen;
 #if defined(SOURCE_ROON)
     if (was != Active::Direct) quietly([&] { g_direct.connect(now); });
@@ -1527,7 +1548,7 @@ bool chooseSource(uint32_t now) {
     // and answers /api/roon/zones with 503 - picking it would play nothing (2026-12-03).
     if (was == Active::Companion) {
         seen.companion = g_companion.ready();
-    } else if (was == Active::Direct && seen.approved) {
+    } else if (music == Active::Direct && seen.approved) {
         g_companionCheckedAt = 0;   // not needed while the server plays
         g_companionAnswers = false;
     } else {
@@ -1539,6 +1560,18 @@ bool chooseSource(uint32_t now) {
         }
         seen.companion = g_companionAnswers;
     }
+    // Whether the music source plays, from the side the chooser is at underneath the hi-fi. The
+    // server is pushed to (its zones stay current while it is asked quietly); the companion was
+    // just polled above when it is not the source in use.
+    if (music == Active::Companion) seen.playing = g_companion.anyZonePlaying();
+#if defined(SOURCE_ROON)
+    if (music == Active::Direct) seen.playing = g_direct.anyZonePlaying();
+#endif
+#if defined(SOURCE_HEOS)
+    if (was != Active::Heos) tendHeosQuietly(now);
+    seen.heos = g_heos.ready();
+    seen.heosPlaying = g_heos.anyZonePlaying();
+#endif
     Active active = g_chooser.step(seen, millis());
 
     settings::Settings st = settings::get();
@@ -1559,18 +1592,26 @@ bool chooseSource(uint32_t now) {
         });
     }
     if (active != was) {
-#if defined(SOURCE_ROON)
         if (board::HAS_QUEUE) g_source->queueClosed();   // the next one follows it if the screen is open
+#if defined(SOURCE_ROON)
         if (active == Active::Direct) {
             g_source = &g_direct;
             g_direct.bringForward();
-        } else if (active == Active::Companion) {
+        }
+#endif
+#if defined(SOURCE_HEOS)
+        if (active == Active::Heos) {
+            g_source = &g_heos;
+            g_heos.bringForward();
+        }
+#endif
+        if (active == Active::Companion) {
             g_source = &g_companion;
             internal::publishServer(g_companion.url());
             g_companion.zoneSelectionChanged();   // ask for what is playing at once
         }
-#endif
-        Serial.printf("[net] auto: playing through the %s\n", active == Active::Direct ? "server" : "companion");
+        Serial.printf("[net] auto: playing through the %s\n",
+                      active == Active::Direct ? "server" : active == Active::Heos ? "hi-fi" : "companion");
 #if BOARD_HAS_QUEUE || BOARD_HAS_GROUPING
         bool can = active != Active::Looking && g_source->caps().queueAndGrouping;
         update([&](Snapshot &s) { s.canQueueAndGroup = can; });

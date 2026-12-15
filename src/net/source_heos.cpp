@@ -14,6 +14,7 @@ using namespace internal;
 namespace {
 
 constexpr uint32_t DISCOVERY_PERIOD_MS = 5000;
+constexpr uint32_t AUTO_PROBE_MS = 30000;        // behind another source: a player that does not answer costs 3 s
 constexpr uint32_t ZONES_PERIOD_MS = 10000;      // every player's state, in case an event was missed
 constexpr uint32_t NOW_PLAYING_PERIOD_MS = 1000; // publish the followed player from what is known
 constexpr uint32_t FOLLOWED_ASK_MS = 5000;       // ...and ask it again this often
@@ -69,7 +70,18 @@ bool HeosSource::connect(uint32_t now) {
         setPhase(Phase::Discovering, "No HEOS player found on the network yet (is the hi-fi on?)");
         return false;
     }
-    String ip = hostOf(url);
+    return open(hostOf(url), announced);
+}
+
+bool HeosSource::connectTo(const String &ip, const String &name, uint32_t now) {
+    if (lastDiscoveryAt_ && now - lastDiscoveryAt_ < AUTO_PROBE_MS) return false;
+    lastDiscoveryAt_ = now ? now : 1;
+    if (WiFi.status() != WL_CONNECTED || !ip.length()) return false;
+    return open(ip, name);
+}
+
+// The socket to the player at `ip`, the events switched on. Any player serves the whole house.
+bool HeosSource::open(const String &ip, const String &announced) {
     if (!sock_.connect(ip.c_str(), heos::CLI_PORT, 3000)) {
         setPhase(Phase::CompanionError, "The HEOS player at " + ip + " refuses the connection");
         return false;
@@ -92,6 +104,19 @@ bool HeosSource::connect(uint32_t now) {
     lastZonesAt_ = 0;
     lastHeartbeatAt_ = millis();
     return true;
+}
+
+void HeosSource::bringForward() {
+    publishServer(host_);
+    lastZonesAt_ = 0;        // the players as zones, at once
+    followedDirty_ = true;   // and the one that plays
+}
+
+bool HeosSource::anyZonePlaying() const {
+    if (!connected_) return false;
+    for (const PlayerState &p : players_)
+        if (p.state == "play") return true;
+    return false;
 }
 
 // Reads one "\r\n"-terminated line into `line`, waiting at most `timeoutMs` (0 = what is there).

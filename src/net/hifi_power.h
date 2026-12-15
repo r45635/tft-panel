@@ -10,6 +10,10 @@ namespace net::hifi {
 
 void tick(uint32_t now);   // from the net task's loop, Wi-Fi or not
 
+// A player heard on the network, the one switched on if any is known to be: its announced name
+// and IPv4 into `name` and `ip`. false when none was heard yet. No request, no scan.
+bool knownPlayer(String &name, String &ip);
+
 // Power of the player `device` (its announced name): 1 on, 0 standby, -1 not found / no answer.
 // Blocks for one request (~100 ms; up to a scan of ~2 s when the player is not known yet).
 int8_t powerState(const String &device);

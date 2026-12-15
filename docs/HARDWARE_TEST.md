@@ -74,6 +74,14 @@ too — measured 2026-11-19, correcting what this file said about the VIEWE (doc
    position from the 5 s progress events (clock window ~1.2 s). Still to prove on a board: the
    transport and volume buttons, pause/resume from the phone, a Spotify Connect stream (https
    cover), the VIEWE, and the CrowPanel's flash cost.
+   **Auto with a hi-fi** (P4 boards): `source auto`. While the server plays, `status` says
+   `source=auto in use=<server>`; pause the server and play Spotify Connect into the player:
+   within ~5 s the console says `[net] auto: playing through the hi-fi`, the track shows, and
+   `status` names the player. Press play on the server again: back to it at once. Pause Spotify
+   instead: the panel stays on the hi-fi for a minute, then goes back to the server. Not proved
+   on a board yet (2026-12-15: written against the Denon's recorded answers and the host tests;
+   the one thing to watch is how late the player reports a pause of a stream the server sends
+   to it, which the 5 s wait must cover).
 8. **Lyrics timing**: on a song with synced lyrics, each line lights up as the singer starts it.
    `status` prints `lead=250` unless it was changed (the default, src/net/settings.h) and a
    🪤 `clock window` is **not a board characteristic and a single reading means nothing**. It is

@@ -79,6 +79,10 @@ class Source {
     virtual bool nowPlayingDue(uint32_t now) const = 0;
     virtual void pollNowPlaying() = 0;
     virtual void zoneSelectionChanged() = 0;       // the followed zone was pinned or unpinned
+    // A zone of this source plays, from the last thing it heard. Read by the automatic choice
+    // (source_choice.h) whether or not this source is the one in use, so it is kept up to date
+    // even while the source is asked quietly.
+    virtual bool anyZonePlaying() const { return false; }
 
     // --- Acting ---
     virtual void command(const Command &c) = 0;    // control, volume, mute, lyrics offset

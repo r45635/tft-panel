@@ -218,7 +218,12 @@ int sourceRow(settings::SourceKind k) {
 
 String sourceText(settings::SourceKind k, const String &found) {
     if (k == settings::SourceKind::Auto)
-        return found.length() ? found : String("Looks for a music server and a TextFromTrack companion at every start.");
+        return found.length() ? found
+                              : String("Looks for a music server and a TextFromTrack companion at every start"
+#if defined(SOURCE_HEOS)
+                                       ", and follows the hi-fi (HEOS) while it plays and the server does not"
+#endif
+                                       ".");
     if (k == settings::SourceKind::Heos)
         return "The hi-fi says what it plays, whoever sends it: Spotify Connect, AirPlay, Bluetooth, a radio. "
                "Lyrics come from the Lyrics setting.";
@@ -248,6 +253,9 @@ void confirmSource(settings::SourceKind kind) {
                                   "setting points."
                            : automatic ? "The panel restarts and looks for both. A music server is used for the "
                                        "music, and a companion, if there is one, for the lyrics."
+#if defined(SOURCE_HEOS)
+                                       " A HEOS player is followed while it plays and the server does not."
+#endif
                            : direct ? "The panel restarts, finds the server itself and asks you to "
                                       "enable it there once. Lyrics then come from wherever the "
                                       "Lyrics setting points."

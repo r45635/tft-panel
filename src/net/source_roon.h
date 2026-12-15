@@ -36,6 +36,7 @@ class DirectSource : public Source {
     bool nowPlayingDue(uint32_t) const override { return false; }
     void pollNowPlaying() override {}
     void zoneSelectionChanged() override;
+    bool anyZonePlaying() const override { return anyPlaying_; }
 
     void command(const Command &c) override;
     // No lyrics of its own: a music server does not hand them to an extension. It climbs the
@@ -72,6 +73,7 @@ class DirectSource : public Source {
 
     bool started_ = false;
     bool healthy_ = false;      // the first full zone list confirms a freshly installed image
+    bool anyPlaying_ = false;   // from the last push, whatever it changed
     String trackKey_;           // to spot a track change before publishing
     uint32_t queueSerial_ = 0;  // bumped by every queue push
     String queueFor_;           // the zone of the last queue push

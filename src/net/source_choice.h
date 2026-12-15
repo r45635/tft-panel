@@ -10,8 +10,9 @@
 namespace settings {
 
 // Where the panel gets what it shows. The companion reads the lyrics in the listener's own
-// files; Direct talks to the music server itself. Auto looks for both at every start. Heos
-// follows a HEOS player (Denon, Marantz): whatever the hi-fi plays, from any service.
+// files; Direct talks to the music server itself. Heos follows a HEOS player (Denon, Marantz):
+// whatever the hi-fi plays, from any service. Auto looks for all of them at every start and,
+// while a hi-fi plays and the music server does not, follows the hi-fi.
 // Stored in NVS as this number.
 enum class SourceKind : uint8_t { Companion = 0, Direct = 1, Auto = 2, Heos = 3 };
 
@@ -53,14 +54,25 @@ constexpr uint32_t FALLBACK_MS = 15000;
 // After falling back to the companion, the server is not taken again for this long, so a server
 // that comes and goes cannot make the panel switch back and forth.
 constexpr uint32_t HOLD_MS = 60000;
+// The hi-fi plays and the music server does not: this long before following the hi-fi, so a
+// pause on the server, which the player may report a moment later, does not move the panel.
+constexpr uint32_t HEOS_TAKE_MS = 5000;
+// The hi-fi stopped playing and the music server has not started: this long before going back
+// to the server, so a Spotify pause between two songs keeps the panel where it is.
+constexpr uint32_t HEOS_RELEASE_MS = 60000;
 
 // What answers right now. `approved`: the server accepted this panel and sends its zones;
-// `waiting`: the server answered and waits for someone to enable the panel in its settings.
+// `waiting`: the server answered and waits for someone to enable the panel in its settings;
+// `playing`: a zone of the music source in use (companion or server) plays; `heos`: a HEOS
+// player answers; `heosPlaying`: one of them plays.
 struct Seen {
     bool companion = false;
     bool server = false;
     bool approved = false;
     bool waiting = false;
+    bool playing = false;
+    bool heos = false;
+    bool heosPlaying = false;
 };
 
 enum class Active : uint8_t { Looking, Companion, Direct, Heos };
@@ -68,18 +80,37 @@ enum class Active : uint8_t { Looking, Companion, Direct, Heos };
 // Which source plays, step by step as things answer or stop answering. A choice made by hand is
 // fixed. Auto plays through a companion as soon as one answers, keeps the server's pairing going
 // behind it, and moves to the server once it accepts the panel: waiting for that approval never
-// keeps the music off.
+// keeps the music off. Over that, the hi-fi: when a HEOS player plays and the music source does
+// not, the panel follows the player (that is what the server cannot see: Spotify Connect,
+// AirPlay, an input), and comes back as soon as the server plays again, or a minute after the
+// hi-fi stopped. A hi-fi alone on the network, with no server or companion, is followed as it is.
 class Chooser {
   public:
     Chooser(SourceKind setting, bool pairedBefore) : setting_(setting), pairedBefore_(pairedBefore) {
         if (setting == SourceKind::Companion) active_ = Active::Companion;
         if (setting == SourceKind::Direct) active_ = Active::Direct;
-        if (setting == SourceKind::Heos) active_ = Active::Heos;   // by hand only: auto does not look for it yet
+        if (setting == SourceKind::Heos) active_ = Active::Heos;
     }
 
     Active step(const Seen &seen, uint32_t nowMs) {
         seen_ = seen;
         if (setting_ != SourceKind::Auto) return active_;
+        stepMusic(seen, nowMs);
+        stepHifi(seen, nowMs);
+        return active_ = onHeos_ ? Active::Heos : music_;
+    }
+
+    Active active() const { return active_; }
+    // The source the music server side is at, under the hi-fi when the hi-fi is followed.
+    Active music() const { return setting_ == SourceKind::Auto ? music_ : active_; }
+    // Auto, playing through the companion, and the server waits for the panel to be enabled.
+    bool awaitingApproval() const {
+        return setting_ == SourceKind::Auto && active_ == Active::Companion && seen_.waiting;
+    }
+
+  private:
+    // The companion and the server, as before the hi-fi existed.
+    void stepMusic(const Seen &seen, uint32_t nowMs) {
         if (seen.companion && !companionSeen_) {
             companionSeen_ = true;
             companionSince_ = nowMs;
@@ -88,7 +119,7 @@ class Chooser {
             serverSeen_ = true;
             serverSince_ = nowMs;
         }
-        switch (active_) {
+        switch (music_) {
             case Active::Looking:
                 if (seen.approved) take(Active::Direct);
                 else if (seen.companion && (!pairedBefore_ || nowMs - companionSince_ >= PAIRED_WAIT_MS))
@@ -118,20 +149,62 @@ class Chooser {
                 }
                 break;
             case Active::Heos:
-                break;
+                break;   // never the music side
         }
-        return active_;
     }
 
-    Active active() const { return active_; }
-    // Auto, playing through the companion, and the server waits for the panel to be enabled.
-    bool awaitingApproval() const {
-        return setting_ == SourceKind::Auto && active_ == Active::Companion && seen_.waiting;
+    // The hi-fi over them. `playing` is the music source's word; the player's state is read
+    // only once a player answers.
+    void stepHifi(const Seen &seen, uint32_t nowMs) {
+        bool nothingElse = music_ == Active::Looking && !seen.companion && !seen.server;
+        if (seen.heos && !heosSeen_) {
+            heosSeen_ = true;
+            heosSince_ = nowMs;
+        }
+        if (!seen.heos) heosSeen_ = false;
+        if (onHeos_) {
+            bool back = false;
+            if (!seen.heos) back = music_ != Active::Looking;          // the player is gone
+            else if (seen.playing && music_ != Active::Looking) back = true;   // the server plays: it wins
+            else if (!seen.heosPlaying && music_ != Active::Looking) {
+                if (!heosQuiet_) {
+                    heosQuiet_ = true;
+                    heosQuietSince_ = nowMs;
+                }
+                back = nowMs - heosQuietSince_ >= HEOS_RELEASE_MS;
+            } else {
+                heosQuiet_ = false;
+            }
+            if (back) {
+                onHeos_ = false;
+                heosQuiet_ = false;
+                wanting_ = false;
+            }
+            return;
+        }
+        if (!seen.heos) {
+            wanting_ = false;
+            return;
+        }
+        if (seen.heosPlaying && !seen.playing) {
+            if (!wanting_) {
+                wanting_ = true;
+                wantingSince_ = nowMs;
+            }
+            if (nowMs - wantingSince_ >= HEOS_TAKE_MS || nothingElse) follow();
+        } else if (nothingElse && nowMs - heosSince_ >= PAIRED_WAIT_MS) {
+            follow();   // the only thing on this network: follow it, playing or not
+        } else {
+            wanting_ = false;
+        }
     }
-
-  private:
+    void follow() {
+        onHeos_ = true;
+        wanting_ = false;
+        heosQuiet_ = false;
+    }
     void take(Active a) {
-        active_ = a;
+        music_ = a;
         losing_ = false;
         approvedHere_ = a == Active::Direct && seen_.approved;
     }
@@ -145,10 +218,13 @@ class Chooser {
 
     SourceKind setting_;
     bool pairedBefore_;
-    Active active_ = Active::Looking;
+    Active active_ = Active::Looking;   // what plays: the hi-fi when followed, else music_
+    Active music_ = Active::Looking;    // the companion/server side, which goes on underneath
     Seen seen_;
     bool companionSeen_ = false, serverSeen_ = false, losing_ = false, held_ = false, approvedHere_ = false;
     uint32_t companionSince_ = 0, serverSince_ = 0, lostSince_ = 0, heldSince_ = 0;
+    bool onHeos_ = false, heosSeen_ = false, wanting_ = false, heosQuiet_ = false;
+    uint32_t heosSince_ = 0, wantingSince_ = 0, heosQuietSince_ = 0;
 };
 
 // The line that says what the automatic choice found, for someone who has never heard of either.
@@ -180,7 +256,11 @@ inline void describe(const Chooser &c, const Seen &seen, bool companionLyrics, c
                 snprintf(out, size, "Found your music server: music comes from it directly.");
             break;
         case Active::Heos:
-            snprintf(out, size, "Following the hi-fi: it says what it plays, whoever sends it.");
+            if (seen.companion || seen.server)
+                snprintf(out, size, "Following the hi-fi while it plays and your music server does not. "
+                                    "Back to the server when it plays again.");
+            else
+                snprintf(out, size, "Found a HEOS player (Denon, Marantz): following what the hi-fi plays.");
             break;
     }
 }

@@ -21,6 +21,7 @@ class CompanionSource : public Source {
     bool nowPlayingDue(uint32_t now) const override;
     void pollNowPlaying() override;
     void zoneSelectionChanged() override { lastZonesAt_ = 0; }
+    bool anyZonePlaying() const override { return anyPlaying_; }
 
     void command(const Command &c) override;
     bool fetchLyrics(const String &zoneId) override;
@@ -45,6 +46,7 @@ class CompanionSource : public Source {
     String baseUrl_;            // "http://host:port", empty until discovered
     bool fromMdns_ = false;     // a discovered address is dropped after repeated failures
     int consecutiveFails_ = 0;
+    bool anyPlaying_ = false;   // from the last zone list
     uint32_t lastDiscoveryAt_ = 0, lastZonesAt_ = 0, lastNowPlayingAt_ = 0;
 };
 

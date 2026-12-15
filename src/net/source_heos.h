@@ -26,6 +26,13 @@ class HeosSource : public Source {
 
     bool ready() const override { return connected_ && !players_.empty(); }
     bool connect(uint32_t now) override;
+    // For the automatic choice (source_choice.h), which already knows the players on the network
+    // from the hi-fi power scan: opens the socket to this one, no mDNS query of its own. Throttled
+    // like connect(). `name` is how the player announces itself, for the status line.
+    bool connectTo(const String &ip, const String &name, uint32_t now);
+    // Made the source in use while already connected behind another one: publishes what it has.
+    void bringForward();
+    const String &host() const { return host_; }
     void reset() override;
     void pump() override;
 
@@ -34,6 +41,7 @@ class HeosSource : public Source {
     bool nowPlayingDue(uint32_t now) const override;
     void pollNowPlaying() override;
     void zoneSelectionChanged() override { followedDirty_ = true; }
+    bool anyZonePlaying() const override;
 
     void command(const Command &c) override;
     bool fetchLyrics(const String &zoneId) override;
@@ -61,6 +69,7 @@ class HeosSource : public Source {
 
     // One command, its answer. Events read meanwhile are handled. The answer's `payload` is left
     // in `doc`; false on a failed command, a closed socket or no answer in time.
+    bool open(const String &ip, const String &announced);
     bool request(const String &line, JsonDocument &doc, heos::Reply &r, uint32_t timeoutMs = 4000);
     bool readLine(String &line, uint32_t timeoutMs);
     void handleEvent(const heos::Reply &r);

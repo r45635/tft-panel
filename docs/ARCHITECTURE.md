@@ -90,7 +90,10 @@ music server's blind spot (*Paused* while Spotify plays into the amplifier) is c
 account, token or approval from the streaming service. Every player is a zone with one output, its
 own volume; the player pushes state, track and position as events and is asked again every few
 seconds. No library, queue, grouping or seek there, and lyrics climb the ladder as in direct mode.
-It is a choice made by hand (`source heos`); `auto` does not look for it yet. Lyrics sit beside
+It is a choice by hand (`source heos`), and `auto` lays it over the companion/server choice
+(`source_choice.h`): while a player plays and the music source does not, the panel follows the
+player, and comes back as soon as the server plays or a minute after the hi-fi stopped; the
+sources not in use are asked quietly for whether a zone of theirs plays. Lyrics sit beside
 all of them, in `lyrics_source.*`. The net task keeps
 everything that is the same whatever answers: the snapshot and its version counter, the position
 clock, the track change, the covers, the lyrics retries, the command queue and the status line. A

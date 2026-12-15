@@ -752,8 +752,11 @@ already finds for the hi-fi power feature.
       6 s for its length (one progress period), so it is published once, not twice.
 - [ ] Still a board's to prove: the transport and volume buttons, pause/resume from the phone, a
       Spotify Connect stream (https cover), the VIEWE, a player in network standby.
-- [ ] `auto` does not look for the hi-fi yet: a later step, once the fixed choice is proved
-      (prefer whichever source reports *playing*).
+- [x] `auto` follows the hi-fi while a player plays and the music source does not (5 s), back
+      to the server as soon as it plays, or a minute after the hi-fi stopped; a hi-fi alone on
+      the network is followed as it is (2026-12-15, 7 host tests). Behind another source the
+      HEOS socket is opened to a player the hi-fi power scan already knows (no mDNS query of its
+      own) and only its events are read. Not proved on a board yet (docs/HARDWARE_TEST.md).
 - [ ] The CrowPanel: a text protocol with no TLS; measure with `tools/flashmap.py` before deciding.
 
 ## Other boards (not started)

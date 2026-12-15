@@ -182,6 +182,16 @@ void runRequest(const Request &r) {
 
 }  // namespace
 
+bool knownPlayer(String &name, String &ip) {
+    const Player *pick = nullptr;
+    for (const Player &p : g_players)
+        if (!pick || (p.power == 1 && pick->power != 1)) pick = &p;
+    if (!pick) return false;
+    name = pick->name;
+    ip = pick->ip;
+    return true;
+}
+
 int8_t powerState(const String &device) {
     Player *p = find(device, true);
     return p ? queryPower(*p) : -1;
