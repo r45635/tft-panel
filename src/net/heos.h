@@ -17,6 +17,7 @@
 
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include <vector>
 
@@ -123,6 +124,18 @@ inline Media media(JsonVariantConst payload) {
     m.sid = payload["sid"] | 0;
     if (!m.title.length() && m.station.length()) m.title = m.station;   // a radio: the station is the title
     return m;
+}
+
+// Spotify's album cover at 300 px instead of the 640 px a player hands over: the same picture
+// under another size code in its CDN address (ab67616d0000b273 = 640, ab67616d00001e02 = 300).
+// Spotify does not document these codes; any other address, or another kind of picture (a
+// podcast's), comes back unchanged. For a board where a 640 px JPEG over HTTPS takes seconds.
+inline String spotifyCover300(const String &url) {
+    static const char *HOST = "https://i.scdn.co/image/", *BIG = "ab67616d0000b273", *MID = "ab67616d00001e02";
+    if (!url.startsWith(HOST)) return url;
+    size_t at = strlen(HOST);
+    if (url.length() != at + 40 || url.substring(at, at + 16) != BIG) return url;
+    return String(HOST) + MID + url.substring(at + 16);
 }
 
 // The service a `sid` stands for, in the words the HEOS app uses.

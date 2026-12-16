@@ -76,6 +76,7 @@ class HeosSource : public Source {
     bool request(const String &line, JsonDocument &doc, heos::Reply &r, uint32_t timeoutMs = 4000);
     bool readLine(String &line, uint32_t timeoutMs);
     void handleEvent(const heos::Reply &r);
+    void holdTitle(PlayerState &p);
     void dropConnection(const char *why);
     PlayerState *find(heos::Pid pid);
     PlayerState *followed();

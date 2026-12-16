@@ -80,7 +80,10 @@ too — measured 2026-11-19, correcting what this file said about the VIEWE (doc
    player's progress outran its title (fixed 2026-12-15, CrowPanel).
    CrowPanel, 2026-12-15, auto: follows the hi-fi, synced lyrics, both sides in `zones`; internal
    RAM 45-49 KB free (low water 33 KB, was ~51 KB before HEOS); a Spotify cover (640 px, https)
-   takes 5-7 s there against ~1.3 s on the Waveshare.
+   took 5-7 s there against ~1.3 s on the Waveshare, so the CrowPanel asks Spotify's CDN for the
+   300 px one (`heos::spotifyCover300`): 3.7-4.2 s, most of it the HTTPS connection; drawn sharp,
+   a little smaller than a server's cover (300 against ~375 px). On a track change, `[net]
+   track:` prints once: both orders of the player's two events were seen, and both are held.
    **Auto with a hi-fi** (every board): `source auto`. While the server plays, `status` says
    `source=auto in use=<server>`; pause the server and play Spotify Connect into the player:
    within ~5 s the console says `[net] auto: playing through the hi-fi`, the track shows, and

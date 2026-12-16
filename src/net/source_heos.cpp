@@ -217,6 +217,15 @@ HeosSource::PlayerState *HeosSource::find(heos::Pid pid) {
     return nullptr;
 }
 
+// The track changed (announced, or a new length): the title held is the old one, and the player
+// may still answer it for a few seconds whichever came first (2026-12-15, both orders seen on
+// the CrowPanel). publishPlayer() waits for another title, STALE_TITLE_MS at most.
+void HeosSource::holdTitle(PlayerState &p) {
+    if (p.staleSince || !p.media.title.length()) return;   // already held: keep the first one
+    p.staleTitle = p.media.title;
+    p.staleSince = millis() ? millis() : 1;
+}
+
 HeosSource::PlayerState *HeosSource::followed() {
     String id = followedZoneId();
     return id.length() ? find(heos::pidFrom(id)) : nullptr;
@@ -240,6 +249,7 @@ void HeosSource::handleEvent(const heos::Reply &r) {
             lastZonesAt_ = 0;   // the zone list carries the state: a playing zone may now be followed
         }
     } else if (r.command == "event/player_now_playing_changed") {
+        holdTitle(*p);
         p->mediaKnown = false;
         // The new track's first progress (position 0, its length) may have come just before this
         // event rather than just after: keep it, or the length waits for the next one, 5 s on.
@@ -254,10 +264,9 @@ void HeosSource::handleEvent(const heos::Reply &r) {
             // (it can come second), and the player still answers the old title for a moment: so
             // the old title is not published with the new length until it changes (CrowPanel,
             // 2026-12-15: "De Palmas (186 s)", then Balavoine's 186 s song).
-            if (pr.durationMs && p->durationMs && pr.durationMs != p->durationMs && p->mediaKnown) {
+            if (pr.durationMs && p->durationMs && pr.durationMs != p->durationMs) {
+                holdTitle(*p);
                 p->mediaKnown = false;
-                p->staleTitle = p->media.title;
-                p->staleSince = millis() ? millis() : 1;
             }
             p->positionMs = pr.positionMs;
             if (pr.durationMs) p->durationMs = pr.durationMs;
@@ -512,7 +521,15 @@ void HeosSource::command(const Command &c) {
     followedDirty_ = true;   // show the effect right away
 }
 
-String HeosSource::imageUrl(const String &imageKey, int) const { return imageKey; }
+String HeosSource::imageUrl(const String &imageKey, int) const {
+#if defined(BOARD_CROWPANEL7)
+    // A 640 px Spotify cover over HTTPS took 5-7 s on the S3 (2026-12-15); the P4 boards take
+    // the full one in ~1.3 s and show it at 480 px.
+    return heos::spotifyCover300(imageKey);
+#else
+    return imageKey;
+#endif
+}
 
 }  // namespace net
 

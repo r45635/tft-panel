@@ -108,6 +108,16 @@ void test_states_and_progress() {
     TEST_ASSERT_FALSE(progress("pid=5&state=play", p));
 }
 
+void test_spotify_cover_at_300_px() {
+    TEST_ASSERT_EQUAL_STRING("https://i.scdn.co/image/ab67616d00001e027f405bc5073414aa55025101",
+                             net::heos::spotifyCover300("https://i.scdn.co/image/ab67616d0000b2737f405bc5073414aa55025101").c_str());
+    // A podcast's picture, a local album-art server, an odd length: unchanged.
+    const char *same[] = {"https://i.scdn.co/image/ab6765630000ba8a79542c833e6f0e8a2a903e44",
+                          "http://192.168.2.34:8015/local-server/albumart/513cf4f65113ec17224248986beaf75e",
+                          "https://i.scdn.co/image/ab67616d0000b2737f405bc5", ""};
+    for (const char *u : same) TEST_ASSERT_EQUAL_STRING(u, net::heos::spotifyCover300(u).c_str());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_commands_are_spelled_as_the_players_expect);
@@ -116,5 +126,6 @@ int main() {
     RUN_TEST(test_players_payload);
     RUN_TEST(test_media_song_and_station);
     RUN_TEST(test_states_and_progress);
+    RUN_TEST(test_spotify_cover_at_300_px);
     return UNITY_END();
 }
