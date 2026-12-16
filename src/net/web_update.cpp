@@ -71,7 +71,7 @@ a{color:#6db56d}</style></head><body>
 <input name=weather placeholder="Montreal" value="%WEATHER%"></label>%WNOTE%
 <label>News feed <small>(RSS or Atom, slid under the clock; empty = none)</small>
 <input name=news placeholder="https://example.com/rss" value="%NEWS%"></label>%NNOTE%
-%HIFI%%BMSG%<button>Save</button></form>
+%WRADIO%%HIFI%%BMSG%<button>Save</button></form>
 %FORGET%
 <p><small>Firmware update: <a href=/update>/update</a> &middot; open source (MIT):
 <a href="https://github.com/r45635/tft-panel">github.com/r45635/tft-panel</a></small></p>
@@ -431,6 +431,15 @@ void sendSettings(const String &message, bool error = false, bool keepTyped = fa
     if (snap.newsProblem.length()) nnote = "<p class=warn>" + esc(snap.newsProblem) + "</p>";
     else if (snap.news.length()) nnote = "<p class=found>Showing " + esc(snap.news.substring(0, 60)) + "...</p>";
     h.replace("%NNOTE%", nnote);
+#if defined(SOURCE_HEOS)
+    // The wake-up's radio: played on a HEOS player, and the backup of a silent server zone.
+    h.replace("%WRADIO%", "<label>Wake-up radio <small>(an internet radio address, played on a HEOS "
+                          "player at the wake-up, or when your music server's zone stays silent; empty = none)</small>"
+                          "<input name=wakeradio placeholder=\"http://stream.example/radio.mp3\" value=\"" +
+                              esc(val("wakeradio", st.wakeRadio)) + "\"></label>");
+#else
+    h.replace("%WRADIO%", "");
+#endif
     h.replace("%HIFI%", hifiRows(snap));
     g_server->send(200, "text/html; charset=utf-8", h);
 }
@@ -456,7 +465,8 @@ void handleSettingsSave() {
         return v;
     };
     String companion = arg("companion", was.companionUrl), lyrics = arg("lyrics", was.lyricsUrl),
-           weather = arg("weather", was.weatherPlace), news = arg("news", was.newsUrl);
+           weather = arg("weather", was.weatherPlace), news = arg("news", was.newsUrl),
+           wakeRadio = arg("wakeradio", was.wakeRadio);
     if (companion.length() && !companion.startsWith("http://")) {
         sendSettings("Nothing was saved. The companion address starts with http://", true, true);
         return;
@@ -467,6 +477,10 @@ void handleSettingsSave() {
     }
     if (news.length() && !news.startsWith("http")) {
         sendSettings("Nothing was saved. The news feed starts with http:// or https://", true, true);
+        return;
+    }
+    if (wakeRadio.length() && !wakeRadio.startsWith("http")) {
+        sendSettings("Nothing was saved. The wake-up radio starts with http:// or https://", true, true);
         return;
     }
     while (companion.endsWith("/")) companion.remove(companion.length() - 1);
@@ -487,6 +501,7 @@ void handleSettingsSave() {
     if (arg("lyricstoken").length()) note("lyrics token");
     if (weather != was.weatherPlace) note("weather town");
     if (news != was.newsUrl) note("news feed");
+    if (wakeRadio != was.wakeRadio) note("wake-up radio");
     // Hi-fi links: one select per zone, sent only when the page listed players.
     if (g_server->hasArg("hifin")) {
         std::vector<net::hifi::Link> links = net::hifi::parseLinks(was.hifiLinks);
@@ -508,6 +523,7 @@ void handleSettingsSave() {
     if (arg("lyricstoken").length()) settings::setLyricsToken(arg("lyricstoken"));
     settings::setWeatherPlace(weather);
     settings::setNewsUrl(news);
+    if (wakeRadio != was.wakeRadio) settings::setWakeRadio(wakeRadio);
     net::lyricsrc::forgetDiscovered();
     net::relookupLyrics();
     net::weather::reset();

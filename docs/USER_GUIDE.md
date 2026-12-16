@@ -265,6 +265,15 @@ play/pause, next, volume − / +, settings.
   it during the rise also ends it, the usual volume back. Afterwards the panel follows the zone it followed
   before. The idle clock shows *wake-up 7:30* when it rings within a day. It needs the clock set.
 
+  **Wake-up radio** (with a HEOS hi-fi, Denon or Marantz): an internet radio address, typed on
+  [the panel's own page](#8-the-panels-own-page) (*Wake-up radio*). The wake-up's zone list
+  offers the HEOS players too: a wake-up on a player plays that radio (a player has no library
+  to search, and after Spotify its own queue is empty). It is also the **backup** of a wake-up on
+  your music server: if the server does not answer, or the zone stays silent after the play, the
+  panel plays the radio on that zone's HEOS player instead and the volume rises there the same
+  way. The zone's player is the one linked to it for the hi-fi power (or named like it). It needs
+  *Music from* set to *Automatic*. The music line of the page then ends with *radio backup*.
+
   ![Wake-up](images/wake-up.png)
 
 - **Night screen**: in Settings, *Night screen* makes the screen dimmer (25 % at most) and warmer

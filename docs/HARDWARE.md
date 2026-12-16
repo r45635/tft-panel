@@ -226,6 +226,11 @@ Pin map in code: [`src/board/pins_waveshare_p4_7b.h`](../src/board/pins_waveshar
   ("Response not received for Req_GetWifiMode" forever after). Updates are received whole into PSRAM,
   checked, then written (`OTA_DOWNLOAD_FIRST`), for GitHub updates and the local upload page alike.
   v0.1.11 still streamed: a P4 on v0.1.11 cannot update itself, it needs the web installer once.
+- **After an update over the air, the app at 0x10000 is not the one that boots**: OTA alternates
+  slots, so an `esptool write_flash 0x10000` image is written, verified, and never runs (the panel
+  comes back on the old version: its `status` lacks `-dirty`). Write the slot in use (`app1` =
+  0x610000 on the P4's table) or use `pio run -t upload`, which resets the boot choice to `app0`
+  (2026-12-15).
 - **Opening the USB console resets the P4** when DTR/RTS toggle (reset reason `CHIP_USB_UART_RESET`);
   a logger that reopens the port after each reset then loops. Open it with **DTR high, RTS low**.
 - The console is the native USB (`ARDUINO_USB_CDC_ON_BOOT=1`): nothing on the *USB to UART* port

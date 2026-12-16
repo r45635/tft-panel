@@ -101,7 +101,9 @@ hi-fi player picked that way is not written as the pin, which stays the music se
 player as a local source, sid 1024: `heos::fromServer` matches it against the server's zone titles
 every 2 s, `refreshHeosFilter`) is neither counted nor listed, and a player's own inputs (HDMI,
 optical, AUX: `heos::isInput`) count only with the *Follow the TV on the hi-fi* setting
-(`hifi_inputs`, off by default; a TV "plays" all evening). Lyrics sit beside
+(`hifi_inputs`, off by default; a TV "plays" all evening). The wake-up (`net.cpp`, pure parts in
+`wake_alarm.h`) rings on either side of the zone list, and a HEOS player can be told to play a
+URL (`browse/play_stream`): the wake-up's radio, and its backup when a server zone stays silent. Lyrics sit beside
 all of them, in `lyrics_source.*`. The net task keeps
 everything that is the same whatever answers: the snapshot and its version counter, the position
 clock, the track change, the covers, the lyrics retries, the command queue and the status line. A

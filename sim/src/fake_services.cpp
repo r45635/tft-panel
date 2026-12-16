@@ -83,6 +83,8 @@ String wakeZoneName() { return g.wakeZoneName; }
 void setWakeSkip(bool s) { g.wakeSkip = s; }
 void setWakeMusic(const String &n) { g.wakeMusic = n; }
 String wakeMusic() { return g.wakeMusic; }
+void setWakeRadio(const String &u) { g.wakeRadio = u; }
+String wakeRadio() { return g.wakeRadio; }
 bool wakeSkip() { return g.wakeSkip; }
 String sleepLevels() { return ""; }
 String wakeLevels() { return g_wakeLevels; }

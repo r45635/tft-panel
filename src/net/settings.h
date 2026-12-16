@@ -47,7 +47,9 @@ struct Settings {
     uint8_t wakeDays = 0x3E;
     String wakeZoneId, wakeZoneName;   // the zone the wake-up plays (empty = the followed one)
     bool wakeSkip = false;     // the next ring is skipped (then it rings again as usual)
-    String wakeMusic;          // a playlist, album, artist or track to wake to; empty = what the zone had   // bit n = tm_wday n (0 = Sunday): 0x7F every day, 0x3E weekdays, 0x41 weekends; 0x80 once
+    String wakeMusic;          // a playlist, album, artist or track to wake to; empty = what the zone had
+    String wakeRadio;          // an internet radio (URL) played on a HEOS player: the wake-up's music on a
+                               // player, and its backup when the music server's zone stays silent
     uint8_t warmth = board::DEFAULT_WARMTH;   // colour warmth 0..100 %, against a bluish panel white
     String tz;             // POSIX TZ string; empty = DEFAULT_TZ
 };
@@ -114,6 +116,8 @@ String wakeZoneId();
 String wakeZoneName();
 void setWakeMusic(const String &name);
 String wakeMusic();
+void setWakeRadio(const String &url);
+String wakeRadio();
 void setWakeSkip(bool skip);
 bool wakeSkip();
 // The level the wake-up's rise climbs to, per output (src/net/wake_alarm.h formatLevels()).

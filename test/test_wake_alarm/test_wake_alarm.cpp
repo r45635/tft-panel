@@ -153,6 +153,22 @@ void test_the_page_shows_the_zone_wake_level() {
     TEST_ASSERT_EQUAL_STRING("", levelText(saved, std::vector<String>{"z"}).c_str());
 }
 
+void test_the_radio_backs_up_a_silent_wake_up() {
+    using net::wake::Failure;
+    using net::wake::backupDue;
+    // Every failure before music, with a radio saved: the radio.
+    TEST_ASSERT_TRUE(backupDue(Failure::ZoneNotFound, true, false));
+    TEST_ASSERT_TRUE(backupDue(Failure::NoZone, true, false));
+    TEST_ASSERT_TRUE(backupDue(Failure::NoAnswer, true, false));
+    TEST_ASSERT_TRUE(backupDue(Failure::NeverPlayed, true, false));
+    // Played, then stopped: a person did it, the radio does not start behind their back.
+    TEST_ASSERT_FALSE(backupDue(Failure::Stopped, true, false));
+    // No radio saved, or the radio itself failed: nothing more.
+    TEST_ASSERT_FALSE(backupDue(Failure::NeverPlayed, false, false));
+    TEST_ASSERT_FALSE(backupDue(Failure::NeverPlayed, true, true));
+    TEST_ASSERT_FALSE(backupDue(Failure::ZoneNotFound, true, true));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_it_rings_once_at_its_minute_on_its_days);
@@ -169,5 +185,6 @@ int main() {
     RUN_TEST(test_once_rings_on_any_day);
     RUN_TEST(test_days_to_the_next_ring);
     RUN_TEST(test_once_is_saved_as_once);
+    RUN_TEST(test_the_radio_backs_up_a_silent_wake_up);
     return UNITY_END();
 }
