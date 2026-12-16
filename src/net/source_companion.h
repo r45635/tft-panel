@@ -50,6 +50,13 @@ class CompanionSource : public Source {
     bool anyPlaying_ = false;   // from the last zone list
     std::shared_ptr<std::vector<ZoneInfo>> lastList_;
     uint32_t lastDiscoveryAt_ = 0, lastZonesAt_ = 0, lastNowPlayingAt_ = 0;
+    // Each zone's outputs from the last zone list: what an idle zone's volume acts on (its
+    // now-playing answers 404 and says nothing).
+    struct ZoneOutputs {
+        String zoneId;
+        std::vector<OutputInfo> outputs;
+    };
+    std::vector<ZoneOutputs> zoneOutputs_;
 };
 
 }  // namespace net

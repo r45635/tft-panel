@@ -17,6 +17,7 @@
 #include "library.h"
 #include "queue.h"
 #include "zone_group.h"
+#include "zone_pick.h"
 #include "sleep_timer.h"
 #include "wake_alarm.h"
 #include "net_internal.h"
@@ -513,67 +514,56 @@ void currentTrack(String &title, String &artist, String &album, uint32_t *durati
     xSemaphoreGive(g_lock);
 }
 
-#if BOARD_HAS_GROUPING
-// The outputs of the zone followed last, to find it again once a group change renames it, and
-// whether that zone was the pinned one (only then does the pin move with it).
-std::vector<String> g_followedOutputs;
-bool g_followedWasPinned = false;
-#endif
+// Whose outputs and flags the snapshot holds (net task): the zone of the last now-playing.
+String g_outputsZone;
 
-// Picks the zone to follow: the pinned one if it exists, else keep the current zone
-// while it plays, else the first playing zone, else the first with a track, else the first.
+// What the zone picker remembers between two lists (src/net/zone_pick.h).
+pick::Memory g_pickMemory;
+
+// Picks the zone to follow (src/net/zone_pick.h, host-tested) and publishes the list.
 bool publishZones(std::shared_ptr<std::vector<ZoneInfo>> zones) {
     if (g_quiet) return true;
     if (!zones) return false;
     String pinned = settings::get().zoneId;
     String current = followedZoneId();
-
-    const ZoneInfo *chosen = nullptr, *cur = nullptr, *firstPlaying = nullptr, *firstLoaded = nullptr,
-                   *first = nullptr, *wanted = nullptr;
-    for (const ZoneInfo &z : *zones) {
-        if (!first) first = &z;
-        if (pinned.length() && z.id == pinned) chosen = &z;
-        if (g_wantedZone.length() && z.id == g_wantedZone) wanted = &z;
-        if (z.id == current) cur = &z;
-        if (!firstPlaying && z.state == "playing") firstPlaying = &z;
-        if (!firstLoaded && z.title.length()) firstLoaded = &z;
-    }
-    if (!chosen) chosen = wanted;   // shown as picked, and the server's pin is not "missing"
-    bool isPinned = chosen != nullptr;
+    auto outputsOf = [](const ZoneInfo &z) -> const std::vector<String> & {
 #if BOARD_HAS_GROUPING
-    // The followed zone was grouped or split: its id is gone, its outputs moved to another zone.
-    // Follow them there instead of falling back to some other zone; the pin moves with it only
-    // if the zone that vanished was the pinned one (a pin on a zone that is simply offline stays).
-    if (!chosen && !cur && g_followedOutputs.size()) {
-        int i = group::successor(g_followedOutputs, *zones);
-        if (i >= 0) {
-            const ZoneInfo &z = (*zones)[i];
-            if (pinned.length() && g_followedWasPinned) {
-                Serial.printf("[net] pinned zone regrouped: now \"%s\"\n", z.name.c_str());
-                settings::setZone(z.id);
-                pinned = z.id;
-                isPinned = true;
-            }
-            chosen = &z;
-        }
-    }
+        return z.outputIds;
+#else
+        static const std::vector<String> none;   // no grouping: a zone never changes its id
+        (void)z;
+        return none;
 #endif
-    if (!chosen && cur && cur->state == "playing") chosen = cur;
-    if (!chosen) chosen = firstPlaying;
-    if (!chosen) chosen = cur;
-    if (!chosen) chosen = firstLoaded;
-    if (!chosen) chosen = first;
-    if (!chosen) return false;
+    };
+    // A hi-fi player picked by hand (g_wantedZone) is followed the way a pin is, without being
+    // one: the music server's pin stays saved, and is not reported missing meanwhile.
+    String pin = pinned;
+    if (g_wantedZone.length()) {
+        bool pinHere = false, wantedHere = false;
+        for (const ZoneInfo &z : *zones) {
+            if (pinned.length() && z.id == pinned) pinHere = true;
+            if (z.id == g_wantedZone) wantedHere = true;
+        }
+        if (!pinHere && wantedHere) pin = g_wantedZone;
+    }
+    bool wasLooking = g_pickMemory.lostAt != 0;
+    pick::Choice c = pick::choose(*zones, pin, current, g_pickMemory, millis(), outputsOf);
+    if (c.index < 0) return false;
+    const ZoneInfo *chosen = &(*zones)[c.index];
+    bool isPinned = c.pinned;
+    if (c.newPin.length() && pin == pinned) {
+        Serial.printf("[net] pinned zone regrouped: now \"%s\"\n", chosen->name.c_str());
+        settings::setZone(c.newPin);
+        pinned = c.newPin;
+    }
+    if (g_pickMemory.lostAt && !wasLooking)
+        Serial.println("[net] the followed zone vanished: looking for its outputs in the next lists");
     static String warnedPin;   // once per missing pin, not at every poll
-    if (pinned.length() && !isPinned && warnedPin != pinned) {
+    if (pinned.length() && !isPinned && !g_pickMemory.lostAt && warnedPin != pinned) {
         warnedPin = pinned;
         Serial.printf("[net] WARNING: pinned zone %s not found, following another zone\n", pinned.c_str());
     }
 
-#if BOARD_HAS_GROUPING
-    g_followedOutputs = chosen->outputIds;
-    g_followedWasPinned = isPinned;
-#endif
     String id = chosen->id, name = chosen->name;
     if (id != current) Serial.printf("[net] following zone \"%s\"%s\n", name.c_str(), isPinned ? " (pinned)" : "");
     update([&](Snapshot &s) {
@@ -586,13 +576,29 @@ bool publishZones(std::shared_ptr<std::vector<ZoneInfo>> zones) {
     return true;
 }
 
-void publishIdle() {
+void publishIdle(const NowPlaying *zone) {
     if (g_quiet) return;
     if (g_trackKey.length()) clearTrack();
-    String zoneName;
+    String zoneName, followed;
     xSemaphoreTake(g_lock, portMAX_DELAY);
     zoneName = g_snap.zoneName;
+    followed = g_snap.zoneId;
     xSemaphoreGive(g_lock);
+    // The outputs and flags in the snapshot are the last now-playing's: another zone's once the
+    // panel follows a different one, or once a group change renamed this one.
+    bool foreign = zone ? true : g_outputsZone != followed;
+    if (foreign) {
+        update([&](Snapshot &s) {
+            if (zone) s.outputs = zone->outputs;
+            else s.outputs.clear();
+            s.canPlay = zone && zone->canPlay;
+            s.canPause = zone && zone->canPause;
+            s.canNext = zone && zone->canNext;
+            s.canPrevious = zone && zone->canPrevious;
+            s.canSeek = false;
+        });
+        g_outputsZone = zone ? zone->zoneId : String();
+    }
     setPhase(Phase::Idle, "Nothing playing in " + zoneName);
 }
 
@@ -603,6 +609,7 @@ void publishNowPlaying(NowPlaying np) {
                  String(np.durationMs);
     bool newTrack = key != g_trackKey;
     if (newTrack) g_clock.reset();
+    g_outputsZone = np.zoneId;
     g_clock.observe(np.seekMs, np.sampleAtMs, np.state == "playing", np.slackMs, np.quantumMs);
     update([&](Snapshot &s) {
         s.positionMs = g_clock.positionAt(np.sampleAtMs);

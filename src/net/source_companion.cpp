@@ -22,6 +22,23 @@ constexpr uint32_t ZONES_PERIOD_MS = 5000;
 constexpr uint32_t DISCOVERY_PERIOD_MS = 5000;
 constexpr int FAILS_BEFORE_REDISCOVERY = 6;       // ~3 s of failed polls
 
+// One output as the companion writes it, in now-playing and in the zone list alike.
+OutputInfo readOutput(JsonObjectConst o) {
+    OutputInfo oi;
+    oi.id = o["output_id"] | "";
+    oi.name = o["display_name"] | "";
+    JsonObjectConst v = o["volume"];
+    if (!v.isNull()) {
+        oi.volumeType = v["type"] | "";
+        oi.value = v["value"] | 0.0f;
+        oi.min = v["min"] | 0.0f;
+        oi.max = v["max"] | 0.0f;
+        oi.step = v["step"] | 1.0f;
+        oi.muted = v["is_muted"] | false;
+    }
+    return oi;
+}
+
 }  // namespace
 
 // ---- HTTP ----
@@ -138,10 +155,14 @@ bool CompanionSource::refreshZones() {
     }
     auto list = std::make_shared<std::vector<ZoneInfo>>();
     anyPlaying_ = false;
+    zoneOutputs_.clear();
     for (JsonObjectConst z : doc["zones"].as<JsonArrayConst>()) {
         list->push_back({z["zone_id"] | "", z["display_name"] | "", z["state"] | "",
                          z["now_playing_title"] | "", z["now_playing_artist"] | ""});
         if (list->back().state == "playing") anyPlaying_ = true;
+        ZoneOutputs zo{z["zone_id"] | ""};
+        for (JsonObjectConst o : z["outputs"].as<JsonArrayConst>()) zo.outputs.push_back(readOutput(o));
+        zoneOutputs_.push_back(std::move(zo));
 #if BOARD_HAS_GROUPING
         // can_group_with_output_ids is what the music server says; companions that do not pass it
         // on leave `groupableKnown` false, and the panel offers every zone (a refusal then shows).
@@ -185,6 +206,15 @@ void CompanionSource::pollNowPlaying() {
     uint32_t now = millis();
     if (r.code == 404 && r.errorCode == "NO_CURRENT_TRACK") {
         consecutiveFails_ = 0;
+        // The zone list has its outputs; whether Play is allowed, the companion does not say.
+        for (const ZoneOutputs &zo : zoneOutputs_)
+            if (zo.zoneId == zoneId) {
+                NowPlaying idle;
+                idle.zoneId = zoneId;
+                idle.outputs = zo.outputs;
+                publishIdle(&idle);
+                return;
+            }
         publishIdle();
         return;
     }
@@ -207,21 +237,7 @@ void CompanionSource::pollNowPlaying() {
     // Middle of the request round trip: best local time for the reported position.
     n.sampleAtMs = sentAt + (now - sentAt) / 2;
     n.slackMs = (int32_t)(now - sentAt) / 2 + 10;
-    for (JsonObjectConst o : np["outputs"].as<JsonArrayConst>()) {
-        OutputInfo oi;
-        oi.id = o["output_id"] | "";
-        oi.name = o["display_name"] | "";
-        JsonObjectConst v = o["volume"];
-        if (!v.isNull()) {
-            oi.volumeType = v["type"] | "";
-            oi.value = v["value"] | 0.0f;
-            oi.min = v["min"] | 0.0f;
-            oi.max = v["max"] | 0.0f;
-            oi.step = v["step"] | 1.0f;
-            oi.muted = v["is_muted"] | false;
-        }
-        n.outputs.push_back(oi);
-    }
+    for (JsonObjectConst o : np["outputs"].as<JsonArrayConst>()) n.outputs.push_back(readOutput(o));
     n.canPlay = np["is_play_allowed"] | false;
     n.canPause = np["is_pause_allowed"] | false;
     n.canNext = np["is_next_allowed"] | false;

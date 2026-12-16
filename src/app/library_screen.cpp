@@ -20,6 +20,8 @@ using layout::Y;
 constexpr uint32_t COL_BG = 0x0B0B0C, COL_TEXT = 0xF2F2F2, COL_MID = 0xAEAEB2, COL_DIM = 0x78787C;
 constexpr uint32_t COL_ACCENT = 0x6DB56D, COL_PRIMARY = 0x3B7A3B, COL_ERROR = 0xFFB0A0, COL_BUTTON = 0x232326;
 constexpr uint32_t MESSAGE_MS = 5000;
+constexpr uint32_t ERROR_MS = 10000;   // a refusal stays long enough to be read
+bool g_toastError = false;
 
 enum class Tab : uint8_t { Search, Browse };
 
@@ -206,6 +208,7 @@ void showToast(const String &msg, bool error) {
     lv_obj_set_hidden(g_toast, false);
     lv_obj_move_foreground(g_toast);
     g_toastAt = millis();
+    g_toastError = error;
 }
 
 void onAction(lv_event_t *e) {
@@ -457,7 +460,7 @@ void refresh(const net::Snapshot &s) {
 }
 
 void tick(uint32_t now) {
-    if (g_toast && !lv_obj_is_hidden(g_toast) && now - g_toastAt > MESSAGE_MS) lv_obj_set_hidden(g_toast, true);
+    if (g_toast && !lv_obj_is_hidden(g_toast) && now - g_toastAt > (g_toastError ? ERROR_MS : MESSAGE_MS)) lv_obj_set_hidden(g_toast, true);
 }
 
 void showcase(const std::shared_ptr<const Picture> &thumb, bool actions) {

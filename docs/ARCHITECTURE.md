@@ -243,8 +243,17 @@ panel still looks for one.
 
 ### Following the playback
 
-- Zone: the pinned one (`zone <id>` on the console) or, by default, keep the current zone while it
-  plays, else the first playing zone. Never `POST /active-zone`.
+- Zone (`src/net/zone_pick.h`, host test `test/test_zone_pick`): the pinned one (`zone <id>` on
+  the console, or a row of the zone picker); else, when the followed zone was grouped or split
+  (its id vanished), the zone now holding its outputs, the pin moving with it if it was pinned —
+  looked for during 10 s, because the server may announce the removal and the new zone in two
+  messages; else the current zone while it plays or has been paused for less than 5 min (pausing
+  to regroup or to choose an album must not send the panel to the room that plays); else the
+  first playing zone. Never `POST /active-zone`.
+- A zone with nothing loaded still publishes its own outputs and what the server allows on it
+  (`publishIdle`): the volume acts on *that* zone, and Play starts it when the server allows. The
+  companion's now-playing says nothing for such a zone, so its outputs come from `/zones` and Play
+  stays off.
 - `now-playing` every 300 ms. Roon gives whole seconds; `src/net/position_clock.h` turns each sample
   into a window for the offset between the local clock and the true position (`[seek, seek + 1 s)`,
   widened by half the round trip) and intersects the windows: it converges on the instant each
@@ -297,8 +306,10 @@ panel still looks for one.
   box translated inside a fixed, clipping stage; the incoming last line fades in. Seeks, track
   changes and going back jump.
 - Screen sleep (UI, not board): without playback for 1 min the backlight fades to 12 %, after
-  `sleep <min>` (default 10, `off` = never) it goes off — never during setup, the zone picker or
-  `demo`, and never off when there is no touch to wake it. A touch wakes it; the touch that wakes
+  `sleep <min>` (default 10, `off` = never) it goes off — never during setup, an update, the
+  wake-up's ring or `demo`, and never off when there is no touch to wake it. A menu or popup left
+  open (settings, zones, library, queue, volume, sleep timer, wake-up…) closes by itself after
+  2 min without a touch, so it no longer keeps the screen lit. A touch wakes it; the touch that wakes
   a dark screen is swallowed at the input device (`lv_indev_stop_processing`) so it presses nothing.
 - Idle clock: SNTP (`pool.ntp.org`) starts once Wi-Fi is up; the time zone is a POSIX TZ string
   applied by the UI (`settingsui::applyTz`). While the screen is dimmed and nothing plays, a

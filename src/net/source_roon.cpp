@@ -54,6 +54,26 @@ String urlEncode(const String &in) {
     return out;
 }
 
+// A zone's outputs in the snapshot's terms.
+std::vector<OutputInfo> outputsOf(const tftcore::Zone &z) {
+    std::vector<OutputInfo> out;
+    for (const tftcore::Output &o : z.outputs) {
+        OutputInfo oi;
+        oi.id = o.id.c_str();
+        oi.name = o.name.c_str();
+        if (o.volume.present) {
+            oi.volumeType = o.volume.type.c_str();
+            oi.value = o.volume.value;
+            oi.min = o.volume.min;
+            oi.max = o.volume.max;
+            oi.step = o.volume.step;
+            oi.muted = o.volume.muted;
+        }
+        out.push_back(std::move(oi));
+    }
+    return out;
+}
+
 }  // namespace
 
 void DirectSource::begin() {
@@ -222,7 +242,14 @@ void DirectSource::publishEverything(const tftcore::ZoneList &zones, const tftco
     if (!z) return;
     if (!z->nowPlaying.present) {
         if (trackKey_.length()) trackKey_ = "";
-        publishIdle();
+        NowPlaying idle;
+        idle.zoneId = followed;
+        idle.canPlay = z->canPlay;
+        idle.canPause = z->canPause;
+        idle.canNext = z->canNext;
+        idle.canPrevious = z->canPrevious;
+        idle.outputs = outputsOf(*z);
+        publishIdle(&idle);
         return;
     }
 
@@ -246,20 +273,7 @@ void DirectSource::publishEverything(const tftcore::ZoneList &zones, const tftco
     np.canNext = z->canNext;
     np.canPrevious = z->canPrevious;
     np.canSeek = z->canSeek;
-    for (const tftcore::Output &o : z->outputs) {
-        OutputInfo oi;
-        oi.id = o.id.c_str();
-        oi.name = o.name.c_str();
-        if (o.volume.present) {
-            oi.volumeType = o.volume.type.c_str();
-            oi.value = o.volume.value;
-            oi.min = o.volume.min;
-            oi.max = o.volume.max;
-            oi.step = o.volume.step;
-            oi.muted = o.volume.muted;
-        }
-        np.outputs.push_back(std::move(oi));
-    }
+    np.outputs = outputsOf(*z);
     trackKey_ = np.title + "\x1f" + np.artist;
     publishNowPlaying(std::move(np));
 }

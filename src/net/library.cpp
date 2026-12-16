@@ -359,6 +359,9 @@ void runAction(int index) {
     body["item_key"] = a.itemKey.c_str();
     body["zone_or_output_id"] = zone;
     HttpResult r = post(false, body, resp);
+    // The zone the action went to: after a group change, whether it was the one on screen.
+    Serial.printf("[lib] %s \"%s\" on zone %s: %d %s\n", a.title.c_str(), what.c_str(), zone.c_str(), r.code,
+                  r.code == 200 ? (resp["message"] | "") : r.message.c_str());
     if (r.code == 502) return restart("stale action key");
     if (r.code != 200) setMessage(a.title + " failed: " + errorText(r), true);
     else if (String(resp["action"] | "") == "message" && (resp["is_error"] | false))

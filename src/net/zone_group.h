@@ -80,16 +80,22 @@ inline std::vector<String> splitOutputs(const std::vector<String> &zone) {
 // panel follows (pinned or not) seems to vanish. Its outputs stay: the zone now holding its first
 // output is its successor (joining keeps the followed outputs first; splitting leaves the first
 // output on its own), else the first zone holding any of them. -1 when none does.
-template <class Zones>
-int successor(const std::vector<String> &outputs, const Zones &zones) {
+// `outputsOf(zone)` gives a zone's output ids.
+template <class Zones, class OutputsOf>
+int successor(const std::vector<String> &outputs, const Zones &zones, OutputsOf outputsOf) {
     for (size_t k = 0; k < outputs.size(); k++) {
         int i = 0;
         for (const auto &z : zones) {
-            if (std::find(z.outputIds.begin(), z.outputIds.end(), outputs[k]) != z.outputIds.end()) return i;
+            const std::vector<String> &ids = outputsOf(z);
+            if (std::find(ids.begin(), ids.end(), outputs[k]) != ids.end()) return i;
             i++;
         }
     }
     return -1;
+}
+template <class Zones>
+int successor(const std::vector<String> &outputs, const Zones &zones) {
+    return successor(outputs, zones, [](const auto &z) -> const std::vector<String> & { return z.outputIds; });
 }
 
 }  // namespace net::group
