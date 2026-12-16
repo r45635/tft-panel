@@ -158,6 +158,10 @@ struct Snapshot {
     std::vector<OutputInfo> outputs;                    // of the followed zone
     std::shared_ptr<const std::vector<ZoneInfo>> zones;  // every zone, refreshed every 5 s
     uint32_t zonesSerial = 0;
+    // The automatic choice with a hi-fi (source_choice.h): the zones of the side not in use, to
+    // pick one there by hand, and a heading for each side. Empty when there is no other side.
+    std::shared_ptr<const std::vector<ZoneInfo>> otherZones;
+    String zonesHeading, otherHeading;   // "On the hi-fi", "On the music server"
 
     // Track cover: thumbnail and backdrop (null = none / plain background).
     // `coverSerial` changes with either.
@@ -234,6 +238,8 @@ void pause(bool on);         // hold all network calls (used while dumping a scr
 void control(const char *action);   // "playpause" | "next" | "previous" | "play" | "pause"
 void volumeStep(int direction, const char *outputId = nullptr);   // +1 / -1, one step in each output's own scale: every output of the zone, or one
 void selectZone(const String &zoneId);   // pin a zone; empty = follow the playing zone
+// A zone of Snapshot::otherZones: the panel moves to that side and follows it (source_choice.h).
+void selectOtherZone(const String &zoneId);
 void volumeSet(float value, const char *outputId = nullptr);      // absolute, on one output (default: the zone's first with a slider)
 void mute(bool on, const char *outputId = nullptr);               // every output of the zone, or one
 // Sleep timer: pause the followed zone in `minutes` (0 = cancel), at once or once the song playing

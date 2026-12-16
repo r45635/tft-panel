@@ -139,6 +139,7 @@ lv_obj_t *g_btnPrev = nullptr, *g_btnPlay = nullptr, *g_btnNext = nullptr, *g_pl
 lv_obj_t *g_btnVolDown = nullptr, *g_btnVolUp = nullptr, *g_volLabel = nullptr;
 lv_obj_t *g_picker = nullptr, *g_pickerList = nullptr;
 std::vector<String> g_pickerIds;
+std::vector<String> g_pickerOtherIds;   // the zones of the side not in use (Snapshot::otherZones)
 // The zone list's power buttons: the symbol to colour, the player it switches, its zone.
 struct PickerPower {
     lv_obj_t *icon;
@@ -567,6 +568,14 @@ void onPickZone(lv_event_t *e) {
     showControls(false);
 }
 
+// A zone of the other side: the panel moves there (the music server, or the hi-fi).
+void onPickOtherZone(lv_event_t *e) {
+    intptr_t i = (intptr_t)lv_event_get_user_data(e);
+    if (live() && i >= 0 && i < (intptr_t)g_pickerOtherIds.size()) net::selectOtherZone(g_pickerOtherIds[i]);
+    closePicker();
+    showControls(false);
+}
+
 #if BOARD_HAS_GROUPING
 // Group / Ungroup on a zone row: the user data is the row's index in g_pickerIds.
 void onGroupZone(lv_event_t *e, bool join) {
@@ -582,7 +591,20 @@ void onUngroup(lv_event_t *e) { onGroupZone(e, false); }
 void fillPicker() {
     lv_obj_clean(g_pickerList);
     g_pickerIds.clear();
+    g_pickerOtherIds.clear();
     g_pickerPower.clear();
+    bool twoSides = g_s.otherZones && !g_s.otherZones->empty();
+    auto heading = [](const String &text) {
+        lv_obj_t *h = label(g_pickerList, fonts::ui16, COL_MID);
+        lv_obj_set_style_pad_top(h, Y(12), 0);
+        lv_obj_set_style_pad_left(h, X(8), 0);
+        setText(h, text.c_str());
+    };
+    auto zoneText = [](const net::ZoneInfo &z) {
+        String t = z.name + "  -  " + z.state;
+        if (z.title.length()) t += "  -  " + z.title + (z.artist.length() ? " (" + z.artist + ")" : "");
+        return t;
+    };
     auto add = [](const String &id, const String &text, bool current) {
         lv_obj_t *b = lv_button_create(g_pickerList);
         lv_obj_set_width(b, lv_pct(100));
@@ -632,11 +654,10 @@ void fillPicker() {
             if (z.id == g_s.zoneId) host = &z;
 #endif
     add("", "Follow the playing zone (auto)", !g_s.zonePinned);
-    if (!g_s.zones) return;
-    for (const net::ZoneInfo &z : *g_s.zones) {
-        String t = z.name + "  -  " + z.state;
-        if (z.title.length()) t += "  -  " + z.title + (z.artist.length() ? " (" + z.artist + ")" : "");
-        lv_obj_t *row = add(z.id, t, g_s.zonePinned && z.id == g_s.zoneId);
+    if (twoSides) heading(g_s.zonesHeading);
+    static const std::vector<net::ZoneInfo> NONE;
+    for (const net::ZoneInfo &z : g_s.zones ? *g_s.zones : NONE) {
+        lv_obj_t *row = add(z.id, zoneText(z), g_s.zonePinned && z.id == g_s.zoneId);
 #if BOARD_HAS_GROUPING
         String hifi = hifiForZone(z);
         if (hifi.length()) {   // the system this zone plays on: on / off with one tap
@@ -660,6 +681,24 @@ void fillPicker() {
 #else
         (void)row;
 #endif
+    }
+    // The side not in use, last: what the panel follows now stays at the top. A tap moves there.
+    if (!twoSides) return;
+    heading(g_s.otherHeading);
+    for (const net::ZoneInfo &z : *g_s.otherZones) {
+        lv_obj_t *b = lv_button_create(g_pickerList);
+        lv_obj_set_width(b, lv_pct(100));
+        lv_obj_set_style_radius(b, S(10), 0);
+        lv_obj_set_style_shadow_width(b, 0, 0);
+        lv_obj_set_style_bg_color(b, lv_color_hex(0x18181B), 0);
+        lv_obj_set_style_bg_color(b, lv_color_hex(0x2C2C30), LV_STATE_PRESSED);
+        lv_obj_set_style_pad_ver(b, Y(16), 0);
+        lv_obj_t *l = label(b, fonts::ui20, COL_MID);
+        lv_obj_set_width(l, lv_pct(100));
+        marquee(l);
+        setText(l, ("     " + zoneText(z)).c_str());
+        lv_obj_add_event_cb(b, onPickOtherZone, LV_EVENT_CLICKED, (void *)(intptr_t)g_pickerOtherIds.size());
+        g_pickerOtherIds.push_back(z.id);
     }
 }
 
@@ -2762,6 +2801,7 @@ bool showcase(const String &what) {
     if (what == "none") {
         showcase::groupVolume(false);
         showcase::sleepTimer(false);
+        showcase::hifiZones(false);
         settingsui::close();
         wifiui::close();
         if (board::HAS_LIBRARY) libui::close();
@@ -2818,7 +2858,11 @@ bool showcase(const String &what) {
         g_offsetChangedAt = millis() + 3600000;   // keep "0.25 s later" on screen
         showOffset();
         setHidden(g_offPopup, false);
-    } else if (what == "zones") onZone(nullptr);
+    } else if (what == "zones" || what == "zones-hifi") {
+        showcase::hifiZones(what == "zones-hifi");
+        loadShowcase();
+        onZone(nullptr);
+    }
     else if (what == "clock" || what == "clock-controls") {   // the face; with its controls bar
         g_clockForced = true;
         setText(g_clockTime, "21:47");

@@ -84,6 +84,7 @@ enum class Active : uint8_t { Looking, Companion, Direct, Heos };
 // not, the panel follows the player (that is what the server cannot see: Spotify Connect,
 // AirPlay, an input), and comes back as soon as the server plays again, or a minute after the
 // hi-fi stopped. A hi-fi alone on the network, with no server or companion, is followed as it is.
+// A zone picked by hand on the other side wins over all of that (pick()): see there.
 class Chooser {
   public:
     Chooser(SourceKind setting, bool pairedBefore) : setting_(setting), pairedBefore_(pairedBefore) {
@@ -98,6 +99,29 @@ class Chooser {
         stepMusic(seen, nowMs);
         stepHifi(seen, nowMs);
         return active_ = onHeos_ ? Active::Heos : music_;
+    }
+
+    // Someone picked a zone of the other side in the zone list. The hi-fi picked: it is followed
+    // until the music server *starts* playing (one already playing does not count, or the pick
+    // would bounce straight back), or the player goes away. The server picked: the hi-fi is left
+    // alone until it *starts* playing again, so a Spotify stream still going does not take the
+    // panel back 5 s later. false = nothing to pick (no player answers, or auto is not on).
+    bool pick(bool hifi) {
+        if (setting_ != SourceKind::Auto) return false;
+        if (hifi) {
+            if (!seen_.heos) return false;
+            onHeos_ = true;
+            heosHeld_ = true;
+            heosLeft_ = false;
+        } else {
+            if (music_ == Active::Looking) return false;
+            onHeos_ = false;
+            heosHeld_ = false;
+            heosLeft_ = true;
+        }
+        wanting_ = heosQuiet_ = false;
+        active_ = onHeos_ ? Active::Heos : music_;
+        return true;
     }
 
     Active active() const { return active_; }
@@ -157,11 +181,21 @@ class Chooser {
     // only once a player answers.
     void stepHifi(const Seen &seen, uint32_t nowMs) {
         bool nothingElse = music_ == Active::Looking && !seen.companion && !seen.server;
+        bool serverStarted = seen.playing && !wasPlaying_, heosStarted = seen.heosPlaying && !wasHeosPlaying_;
+        wasPlaying_ = seen.playing;
+        wasHeosPlaying_ = seen.heosPlaying;
         if (seen.heos && !heosSeen_) {
             heosSeen_ = true;
             heosSince_ = nowMs;
         }
         if (!seen.heos) heosSeen_ = false;
+        if (heosHeld_ && (serverStarted || !seen.heos)) heosHeld_ = false;
+        if (heosLeft_ && (heosStarted || !seen.heos)) heosLeft_ = false;
+        if (onHeos_ && heosHeld_) return;   // picked by hand: stays until the server starts
+        if (!onHeos_ && heosLeft_) {        // left by hand: until the hi-fi starts again
+            wanting_ = false;
+            return;
+        }
         if (onHeos_) {
             bool back = false;
             if (!seen.heos) back = music_ != Active::Looking;          // the player is gone
@@ -224,6 +258,8 @@ class Chooser {
     bool companionSeen_ = false, serverSeen_ = false, losing_ = false, held_ = false, approvedHere_ = false;
     uint32_t companionSince_ = 0, serverSince_ = 0, lostSince_ = 0, heldSince_ = 0;
     bool onHeos_ = false, heosSeen_ = false, wanting_ = false, heosQuiet_ = false;
+    bool heosHeld_ = false, heosLeft_ = false;   // a pick by hand (pick())
+    bool wasPlaying_ = false, wasHeosPlaying_ = false;
     uint32_t heosSince_ = 0, wantingSince_ = 0, heosQuietSince_ = 0;
 };
 

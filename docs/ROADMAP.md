@@ -738,7 +738,7 @@ plays, whoever sends it, pushes state, track and position as events, and takes p
 previous/volume. No account, token, quota or policy: the panel talks to a box on the LAN it
 already finds for the hi-fi power feature.
 - [x] `src/net/heos.h`: the protocol, pure, host-tested (`test/test_heos`, 6 cases).
-- [x] `src/net/source_heos.*` behind `Source`, built on the two P4 boards (`-DSOURCE_HEOS`);
+- [x] `src/net/source_heos.*` behind `Source`, built on all three boards (`-DSOURCE_HEOS`; the CrowPanel since 2026-12-15);
       `source heos` on the console, the page, the portal and the settings screen; covers over
       HTTPS (the player hands over its service's CDN address); the companion token no longer
       leaves the LAN with a cover request.
@@ -752,16 +752,24 @@ already finds for the hi-fi power feature.
       6 s for its length (one progress period), so it is published once, not twice.
 - [x] Transport and volume from the panel, a Spotify Connect stream with its https cover:
       Waveshare 2026-12-15.
-- [ ] Still a board's to prove: pause/resume from the phone, the VIEWE, a player in network
-      standby.
+- [x] A player in network standby (2026-12-15, the DNP-2000NE with its ACT power OFF, read from
+      the Mac): its CLI answers at once, lists every player with state, track and volume, and
+      relays the other players' progress events. Any player can carry the socket; the panel
+      needs no awake one.
+- [ ] Still a board's to prove: pause/resume from the phone, the VIEWE.
 - [x] `auto` follows the hi-fi while a player plays and the music source does not (5 s), back
       to the server as soon as it plays, or a minute after the hi-fi stopped; a hi-fi alone on
       the network is followed as it is (2026-12-15, 7 host tests). Behind another source the
       HEOS socket is opened to a player the hi-fi power scan already knows (no mDNS query of its
       own) and only its events are read. Waveshare 2026-12-15: the hand-over, the Spotify cover
       (https, 640 px: the decoder's limit raised to 1024), next/pause/play and volume from the
-      panel; the way back still to see (docs/HARDWARE_TEST.md).
-- [ ] The CrowPanel: a text protocol with no TLS; measure with `tools/flashmap.py` before deciding.
+      panel; the way back seen the same morning (Roon at once, Spotify stopped after the minute).
+- [x] The zone list shows both sides (*On the music server*, *On the hi-fi*); a zone of the
+      other side moves the panel there and holds it until the side left starts playing again
+      (2026-12-15, 3 host tests, console `zone pick <name>`; Waveshare: both ways while the
+      hi-fi played, the server's pin kept).
+- [x] The CrowPanel, on since 2026-12-15: the image grows by 23,888 B (`source_heos.cpp.o`
+      20,220 B), from 1,857,264 to 1,881,152 B of the 2,031,616 B slot, 150,464 B left.
 
 ## Other boards (not started)
 

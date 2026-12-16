@@ -159,6 +159,7 @@ bool CompanionSource::refreshZones() {
         if (zi.groupableKnown) zi.groupable = group::groupableByAll(lists);
 #endif
     }
+    lastList_ = list;
     if (!publishZones(list)) {
         consecutiveFails_ = 0;
         setPhase(Phase::Idle, "The companion sees no Roon zone");

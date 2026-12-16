@@ -42,6 +42,10 @@ using namespace internal;
 
 namespace {
 
+// A hi-fi player picked by hand while the automatic choice follows the hi-fi. Not written to the
+// settings as a pin: the pin belongs to the music server's zones, which the panel goes back to.
+String g_wantedZone;
+
 // ---- Timings ----
 constexpr uint32_t WIFI_TIMEOUT_MS = 20000;        // one connection attempt
 constexpr uint32_t WIFI_PORTAL_AFTER_MS = 60000;   // stored Wi-Fi failing that long → portal too
@@ -520,18 +524,21 @@ bool g_followedWasPinned = false;
 // while it plays, else the first playing zone, else the first with a track, else the first.
 bool publishZones(std::shared_ptr<std::vector<ZoneInfo>> zones) {
     if (g_quiet) return true;
+    if (!zones) return false;
     String pinned = settings::get().zoneId;
     String current = followedZoneId();
 
     const ZoneInfo *chosen = nullptr, *cur = nullptr, *firstPlaying = nullptr, *firstLoaded = nullptr,
-                   *first = nullptr;
+                   *first = nullptr, *wanted = nullptr;
     for (const ZoneInfo &z : *zones) {
         if (!first) first = &z;
         if (pinned.length() && z.id == pinned) chosen = &z;
+        if (g_wantedZone.length() && z.id == g_wantedZone) wanted = &z;
         if (z.id == current) cur = &z;
         if (!firstPlaying && z.state == "playing") firstPlaying = &z;
         if (!firstLoaded && z.title.length()) firstLoaded = &z;
     }
+    if (!chosen) chosen = wanted;   // shown as picked, and the server's pin is not "missing"
     bool isPinned = chosen != nullptr;
 #if BOARD_HAS_GROUPING
     // The followed zone was grouped or split: its id is gone, its outputs moved to another zone.
@@ -716,6 +723,11 @@ void commandFailed(const String &what, const HttpResult &r) {
 }  // namespace internal
 
 namespace {
+
+// After the automatic choice (further down): whether the hi-fi is followed by it, and a zone
+// picked on the other side of the zone list.
+bool hifiFollowedByAuto();
+void pickOtherZone(const String &zoneId);
 
 // ---- User commands ----
 
@@ -1277,6 +1289,16 @@ void handleCommand(const Command &c) {
         if (!g_wakeHandAt) g_wakeHandAt = 1;
         g_wakeHandId = c.arg;
     }
+    if (c.type == CmdType::Zone && c.direction == 1) {
+        pickOtherZone(String(c.arg));
+        return;
+    }
+    if (c.type == CmdType::Zone && hifiFollowedByAuto()) {
+        g_wantedZone = c.arg;   // a player, or "" for whichever plays: the server's pin stays
+        Serial.printf("[net] hi-fi player %s\n", c.arg[0] ? c.arg : "auto (follow the playing one)");
+        source().zoneSelectionChanged();
+        return;
+    }
     if (c.type == CmdType::Zone) {
         settings::setZone(String(c.arg));
         Serial.printf("[net] zone %s\n", c.arg[0] ? c.arg : "auto (follow the playing zone)");
@@ -1534,6 +1556,107 @@ void tendHeosQuietly(uint32_t now) {
 }
 #endif
 
+void switchTo(sourcechoice::Active active);
+
+bool hifiFollowedByAuto() {
+    return settings::source() == settings::SourceKind::Auto && g_chooser.active() == sourcechoice::Active::Heos;
+}
+
+// The source behind the music side of the automatic choice, nullptr while it is looking.
+Source *musicSide() {
+    switch (g_chooser.music()) {
+#if defined(SOURCE_ROON)
+        case sourcechoice::Active::Direct:
+            return &g_direct;
+#endif
+        case sourcechoice::Active::Companion:
+            return &g_companion;
+        default:
+            return nullptr;
+    }
+}
+
+// The zones of the side not in use, for the zone list: the music server's while the hi-fi is
+// followed, the hi-fi's players otherwise. Only what changed is published.
+#if defined(SOURCE_HEOS)
+constexpr uint32_t OTHER_SIDE_MS = 2000;
+uint32_t g_otherAt = 0;
+String g_otherSig;
+#endif
+void publishOtherSide(sourcechoice::Active active, uint32_t now) {
+#if defined(SOURCE_HEOS)
+    if (g_otherAt && now - g_otherAt < OTHER_SIDE_MS) return;
+    g_otherAt = now ? now : 1;
+    bool onHifi = active == sourcechoice::Active::Heos;
+    Source *other = onHifi ? musicSide() : g_heos.ready() ? &g_heos : nullptr;
+    std::shared_ptr<std::vector<ZoneInfo>> list = other ? other->zoneList() : nullptr;
+    if (list && list->empty()) list = nullptr;
+    String sig = onHifi ? "h" : "m";
+    if (list)
+        for (const ZoneInfo &z : *list) sig += z.id + "\x1f" + z.name + "\x1f" + z.state + "\x1f" + z.title + "\x1e";
+    if (sig == g_otherSig) return;
+    g_otherSig = sig;
+    update([&](Snapshot &s) {
+        s.otherZones = list;
+        s.zonesHeading = list ? (onHifi ? "On the hi-fi" : "On the music server") : "";
+        s.otherHeading = list ? (onHifi ? "On the music server" : "On the hi-fi") : "";
+    });
+#else
+    (void)active, (void)now;
+#endif
+}
+
+// A zone of the other side, picked in the zone list. A server zone is pinned as any pick is; a
+// hi-fi player is followed without touching that pin (g_wantedZone).
+void pickOtherZone(const String &zoneId) {
+    bool toHifi = g_chooser.active() != sourcechoice::Active::Heos;
+    if (!g_chooser.pick(toHifi)) {
+        Serial.printf("[net] zone %s: nothing to switch to\n", zoneId.c_str());
+        return;
+    }
+    if (toHifi) {
+        g_wantedZone = zoneId;
+    } else {
+        g_wantedZone = "";
+        settings::setZone(zoneId);
+    }
+    Serial.printf("[net] auto: %s picked by hand\n", toHifi ? "a hi-fi player" : "a music server zone");
+#if defined(SOURCE_HEOS)
+    g_otherAt = 0;   // the list's two sides swap at once
+#endif
+    switchTo(g_chooser.active());
+}
+
+// Hands the snapshot to the source the chooser picked.
+void switchTo(sourcechoice::Active active) {
+    using sourcechoice::Active;
+    if (active != Active::Heos) g_wantedZone = "";
+    if (board::HAS_QUEUE) g_source->queueClosed();   // the next one follows it if the screen is open
+#if defined(SOURCE_ROON)
+    if (active == Active::Direct) {
+        g_source = &g_direct;
+        g_direct.bringForward();
+    }
+#endif
+#if defined(SOURCE_HEOS)
+    if (active == Active::Heos) {
+        g_source = &g_heos;
+        g_heos.bringForward();
+    }
+#endif
+    if (active == Active::Companion) {
+        g_source = &g_companion;
+        internal::publishServer(g_companion.url());
+        g_companion.zoneSelectionChanged();   // ask for what is playing at once
+    }
+    Serial.printf("[net] auto: playing through the %s\n",
+                  active == Active::Direct ? "server" : active == Active::Heos ? "hi-fi" : "companion");
+#if BOARD_HAS_QUEUE || BOARD_HAS_GROUPING
+    bool can = active != Active::Looking && g_source->caps().queueAndGrouping;
+    update([&](Snapshot &s) { s.canQueueAndGroup = can; });
+#endif
+}
+
 bool chooseSource(uint32_t now) {
     using sourcechoice::Active;
     if (settings::source() != settings::SourceKind::Auto) return true;
@@ -1576,6 +1699,7 @@ bool chooseSource(uint32_t now) {
     seen.heosPlaying = g_heos.anyZonePlaying();
 #endif
     Active active = g_chooser.step(seen, millis());
+    publishOtherSide(active, now);
 
     settings::Settings st = settings::get();
     // Lyrics come from a companion when the lyrics ladder found one on the network (lyrics_ladder.h:
@@ -1594,32 +1718,7 @@ bool chooseSource(uint32_t now) {
             s.pairingHint = hint ? line : "";
         });
     }
-    if (active != was) {
-        if (board::HAS_QUEUE) g_source->queueClosed();   // the next one follows it if the screen is open
-#if defined(SOURCE_ROON)
-        if (active == Active::Direct) {
-            g_source = &g_direct;
-            g_direct.bringForward();
-        }
-#endif
-#if defined(SOURCE_HEOS)
-        if (active == Active::Heos) {
-            g_source = &g_heos;
-            g_heos.bringForward();
-        }
-#endif
-        if (active == Active::Companion) {
-            g_source = &g_companion;
-            internal::publishServer(g_companion.url());
-            g_companion.zoneSelectionChanged();   // ask for what is playing at once
-        }
-        Serial.printf("[net] auto: playing through the %s\n",
-                      active == Active::Direct ? "server" : active == Active::Heos ? "hi-fi" : "companion");
-#if BOARD_HAS_QUEUE || BOARD_HAS_GROUPING
-        bool can = active != Active::Looking && g_source->caps().queueAndGrouping;
-        update([&](Snapshot &s) { s.canQueueAndGroup = can; });
-#endif
-    }
+    if (active != was) switchTo(active);
     g_probing = active == Active::Looking;
     if (g_probing) {
         g_probing = false;   // the chooser's own line goes through
@@ -1691,6 +1790,7 @@ void enqueue(CmdType type, const char *arg, int8_t direction, float value = 0) {
 void control(const char *action) { enqueue(CmdType::Control, action, 0); }
 void volumeStep(int direction, const char *outputId) { enqueue(CmdType::Volume, outputId, direction > 0 ? 1 : -1); }
 void selectZone(const String &zoneId) { enqueue(CmdType::Zone, zoneId.c_str(), 0); }
+void selectOtherZone(const String &zoneId) { enqueue(CmdType::Zone, zoneId.c_str(), 1); }
 void volumeSet(float value, const char *outputId) { enqueue(CmdType::VolumeSet, outputId, 0, value); }
 void mute(bool on, const char *outputId) { enqueue(CmdType::Mute, outputId, on ? 1 : 0); }
 void sleepTimer(uint32_t minutes, bool finishSong) {

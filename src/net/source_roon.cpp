@@ -173,6 +173,15 @@ void DirectSource::onToken(void *, const char *serverId, const char *token) {
     Serial.printf("[net] paired with %s, pairing saved\n", serverId);
 }
 
+std::shared_ptr<std::vector<ZoneInfo>> DirectSource::zoneList() const {
+    if (g_client.state() != tftcore::State::Paired) return nullptr;
+    auto list = std::make_shared<std::vector<ZoneInfo>>();
+    for (const tftcore::Zone &z : g_client.zones().zones())
+        list->push_back({z.id.c_str(), z.name.c_str(), z.state.c_str(), z.nowPlaying.present ? z.nowPlaying.title.c_str() : "",
+                         z.nowPlaying.present ? z.nowPlaying.artist.c_str() : ""});
+    return list;
+}
+
 void DirectSource::onZones(void *ctx, const tftcore::ZoneList &zones, const tftcore::ZoneDelta &delta) {
     static_cast<DirectSource *>(ctx)->publishEverything(zones, delta);
 }

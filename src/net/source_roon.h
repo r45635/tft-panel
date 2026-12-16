@@ -37,6 +37,7 @@ class DirectSource : public Source {
     void pollNowPlaying() override {}
     void zoneSelectionChanged() override;
     bool anyZonePlaying() const override { return anyPlaying_; }
+    std::shared_ptr<std::vector<ZoneInfo>> zoneList() const override;
 
     void command(const Command &c) override;
     // No lyrics of its own: a music server does not hand them to an extension. It climbs the

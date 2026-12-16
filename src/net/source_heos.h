@@ -42,6 +42,7 @@ class HeosSource : public Source {
     void pollNowPlaying() override;
     void zoneSelectionChanged() override { followedDirty_ = true; }
     bool anyZonePlaying() const override;
+    std::shared_ptr<std::vector<ZoneInfo>> zoneList() const override;
 
     void command(const Command &c) override;
     bool fetchLyrics(const String &zoneId) override;
@@ -65,6 +66,8 @@ class HeosSource : public Source {
         bool muted = false;
         bool hasProgress = false;
         uint32_t positionMs = 0, durationMs = 0, positionAt = 0;   // positionAt: millis() of the sample
+        String staleTitle;          // the title held when a new length arrived (see publishPlayer)
+        uint32_t staleSince = 0;
     };
 
     // One command, its answer. Events read meanwhile are handled. The answer's `payload` is left
@@ -73,6 +76,7 @@ class HeosSource : public Source {
     bool request(const String &line, JsonDocument &doc, heos::Reply &r, uint32_t timeoutMs = 4000);
     bool readLine(String &line, uint32_t timeoutMs);
     void handleEvent(const heos::Reply &r);
+    void holdTitle(PlayerState &p);
     void dropConnection(const char *why);
     PlayerState *find(heos::Pid pid);
     PlayerState *followed();

@@ -62,7 +62,7 @@ too — measured 2026-11-19, correcting what this file said about the VIEWE (doc
 7. **Direct mode**: `source direct` (restarts), then enable *TFT Panel* in Roon → Settings →
    Extensions. `status` shows `source=direct` and the zone playing; the panel's controls act on
    that zone. Go back with `source companion`.
-   **HEOS mode** (P4 boards, a Denon or Marantz HEOS player on the network): `source heos`
+   **HEOS mode** (every board, a Denon or Marantz HEOS player on the network): `source heos`
    (restarts). `status` shows `source=heos player=<name>`; the players are the zones. Play
    Spotify Connect, AirPlay or a radio into the player from a phone: the track shows within a few
    seconds, the position moves with the player's progress events, lyrics come from the ladder;
@@ -73,8 +73,18 @@ too — measured 2026-11-19, correcting what this file said about the VIEWE (doc
    (the player's own album-art server) + 82 synced lines from the companion within 3 s, the
    position from the 5 s progress events (clock window ~1.2 s). Still to prove on a board: the
    transport and volume buttons, pause/resume from the phone, a Spotify Connect stream (https
-   cover), the VIEWE, and the CrowPanel's flash cost.
-   **Auto with a hi-fi** (P4 boards): `source auto`. While the server plays, `status` says
+   cover), the VIEWE, and the CrowPanel's flash cost. A player in network standby carries the
+   socket as well as an awake one (DNP-2000NE, ACT power OFF, 2026-12-15: every player's state,
+   track and volume, and the others' progress events). On a track change, `[net] track:` must
+   print once, with the new title: a line with the old title and the new length means the
+   player's progress outran its title (fixed 2026-12-15, CrowPanel).
+   CrowPanel, 2026-12-15, auto: follows the hi-fi, synced lyrics, both sides in `zones`; internal
+   RAM 45-49 KB free (low water 33 KB, was ~51 KB before HEOS); a Spotify cover (640 px, https)
+   took 5-7 s there against ~1.3 s on the Waveshare, so the CrowPanel asks Spotify's CDN for the
+   300 px one (`heos::spotifyCover300`): 3.7-4.2 s, most of it the HTTPS connection; drawn sharp,
+   a little smaller than a server's cover (300 against ~375 px). On a track change, `[net]
+   track:` prints once: both orders of the player's two events were seen, and both are held.
+   **Auto with a hi-fi** (every board): `source auto`. While the server plays, `status` says
    `source=auto in use=<server>`; pause the server and play Spotify Connect into the player:
    within ~5 s the console says `[net] auto: playing through the hi-fi`, the track shows, and
    `status` names the player. Press play on the server again: back to it at once. Pause Spotify
@@ -84,7 +94,15 @@ too — measured 2026-11-19, correcting what this file said about the VIEWE (doc
    which the decoder refused until its limit went from 512 to 1024 px), 24 synced lines from the
    companion, `control next|pause|play` and `volume +` acting on the player (3 → 6 %). A pinned
    server zone logs "pinned zone not found" once while the hi-fi is followed: expected. Still to
-   see: the way back once the server plays again, and the minute after Spotify stops.
+   see: the way back once the server plays again, and the minute after Spotify stops (both seen
+   the same morning: Roon playing took the panel back at once, Spotify stopped handed it back
+   after the minute).
+   **Both sides in the zone list** (auto, a player and the server both known): `zones`
+   lists *On the hi-fi* and *On the music server*. While the hi-fi plays, `zone pick <server
+   zone>` (or a tap on that row) moves the panel to the server and it stays there while the
+   hi-fi plays on; `zone pick <player>` moves it back and it stays while the server plays. The
+   server's pinned zone is still pinned afterwards. Proved on the Waveshare 2026-12-15 (both
+   ways, 20 s each, the hi-fi playing throughout); the taps on the glass not yet.
 8. **Lyrics timing**: on a song with synced lyrics, each line lights up as the singer starts it.
    `status` prints `lead=250` unless it was changed (the default, src/net/settings.h) and a
    🪤 `clock window` is **not a board characteristic and a single reading means nothing**. It is

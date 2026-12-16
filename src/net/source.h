@@ -83,6 +83,9 @@ class Source {
     // (source_choice.h) whether or not this source is the one in use, so it is kept up to date
     // even while the source is asked quietly.
     virtual bool anyZonePlaying() const { return false; }
+    // Its zones as last heard, built anew: for the zone list while this source is not the one
+    // in use (the automatic choice shows both sides). nullptr when it has none.
+    virtual std::shared_ptr<std::vector<ZoneInfo>> zoneList() const { return nullptr; }
 
     // --- Acting ---
     virtual void command(const Command &c) = 0;    // control, volume, mute, lyrics offset

@@ -24,6 +24,9 @@ constexpr uint32_t HEARTBEAT_MS = 30000;         // a player drops a silent sock
 // the next progress event, which a DNP-2000NE sends every 5 s (2026-12-14). A paused player sends
 // none: after this, the track shows without its length, and gets it when the music resumes.
 constexpr uint32_t LENGTH_WAIT_MS = 6000;
+// A new length came with the old title: how long to wait for the new title before showing what is
+// known anyway (the same song again, a stream that changes its length).
+constexpr uint32_t STALE_TITLE_MS = 4000;
 constexpr size_t MAX_LINE = 16 * 1024;           // get_players with a house full of players
 constexpr int VOLUME_STEP = 3;                   // percent per press on the panel's - and +
 
@@ -110,6 +113,21 @@ void HeosSource::bringForward() {
     publishServer(host_);
     lastZonesAt_ = 0;        // the players as zones, at once
     followedDirty_ = true;   // and the one that plays
+}
+
+// Every player as a zone, with what it plays.
+std::shared_ptr<std::vector<ZoneInfo>> HeosSource::zoneList() const {
+    if (!connected_ || players_.empty()) return nullptr;
+    auto zones = std::make_shared<std::vector<ZoneInfo>>();
+    for (const PlayerState &p : players_) {
+        bool loaded = p.media.present() && p.state != "stop";
+        zones->push_back({heos::pidText(p.info.pid), p.info.name, heos::panelState(p.state),
+                          loaded ? p.media.title : String(), loaded ? p.media.artist : String()});
+#if BOARD_HAS_GROUPING
+        zones->back().outputIds.push_back(heos::pidText(p.info.pid));
+#endif
+    }
+    return zones;
 }
 
 bool HeosSource::anyZonePlaying() const {
@@ -199,6 +217,15 @@ HeosSource::PlayerState *HeosSource::find(heos::Pid pid) {
     return nullptr;
 }
 
+// The track changed (announced, or a new length): the title held is the old one, and the player
+// may still answer it for a few seconds whichever came first (2026-12-15, both orders seen on
+// the CrowPanel). publishPlayer() waits for another title, STALE_TITLE_MS at most.
+void HeosSource::holdTitle(PlayerState &p) {
+    if (p.staleSince || !p.media.title.length()) return;   // already held: keep the first one
+    p.staleTitle = p.media.title;
+    p.staleSince = millis() ? millis() : 1;
+}
+
 HeosSource::PlayerState *HeosSource::followed() {
     String id = followedZoneId();
     return id.length() ? find(heos::pidFrom(id)) : nullptr;
@@ -222,13 +249,25 @@ void HeosSource::handleEvent(const heos::Reply &r) {
             lastZonesAt_ = 0;   // the zone list carries the state: a playing zone may now be followed
         }
     } else if (r.command == "event/player_now_playing_changed") {
+        holdTitle(*p);
         p->mediaKnown = false;
-        p->hasProgress = false;
+        // The new track's first progress (position 0, its length) may have come just before this
+        // event rather than just after: keep it, or the length waits for the next one, 5 s on.
+        bool fresh = p->hasProgress && millis() - p->positionAt < 1500 && p->positionMs < 2000;
+        if (!fresh) p->hasProgress = false;
         p->mediaChangedAt = millis() ? millis() : 1;
         followedDirty_ = true;
     } else if (r.command == "event/player_now_playing_progress") {
         heos::Progress pr;
         if (heos::progress(m, pr)) {
+            // Another length means another track, even before player_now_playing_changed says so
+            // (it can come second), and the player still answers the old title for a moment: so
+            // the old title is not published with the new length until it changes (CrowPanel,
+            // 2026-12-15: "De Palmas (186 s)", then Balavoine's 186 s song).
+            if (pr.durationMs && p->durationMs && pr.durationMs != p->durationMs) {
+                holdTitle(*p);
+                p->mediaKnown = false;
+            }
             p->positionMs = pr.positionMs;
             if (pr.durationMs) p->durationMs = pr.durationMs;
             p->positionAt = millis();
@@ -315,16 +354,7 @@ bool HeosSource::refreshZones() {
             Serial.printf("[heos] %s did not answer\n", p.info.name.c_str());
         }
     }
-    auto zones = std::make_shared<std::vector<ZoneInfo>>();
-    for (const PlayerState &p : players_) {
-        bool loaded = p.media.present() && p.state != "stop";
-        zones->push_back({heos::pidText(p.info.pid), p.info.name, heos::panelState(p.state),
-                          loaded ? p.media.title : String(), loaded ? p.media.artist : String()});
-#if BOARD_HAS_GROUPING
-        zones->back().outputIds.push_back(heos::pidText(p.info.pid));
-#endif
-    }
-    if (!publishZones(zones)) {
+    if (!publishZones(zoneList())) {
         setPhase(Phase::Idle, "No HEOS player to follow");
         return false;
     }
@@ -344,7 +374,7 @@ void HeosSource::pollNowPlaying() {
     followedDirty_ = false;
     PlayerState *p = followed();
     if (!p) return;
-    if (!p->mediaKnown || !lastFollowedAskAt_ || now - lastFollowedAskAt_ >= FOLLOWED_ASK_MS) {
+    if (!p->mediaKnown || p->staleSince || !lastFollowedAskAt_ || now - lastFollowedAskAt_ >= FOLLOWED_ASK_MS) {
         lastFollowedAskAt_ = now ? now : 1;
         if (!refreshPlayer(*p, true)) return;
     }
@@ -353,6 +383,12 @@ void HeosSource::pollNowPlaying() {
 
 void HeosSource::publishPlayer(PlayerState &p) {
     uint32_t now = millis();
+    if (!p.mediaKnown) return;   // the track changed and has not been read again yet
+    if (p.staleSince) {          // a new length, still the old title: give the title time to follow
+        if (p.media.title == p.staleTitle && now - p.staleSince < STALE_TITLE_MS) return;
+        p.staleSince = 0;
+        p.staleTitle = "";
+    }
     if (!p.media.present() || p.state == "stop") {
         publishIdle();
         return;
@@ -485,7 +521,15 @@ void HeosSource::command(const Command &c) {
     followedDirty_ = true;   // show the effect right away
 }
 
-String HeosSource::imageUrl(const String &imageKey, int) const { return imageKey; }
+String HeosSource::imageUrl(const String &imageKey, int) const {
+#if defined(BOARD_CROWPANEL7)
+    // A 640 px Spotify cover over HTTPS took 5-7 s on the S3 (2026-12-15); the P4 boards take
+    // the full one in ~1.3 s and show it at 480 px.
+    return heos::spotifyCover300(imageKey);
+#else
+    return imageKey;
+#endif
+}
 
 }  // namespace net
 
