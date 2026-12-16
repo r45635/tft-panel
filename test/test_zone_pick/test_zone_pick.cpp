@@ -4,6 +4,7 @@
 using net::pick::choose;
 using net::pick::Choice;
 using net::pick::Memory;
+using net::pick::MOVE_GRACE_MS;
 using net::pick::PAUSED_HOLD_MS;
 using net::pick::SUCCESSOR_GRACE_MS;
 
@@ -146,6 +147,56 @@ void test_auto_follows_a_split_into_the_first_outputs_zone() {
     TEST_ASSERT_EQUAL_STRING("", c.newPin.c_str());
 }
 
+// "Play here": the living room's music goes to the kitchen. The kitchen is stopped for a moment
+// and the study plays; the panel goes to the kitchen anyway, and stays once it plays.
+void test_the_music_moved_elsewhere_is_followed_there() {
+    Memory mem;
+    String current = "living";
+    Zones before = {{"living", "playing", "A", {"out-living"}},
+                    {"study", "playing", "B", {"out-study"}},
+                    {"kitchen", "stopped", "", {"out-kitchen"}}};
+    TEST_ASSERT_EQUAL_STRING("living", follow(before, "", current, mem, 1000).c_str());
+    net::pick::moved(mem, "kitchen", 2000);
+    Zones moving = {{"living", "stopped", "", {"out-living"}},
+                    {"study", "playing", "B", {"out-study"}},
+                    {"kitchen", "loading", "A", {"out-kitchen"}}};
+    TEST_ASSERT_EQUAL_STRING("kitchen", follow(moving, "", current, mem, 2500).c_str());
+    Zones playing = {{"living", "stopped", "", {"out-living"}},
+                     {"study", "playing", "B", {"out-study"}},
+                     {"kitchen", "playing", "A", {"out-kitchen"}}};
+    TEST_ASSERT_EQUAL_STRING("kitchen", follow(playing, "", current, mem, 3000).c_str());
+    TEST_ASSERT_EQUAL(0, mem.movedAt);
+    TEST_ASSERT_EQUAL_STRING("kitchen", follow(playing, "", current, mem, 60000).c_str());   // rule 3 now
+}
+
+void test_a_pin_moves_with_the_music() {
+    Memory mem;
+    String current = "living";
+    Zones zones = {{"living", "playing", "A", {"out-living"}}, {"kitchen", "stopped", "", {"out-kitchen"}}};
+    follow(zones, "living", current, mem, 1000);
+    net::pick::moved(mem, "kitchen", 2000);
+    Choice c = pickOf(zones, "living", current, mem, 2100);
+    TEST_ASSERT_EQUAL(1, c.index);
+    TEST_ASSERT_TRUE(c.pinned);
+    TEST_ASSERT_EQUAL_STRING("kitchen", c.newPin.c_str());
+}
+
+// The kitchen never started (or the server refused and nobody cancelled): after the grace the
+// usual rules choose again.
+void test_a_move_that_never_starts_is_given_up() {
+    Memory mem;
+    String current = "living";
+    Zones zones = {{"living", "stopped", "", {"out-living"}},
+                   {"study", "playing", "B", {"out-study"}},
+                   {"kitchen", "stopped", "", {"out-kitchen"}}};
+    net::pick::moved(mem, "kitchen", 1000);
+    TEST_ASSERT_EQUAL_STRING("kitchen", follow(zones, "", current, mem, 1000 + MOVE_GRACE_MS - 1).c_str());
+    TEST_ASSERT_EQUAL_STRING("study", follow(zones, "", current, mem, 1000 + MOVE_GRACE_MS).c_str());
+    net::pick::moved(mem, "kitchen", 20000);
+    net::pick::cancelMove(mem);
+    TEST_ASSERT_EQUAL_STRING("study", follow(zones, "", current, mem, 20001).c_str());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_an_empty_list_follows_nothing);
@@ -158,5 +209,8 @@ int main() {
     RUN_TEST(test_the_successor_arriving_in_a_later_message_is_still_found);
     RUN_TEST(test_after_the_grace_the_lost_zone_is_forgotten);
     RUN_TEST(test_auto_follows_a_split_into_the_first_outputs_zone);
+    RUN_TEST(test_the_music_moved_elsewhere_is_followed_there);
+    RUN_TEST(test_a_pin_moves_with_the_music);
+    RUN_TEST(test_a_move_that_never_starts_is_given_up);
     return UNITY_END();
 }

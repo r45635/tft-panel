@@ -71,6 +71,14 @@ inline bool canJoin(const String &hostGroupable, bool known, const std::vector<S
     return true;
 }
 
+// Whether to offer "Play here" on zone `zoneId`: the followed zone (`hostId`, in state
+// `hostState`) has something to move there (Roon's transfer_zone moves its queue, track and
+// position; the followed zone is left paused), and it is another zone.
+inline bool canPlayHere(const String &hostId, const String &hostState, const String &zoneId) {
+    if (!hostId.length() || !zoneId.length() || hostId == zoneId) return false;
+    return hostState == "playing" || hostState == "paused" || hostState == "loading";
+}
+
 // Splits a grouped zone back into one zone per output. Empty when the zone is not a group.
 inline std::vector<String> splitOutputs(const std::vector<String> &zone) {
     return zone.size() > 1 ? zone : std::vector<String>{};

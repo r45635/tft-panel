@@ -140,6 +140,12 @@ lv_obj_t *g_btnVolDown = nullptr, *g_btnVolUp = nullptr, *g_volLabel = nullptr;
 lv_obj_t *g_picker = nullptr, *g_pickerList = nullptr;
 std::vector<String> g_pickerIds;
 std::vector<String> g_pickerOtherIds;   // the zones of the side not in use (Snapshot::otherZones)
+// The sheet behind a zone row's "•••": what can be done with that zone, asked before it is done.
+lv_obj_t *g_zoneSheet = nullptr, *g_zoneSheetTitle = nullptr, *g_zoneSheetLine = nullptr;
+lv_obj_t *g_zoneMove = nullptr, *g_zoneJoin = nullptr, *g_zoneSplit = nullptr;
+lv_obj_t *g_zoneConfirm = nullptr;   // the question's "yes" (its label says which)
+String g_actZone, g_actHost;   // the zone the sheet is about, and the followed zone it showed
+int g_actWhat = -1;            // the action asked about (0 move, 1 join, 2 ungroup); -1 = the menu
 // The zone list's power buttons: the symbol to colour, the player it switches, its zone.
 struct PickerPower {
     lv_obj_t *icon;
@@ -556,6 +562,7 @@ void syncPickerPower() {
 void closePicker() {
     if (!isHidden(g_picker)) net::hifiWatch(false);
     setHidden(g_picker, true);
+    if (g_zoneSheet) setHidden(g_zoneSheet, true);
 }
 
 // The power button on a zone row: the whole system - player and amplifier - on or off. Off
@@ -587,17 +594,143 @@ void onPickOtherZone(lv_event_t *e) {
 }
 
 #if BOARD_HAS_GROUPING
-// Group / Ungroup on a zone row: the user data is the row's index in g_pickerIds.
-void onGroupZone(lv_event_t *e, bool join) {
-    intptr_t i = (intptr_t)lv_event_get_user_data(e);
-    if (live() && i >= 0 && i < (intptr_t)g_pickerIds.size()) net::groupZone(g_pickerIds[i], join ? g_s.zoneId : String());
-    closePicker();   // the zone button shows the group's name once the zone list has it
+// What a zone row's sheet offers: move the followed zone's music there ("Play here"), play it
+// there too (a group), or split the group that zone is.
+struct ZoneActs {
+    bool move = false, join = false, split = false;
+    bool any() const { return move || join || split; }
+};
+ZoneActs zoneActs(const net::ZoneInfo &z, const net::ZoneInfo *host) {
+    ZoneActs a;
+    if (!g_s.canQueueAndGroup) return a;
+    a.move = host && net::group::canPlayHere(host->id, host->state, z.id);
+    a.split = z.outputIds.size() > 1;
+    a.join = !a.split && host && z.id != host->id && net::group::canJoin(host->groupable, host->groupableKnown, z.outputIds);
+    return a;
+}
+
+const net::ZoneInfo *zoneById(const String &id) {
+    if (g_s.zones)
+        for (const net::ZoneInfo &z : *g_s.zones)
+            if (z.id == id) return &z;
+    return nullptr;
+}
+
+// What a row's first line shows: a group's own speakers ("Kitchen + Dining Room"), not the
+// server's "Kitchen + 1"; else the zone's name.
+String stationsOf(const net::ZoneInfo &z) { return z.outputNames.length() ? z.outputNames : z.name; }
+
+// The confirmed action (g_actWhat), then back to the music.
+void zoneAction() {
+    if (live() && g_actZone.length()) {
+        if (g_actWhat == 0) {
+            Serial.printf("[ui] play here: zone %s\n", g_actZone.c_str());
+            net::transferZone(g_actHost, g_actZone);
+        } else if (g_actWhat == 1) {
+            Serial.printf("[ui] play here too: zone %s\n", g_actZone.c_str());
+            net::groupZone(g_actZone, g_actHost);
+        } else if (g_actWhat == 2) {
+            Serial.printf("[ui] ungroup: zone %s\n", g_actZone.c_str());
+            net::groupZone(g_actZone);
+        }
+    }
+    closePicker();   // the zone button shows the new zone once the zone list has it
     showControls(false);
 }
-void onGroup(lv_event_t *e) { onGroupZone(e, true); }
-void onUngroup(lv_event_t *e) { onGroupZone(e, false); }
+
+// The sheet's buttons hide when they do not apply; their row's flex layout skips hidden ones.
+void showSheetButtons(bool move, bool join, bool split, bool confirm) {
+    setHidden(g_zoneMove, !move);
+    setHidden(g_zoneJoin, !join);
+    setHidden(g_zoneSplit, !split);
+    setHidden(g_zoneConfirm, !confirm);
+}
+
+// The question for one action: what it does, in words, and a "yes" that says which. Nothing is
+// sent before that "yes".
+void askZone(int what) {
+    const net::ZoneInfo *z = zoneById(g_actZone), *host = zoneById(g_actHost);
+    if (!z) return;
+    g_actWhat = what;
+    String music = host && host->title.length() ? String("\u201C") + host->title + "\u201D" : String("The music");
+    String title, line, yes;
+    if (what == 0) {
+        title = "Move the music to " + stationsOf(*z) + "?";
+        line = music + " goes on there at the same point, and is paused in " + (host ? stationsOf(*host) : String("this zone")) + ".";
+        yes = LV_SYMBOL_PLAY "  Move it";
+    } else if (what == 1) {
+        title = "Play in " + stationsOf(*z) + " too?";
+        line = stationsOf(*z) + " joins " + (host ? stationsOf(*host) : String("this zone")) + ": both play " + (music == "The music" ? String("the same music") : music) + ".";
+        yes = LV_SYMBOL_PLUS "  Group them";
+    } else {
+        title = "Ungroup these speakers?";
+        line = stationsOf(*z) + " go back to a zone each.";
+        yes = "Ungroup";
+    }
+    setText(g_zoneSheetTitle, title.c_str());
+    setText(g_zoneSheetLine, line.c_str());
+    setText(lv_obj_get_child(g_zoneConfirm, 0), yes.c_str());
+    showSheetButtons(false, false, false, true);
+    showOnTop(g_zoneSheet);
+}
+
+// The row's "•••": the question at once when one action applies, else a choice first.
+void openZoneSheet(const String &zoneId) {
+    const net::ZoneInfo *z = zoneById(zoneId), *host = zoneById(g_s.zoneId);
+    if (!z || !g_zoneSheet) return;
+    ZoneActs a = zoneActs(*z, host);
+    if (!a.any()) return;
+    g_actZone = z->id;
+    g_actHost = host ? host->id : String();
+    if ((int)a.move + (int)a.join + (int)a.split == 1) {
+        askZone(a.move ? 0 : a.join ? 1 : 2);
+        return;
+    }
+    g_actWhat = -1;
+    setText(g_zoneSheetTitle, stationsOf(*z).c_str());
+    String line;
+    if (host && (a.move || a.join)) {
+        line = host->title.length() ? String("\u201C") + host->title + "\u201D" : String("The music");
+        line += String(host->state == "paused" ? " is paused in " : " is playing in ") + stationsOf(*host) + ".";
+    }
+    setText(g_zoneSheetLine, line.c_str());
+    showSheetButtons(a.move, a.join, a.split, false);
+    showOnTop(g_zoneSheet);
+}
+
+void onZoneMore(lv_event_t *e) {
+    intptr_t i = (intptr_t)lv_event_get_user_data(e);
+    if (i >= 0 && i < (intptr_t)g_pickerIds.size()) openZoneSheet(g_pickerIds[i]);
+}
 #endif
 
+// A zone's state as one symbol, in a column of its own.
+const char *stateSymbol(const String &state) {
+    if (state == "playing") return LV_SYMBOL_PLAY;
+    if (state == "paused") return LV_SYMBOL_PAUSE;
+    if (state == "loading") return LV_SYMBOL_REFRESH;
+    return LV_SYMBOL_STOP;
+}
+uint32_t stateColour(const String &state) {
+    return state == "playing" ? COL_ACCENT : state == "stopped" ? 0x4A4A50 : COL_MID;
+}
+
+// A round button at the end of a zone row; a tap on it does not pick the zone.
+lv_obj_t *rowButton(lv_obj_t *row, const char *text, lv_event_cb_t cb, void *data) {
+    lv_obj_t *b = lv_button_create(row);
+    lv_obj_set_size(b, S(52), S(40));
+    lv_obj_set_style_radius(b, S(20), 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(0x2C2C30), 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(0x3A3A40), LV_STATE_PRESSED);
+    lv_obj_t *l = label(b, fonts::ui20, COL_MID);
+    setText(l, text);
+    lv_obj_center(l);
+    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, data);
+    return l;
+}
+
+// A zone row: [✓] [name, never scrolls] [state] [title - artist, scrolls] [power] [•••].
 void fillPicker() {
     lv_obj_clean(g_pickerList);
     g_pickerIds.clear();
@@ -610,106 +743,99 @@ void fillPicker() {
         lv_obj_set_style_pad_left(h, X(8), 0);
         setText(h, text.c_str());
     };
-    auto zoneText = [](const net::ZoneInfo &z) {
-        String t = z.name + "  -  " + z.state + (z.via.length() ? "  -  " + z.via : String());
-        if (z.title.length()) t += "  -  " + z.title + (z.artist.length() ? " (" + z.artist + ")" : "");
-        return t;
-    };
-    auto add = [](const String &id, const String &text, bool current) {
+    // `other`: a zone of the side not in use (Snapshot::otherZones); a tap moves the panel there.
+    auto add = [](const String &id, bool current, bool other = false) {
         lv_obj_t *b = lv_button_create(g_pickerList);
         lv_obj_set_width(b, lv_pct(100));
         lv_obj_set_style_radius(b, S(10), 0);
         lv_obj_set_style_shadow_width(b, 0, 0);
         lv_obj_set_style_bg_color(b, lv_color_hex(0x18181B), 0);
         lv_obj_set_style_bg_color(b, lv_color_hex(0x2C2C30), LV_STATE_PRESSED);
-        lv_obj_set_style_pad_ver(b, Y(16), 0);
-#if BOARD_HAS_GROUPING   // room for a Group / Ungroup button at the end of the row
+        lv_obj_set_style_pad_ver(b, Y(12), 0);
+        lv_obj_set_style_pad_left(b, X(12), 0);
+        lv_obj_set_style_pad_column(b, X(10), 0);
         lv_obj_set_flex_flow(b, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(b, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-#endif
-        lv_obj_t *l = label(b, fonts::ui20, current ? COL_ACCENT : COL_TEXT);
-#if BOARD_HAS_GROUPING
-        lv_obj_set_flex_grow(l, 1);
-#else
-        lv_obj_set_width(l, lv_pct(100));
-#endif
-        marquee(l);
-        setText(l, ((current ? String(LV_SYMBOL_OK "  ") : String("     ")) + text).c_str());
-        lv_obj_add_event_cb(b, onPickZone, LV_EVENT_CLICKED, (void *)(intptr_t)g_pickerIds.size());
-        g_pickerIds.push_back(id);
+        lv_obj_t *tick = label(b, fonts::ui20, COL_ACCENT);
+        lv_obj_set_width(tick, X(26));
+        setText(tick, current ? LV_SYMBOL_OK : "");
+        if (other) {
+            lv_obj_add_event_cb(b, onPickOtherZone, LV_EVENT_CLICKED, (void *)(intptr_t)g_pickerOtherIds.size());
+            g_pickerOtherIds.push_back(id);
+        } else {
+            lv_obj_add_event_cb(b, onPickZone, LV_EVENT_CLICKED, (void *)(intptr_t)g_pickerIds.size());
+            g_pickerIds.push_back(id);
+        }
         return b;
     };
-#if BOARD_HAS_GROUPING
-    // A small button at the end of a zone row; a tap on it does not pick the zone.
-    auto groupButton = [](lv_obj_t *row, const char *text, bool join) {
-        lv_obj_t *g = lv_button_create(row);
-        lv_obj_set_style_radius(g, S(18), 0);
-        lv_obj_set_style_shadow_width(g, 0, 0);
-        lv_obj_set_style_bg_color(g, lv_color_hex(0x2C2C30), 0);
-        lv_obj_set_style_bg_color(g, lv_color_hex(COL_ACCENT), LV_STATE_PRESSED);
-        lv_obj_set_style_pad_hor(g, X(16), 0);
-        lv_obj_set_style_pad_ver(g, Y(4), 0);
-        lv_obj_t *l = label(g, fonts::ui16, COL_TEXT);
-        lv_obj_set_style_max_width(l, X(240), 0);   // one line: a long zone name ends in "..."
-        lv_obj_set_style_max_height(l, lv_font_get_line_height(fonts::ui16), 0);
+    // One line, cut with "..." when too long: the zone's name must read at a glance.
+    auto fixed = [](lv_obj_t *row, const lv_font_t *font, uint32_t colour, int width, const String &text) {
+        lv_obj_t *l = label(row, font, colour);
+        lv_obj_set_size(l, width, lv_font_get_line_height(font));
         lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
-        lv_obj_center(l);
-        setText(l, text);
-        lv_obj_add_event_cb(g, join ? onGroup : onUngroup, LV_EVENT_CLICKED, (void *)(intptr_t)(g_pickerIds.size() - 1));
+        setText(l, text.c_str());
+        return l;
     };
-    bool grouping = g_s.canQueueAndGroup;
-    const net::ZoneInfo *host = nullptr;   // the followed zone: whom "+ Add to" joins
-    if (g_s.zones)
-        for (const net::ZoneInfo &z : *g_s.zones)
-            if (z.id == g_s.zoneId) host = &z;
+#if BOARD_HAS_GROUPING
+    const net::ZoneInfo *host = zoneById(g_s.zoneId);   // the followed zone: what the sheet acts from
 #endif
-    add("", "Follow the playing zone (auto)", !g_s.zonePinned);
+    lv_obj_t *autoRow = add("", !g_s.zonePinned);
+    lv_obj_t *autoText = label(autoRow, fonts::ui20, !g_s.zonePinned ? COL_ACCENT : COL_TEXT);
+    lv_obj_set_flex_grow(autoText, 1);
+    setText(autoText, "Follow the playing zone (auto)");
+    // A box that lays out its children but lets a tap through to the row.
+    auto box = [](lv_obj_t *parent, lv_flex_flow_t flow) {
+        lv_obj_t *o = lv_obj_create(parent);
+        lv_obj_remove_style_all(o);
+        lv_obj_set_clickable(o, false);
+        lv_obj_set_scrollable(o, false);
+        lv_obj_set_flex_flow(o, flow);
+        lv_obj_set_flex_align(o, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        return o;
+    };
+    // Two lines: the speakers (never scrolling), then the state and the track (scrolling); on the
+    // other side, the service it plays from before the track ("Spotify - ...").
+    auto lines = [&box, &fixed](lv_obj_t *row, const net::ZoneInfo &z, uint32_t nameColour) {
+        lv_obj_t *col = box(row, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_grow(col, 1);
+        lv_obj_set_height(col, LV_SIZE_CONTENT);
+        lv_obj_set_style_pad_row(col, Y(4), 0);
+        lv_obj_t *name = fixed(col, fonts::ui20, nameColour, 0, stationsOf(z));
+        lv_obj_set_width(name, lv_pct(100));
+        lv_obj_t *line2 = box(col, LV_FLEX_FLOW_ROW);
+        lv_obj_set_size(line2, lv_pct(100), LV_SIZE_CONTENT);
+        lv_obj_set_style_pad_column(line2, X(10), 0);
+        lv_obj_t *st = label(line2, fonts::ui16, stateColour(z.state));
+        setText(st, stateSymbol(z.state));
+        lv_obj_t *track = label(line2, fonts::ui16, COL_MID);
+        lv_obj_set_flex_grow(track, 1);
+        marquee(track);
+        String t = z.title;
+        if (z.artist.length()) t += String(t.length() ? "  \u2014  " : "") + z.artist;
+        if (z.via.length()) t = z.via + (t.length() ? "  \u2014  " + t : String());
+        setText(track, t.c_str());
+    };
     if (twoSides) heading(g_s.zonesHeading);
     static const std::vector<net::ZoneInfo> NONE;
     for (const net::ZoneInfo &z : g_s.zones ? *g_s.zones : NONE) {
-        lv_obj_t *row = add(z.id, zoneText(z), g_s.zonePinned && z.id == g_s.zoneId);
+        bool pinned = g_s.zonePinned && z.id == g_s.zoneId;
+        lv_obj_t *row = add(z.id, pinned);
+        lines(row, z, pinned ? COL_ACCENT : COL_TEXT);
 #if BOARD_HAS_GROUPING
         String hifi = hifiForZone(z);
         if (hifi.length()) {   // the system this zone plays on: on / off with one tap
-            lv_obj_t *pb = lv_button_create(row);
-            lv_obj_set_size(pb, S(52), S(40));
-            lv_obj_set_style_radius(pb, S(20), 0);
-            lv_obj_set_style_shadow_width(pb, 0, 0);
-            lv_obj_set_style_bg_color(pb, lv_color_hex(0x2C2C30), 0);
-            lv_obj_set_style_bg_color(pb, lv_color_hex(0x3A3A40), LV_STATE_PRESSED);
-            lv_obj_t *icon = label(pb, fonts::ui20, COL_MID);
-            setText(icon, LV_SYMBOL_POWER);
-            lv_obj_center(icon);
+            lv_obj_t *icon = rowButton(row, LV_SYMBOL_POWER, onZonePower, (void *)(intptr_t)g_pickerPower.size());
             colourPower(icon, hifiPowerOf(hifi));
-            lv_obj_add_event_cb(pb, onZonePower, LV_EVENT_CLICKED, (void *)(intptr_t)g_pickerPower.size());
             g_pickerPower.push_back({icon, hifi, z.id});
         }
-        if (!grouping) continue;
-        if (z.outputIds.size() > 1) groupButton(row, "Ungroup", false);
-        else if (host && z.id != host->id && net::group::canJoin(host->groupable, host->groupableKnown, z.outputIds))
-            groupButton(row, (String(LV_SYMBOL_PLUS "  Add to ") + g_s.zoneName).c_str(), true);
-#else
-        (void)row;
+        if (zoneActs(z, host).any())
+            rowButton(row, "\u2022\u2022\u2022", onZoneMore, (void *)(intptr_t)(g_pickerIds.size() - 1));
 #endif
     }
     // The side not in use, last: what the panel follows now stays at the top. A tap moves there.
     if (!twoSides) return;
     heading(g_s.otherHeading);
-    for (const net::ZoneInfo &z : *g_s.otherZones) {
-        lv_obj_t *b = lv_button_create(g_pickerList);
-        lv_obj_set_width(b, lv_pct(100));
-        lv_obj_set_style_radius(b, S(10), 0);
-        lv_obj_set_style_shadow_width(b, 0, 0);
-        lv_obj_set_style_bg_color(b, lv_color_hex(0x18181B), 0);
-        lv_obj_set_style_bg_color(b, lv_color_hex(0x2C2C30), LV_STATE_PRESSED);
-        lv_obj_set_style_pad_ver(b, Y(16), 0);
-        lv_obj_t *l = label(b, fonts::ui20, COL_MID);
-        lv_obj_set_width(l, lv_pct(100));
-        marquee(l);
-        setText(l, ("     " + zoneText(z)).c_str());
-        lv_obj_add_event_cb(b, onPickOtherZone, LV_EVENT_CLICKED, (void *)(intptr_t)g_pickerOtherIds.size());
-        g_pickerOtherIds.push_back(z.id);
-    }
+    for (const net::ZoneInfo &z : *g_s.otherZones) lines(add(z.id, false, true), z, COL_MID);
 }
 
 void onZone(lv_event_t *) {
@@ -1833,6 +1959,42 @@ void buildRingPopup() {
     lv_obj_align_to(keep, stop, LV_ALIGN_OUT_LEFT_MID, -X(12), 0);
 }
 
+#if BOARD_HAS_GROUPING
+// The zone row's sheet (openZoneSheet): its buttons hide when they do not apply; the row's flex
+// layout skips hidden ones.
+void buildZoneSheet() {
+    lv_obj_t *box = popupBox(220);
+    g_zoneSheet = lv_obj_get_parent(box);
+    g_zoneSheetTitle = label(box, fonts::lyricsOther, COL_TEXT);
+    lv_obj_set_size(g_zoneSheetTitle, X(620), lv_font_get_line_height(fonts::lyricsOther));
+    lv_label_set_long_mode(g_zoneSheetTitle, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_pos(g_zoneSheetTitle, X(28), Y(20));
+    g_zoneSheetLine = label(box, fonts::ui16, COL_MID);
+    lv_obj_set_size(g_zoneSheetLine, X(620), 2 * lv_font_get_line_height(fonts::ui16));   // wraps on two
+    lv_label_set_long_mode(g_zoneSheetLine, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_pos(g_zoneSheetLine, X(30), Y(72));
+    lv_obj_t *row = lv_obj_create(box);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, X(624), LV_SIZE_CONTENT);
+    lv_obj_align(row, LV_ALIGN_BOTTOM_MID, 0, -Y(20));
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(row, X(12), 0);
+    // The choice (when more than one action applies): each button asks its own question.
+    g_zoneMove = textButton(row, LV_SYMBOL_PLAY "  Move it here", 0x232326, [](lv_event_t *) { askZone(0); });
+    g_zoneJoin = textButton(row, LV_SYMBOL_PLUS "  Play here too", 0x232326, [](lv_event_t *) { askZone(1); });
+    g_zoneSplit = textButton(row, "Ungroup", 0x232326, [](lv_event_t *) { askZone(2); });
+    // The question's "yes": the only button that sends anything.
+    g_zoneConfirm = textButton(row, "", COL_PRIMARY, [](lv_event_t *) { zoneAction(); });
+    lv_obj_t *gap = lv_obj_create(row);   // pushes Cancel to the right
+    lv_obj_remove_style_all(gap);
+    lv_obj_set_height(gap, 1);
+    lv_obj_set_flex_grow(gap, 1);
+    textButton(row, "Cancel", 0x232326, [](lv_event_t *) { setHidden(g_zoneSheet, true); });
+    setHidden(g_zoneSheet, true);
+}
+#endif
+
 // The banner comes with the wake-up and goes with it.
 void syncRing() {
     if (g_s.wakeRinging == g_sawRinging) return;
@@ -2296,6 +2458,9 @@ void build() {
     buildSleepPage();
     buildWakePage();
     buildRingPopup();
+#if BOARD_HAS_GROUPING
+    buildZoneSheet();
+#endif
     buildMusicEdit();
     buildClock();
     buildCodePopup();
@@ -2883,10 +3048,17 @@ bool showcase(const String &what) {
         g_offsetChangedAt = millis() + 3600000;   // keep "0.25 s later" on screen
         showOffset();
         setHidden(g_offPopup, false);
-    } else if (what == "zones" || what == "zones-hifi") {
+    } else if (what == "zones" || what == "zones-hifi" || what == "zones-actions" || what == "zones-confirm") {
         showcase::hifiZones(what == "zones-hifi");
         loadShowcase();
         onZone(nullptr);
+#if BOARD_HAS_GROUPING
+        if (what == "zones-actions") openZoneSheet("zone-office");
+        if (what == "zones-confirm") {   // a group's question, the menu skipped
+            openZoneSheet("zone-kitchen");
+            askZone(2);
+        }
+#endif
     }
     else if (what == "clock" || what == "clock-controls") {   // the face; with its controls bar
         g_clockForced = true;

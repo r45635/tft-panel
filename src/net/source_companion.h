@@ -33,6 +33,7 @@ class CompanionSource : public Source {
     internal::HttpResult playFromHere(const String &zoneId, uint32_t queueItemId) override;
 #if BOARD_HAS_GROUPING
     internal::HttpResult groupOutputs(const std::vector<String> &outputIds, bool group) override;
+    internal::HttpResult transferZone(const String &fromId, const String &toId) override;
 #endif
     String imageUrl(const String &imageKey, int px) const override;
 

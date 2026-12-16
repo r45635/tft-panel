@@ -201,7 +201,7 @@ void help() {
     Serial.println("[cmd] status | portal | wifi <ssid> [password] | forget-wifi | companion <http://host:port>|auto");
     Serial.println("[cmd] source auto|companion|direct | server <host:port>|auto | lyrics auto|<url>|none | lyrics-token <t>|none | forget-pairing");
     Serial.println("[cmd] weather <town>|none | news <rss url>|none");
-    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto|pick <name> | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|again|dark on|off|hifi on|off|off | zones | hifi [scan|link <zone> = <player>|unlink <zone>|on|off <zone>|inputs on|off] | wake HH:MM [once|daily|weekdays|weekends]|on|off|skip|unskip|music <name>|none|now|stop|level [reset] | night <hour>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
+    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto|pick <name> | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|again|dark on|off|hifi on|off|off | zones | transfer <zone> | hifi [scan|link <zone> = <player>|unlink <zone>|on|off <zone>|inputs on|off] | wake HH:MM [once|daily|weekdays|weekends]|on|off|skip|unskip|music <name>|none|now|stop|level [reset] | night <hour>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
 }
 
 // The zone called `name` (as `zones` lists it, case and spaces aside), or null.
@@ -223,9 +223,9 @@ void printZones() {
     if (s.zonesHeading.length()) Serial.printf("[cmd] %s:\n", s.zonesHeading.c_str());
     for (const net::ZoneInfo &z : *s.zones) {
         String hifi = net::hifi::deviceForZone(links, z.outputIds, z.name, s.hifi);
-        Serial.printf("[cmd] zone \"%s\" %s, %u output(s)%s%s%s\n", z.name.c_str(), z.state.c_str(),
-                      (unsigned)z.outputIds.size(), z.id == s.zoneId ? ", followed" : "",
-                      hifi.length() ? ", hi-fi: " : "", hifi.c_str());
+        Serial.printf("[cmd] zone \"%s\" %s, %u output(s)%s%s%s%s%s\n", z.name.c_str(), z.state.c_str(),
+                      (unsigned)z.outputIds.size(), z.outputNames.length() ? ": " : "", z.outputNames.c_str(),
+                      z.id == s.zoneId ? ", followed" : "", hifi.length() ? ", hi-fi: " : "", hifi.c_str());
     }
     if (!s.otherZones || s.otherZones->empty()) return;
     Serial.printf("[cmd] %s (`zone pick <name>` moves there):\n", s.otherHeading.c_str());
@@ -390,6 +390,17 @@ void handleCommand(String line) {
         // The transport buttons, for tests run from a shell: the same command the screen sends.
         net::control(arg.c_str());
         Serial.printf("[cmd] control %s\n", arg.c_str());
+    } else if (cmd == "transfer" && arg.length()) {
+        // "Play here" on the zone list, for tests run from a shell: the followed zone's music
+        // moves to the zone named (as `zones` prints it), and the panel follows it there.
+        net::Snapshot s = net::snapshot();
+        const net::ZoneInfo *z = zoneNamed(s, arg);
+        if (!z) Serial.printf("[cmd] no zone \"%s\" (see `zones`)\n", arg.c_str());
+        else if (z->id == s.zoneId) Serial.println("[cmd] that is the zone followed");
+        else {
+            net::transferZone(s.zoneId, z->id);
+            Serial.printf("[cmd] moving the music to \"%s\"\n", z->name.c_str());
+        }
     } else if (cmd == "seek" && arg.length()) {
         // What a finger on the progress bar sends, for tests run from a shell: whole seconds.
         net::seek(arg.toInt() * 1000);

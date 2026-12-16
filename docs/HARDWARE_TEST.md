@@ -261,13 +261,14 @@ playing and more tracks queued, and at least two other zones.
 3. Leave the screen open and skip a track from the Roon app: direct mode follows at once, companion
    mode within ~5 s.
 4. Close the queue. In direct mode the console shows no more queue traffic (`[queue]` lines stop).
-5. Open the zone picker. Every zone the followed one can play with shows *+ Add to <followed zone>*;
+5. Open the zone picker. Every zone the followed one can play with offers *Play here too* in its
+   *•••* box;
    in direct mode, a zone the Roon app will not let you group with it (another kind of device, if
    you have one) shows none. In companion mode the same, if the companion passes the server's
    `can_group_with_output_ids` on; if it does not, every other zone shows it and a refusal reads
    *Group failed*.
-6. *+ Add to* on one: within ~2 s both zones play the followed zone's track, and the zone button
-   shows the group's name. Open the picker again: the group offers *Ungroup*. Tap it: the zones
+6. *Play here too* on one: within ~2 s both zones play the followed zone's track, and the zone button
+   shows the group's name. Open the picker again: the group's box offers *Ungroup*. Tap it: the zones
    split, the followed one plays on.
 7. With the group of two: tap the bar's number. The popup lists both outputs with their own
    values; move one slider: only that output changes (the other panel's `status` prints both
@@ -399,7 +400,7 @@ Console open with `dtr=True, rts=False` (Waveshare or CrowPanel: the VIEWE is on
    library open while music plays: it closes after 2 min, the screen stays on (music).
 3. Pick, in the zone list, a zone with nothing loaded: the volume bar acts on *its* outputs (the
    popup lists them), and Play is enabled when the server allows it and starts it.
-4. *+ Add to* the followed zone, then *Ungroup* it: `[net] following zone` lands on the zone
+4. *Play here too* (a zone's *•••*), then *Ungroup* it: `[net] following zone` lands on the zone
    holding the first output (and `pinned zone regrouped` if it was pinned), never on another
    room. Then the library: Play Now an album; `[lib] Play Now "…" on zone <id>: 200` and the music
    starts in that zone. If it does not, keep the `[lib]` line: it says what the server answered.
@@ -407,6 +408,33 @@ Console open with `dtr=True, rts=False` (Waveshare or CrowPanel: the VIEWE is on
    then follows the one that plays.
 6. With the library open, ask for the code from the settings page in a browser: the code shows
    above the library.
+
+### Play here (2026-12-13)
+
+Any board, direct mode first, then a companion panel if one is at hand; two zones, music playing
+on the followed one, the sound low. Console open with `dtr=True, rts=False`.
+
+1. Open the zone list: each row reads the speakers (a group: each of its speakers, not "+ 1"),
+   then a state symbol and the track; every other zone has a *•••*, whose box offers *Move it
+   here* or asks it at once. With the followed zone stopped, no box offers it. *Cancel* and a tap
+   outside the box send nothing (no `[ui]` line); neither does *Move it here* in a choice, which
+   only asks.
+2. *Move it* in the second zone's question: `[ui] play here: zone <id>`, then `[net] music moved from zone
+   … to …` and `[net] following zone "<second>"`. The music goes on in the second room at the same
+   point, the first room is left paused, and the panel shows the second zone's name.
+3. Same with the panel pinned to the first zone: the pin moves (in the zone list, the tick is now on
+   the second zone).
+4. Console `transfer <first zone's name>`: the music comes back the same way.
+5. A refusal (e.g. *Play here* towards a zone switched off at the amplifier): a red "Play here
+   failed" line, and the panel stays on the zone it followed.
+
+Run on the Waveshare, direct mode, 2026-12-13: steps 2 to 4 from the console (`transfer`), pinned,
+"Denon 150 R" to "System Output" and back. Roon answered Success both times; the panel followed
+within the same second (`the pin follows the music`), the music went on at the same position
+(29.3 s, then 36.6 s on the other zone a few seconds later), the zone it left stayed *paused*
+(not stopped). Each move shows "Nothing playing" / stopped for under a second before the track
+comes back. Still to do: step 1 and a tap on the button itself (on the glass), step 5, and a
+companion panel.
 
 ### Flash headroom
 

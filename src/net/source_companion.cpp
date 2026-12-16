@@ -170,6 +170,8 @@ bool CompanionSource::refreshZones() {
         std::vector<String> lists;
         for (JsonObjectConst o : z["outputs"].as<JsonArrayConst>()) {
             zi.outputIds.push_back(o["output_id"] | "");
+            if (z["outputs"].size() > 1)
+                zi.outputNames += String(zi.outputNames.length() ? " + " : "") + String(o["display_name"] | "");
             JsonArrayConst with = o["can_group_with_output_ids"].as<JsonArrayConst>();
             if (with.isNull()) continue;
             zi.groupableKnown = true;
@@ -393,6 +395,15 @@ HttpResult CompanionSource::groupOutputs(const std::vector<String> &outputIds, b
     for (const String &id : outputIds) body["output_ids"].add(id);
     HttpResult r = request(group ? "/api/roon/group" : "/api/roon/ungroup", &body, resp, 5000);
     if (r.code == 200) lastZonesAt_ = 0;   // the zone list changes: read it again now
+    return r;
+}
+
+HttpResult CompanionSource::transferZone(const String &fromId, const String &toId) {
+    JsonDocument body, resp;
+    body["from_zone_id"] = fromId;
+    body["to_zone_id"] = toId;
+    HttpResult r = request("/api/roon/transfer", &body, resp, 5000);
+    if (r.code == 200) lastZonesAt_ = 0;   // both zones change state: read the list again now
     return r;
 }
 #endif

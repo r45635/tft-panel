@@ -227,8 +227,13 @@ remove, move or clear items: the panel plays from one.
 
 ### Zone grouping (`HAS_GROUPING`)
 
-In the zone picker, a zone that is a group (more than one output) offers "Ungroup", and a zone the
-followed one can group with offers "+ Add to <followed zone>". Can: every one of its outputs is in
+In the zone picker, each row is two lines: the zone's speakers (`ZoneInfo::outputNames`, the
+outputs' names for a group, since the server names one "Kitchen + 1"; never scrolling), then its
+state as a symbol and its track (scrolling). The actions sit behind the row's "•••"
+(`openZoneSheet`, only what applies, `zoneActs`): a choice when more than one applies, then a
+question per action (`askZone`) whose green button is the only thing that sends a command.
+A zone that is a group (more than one output) offers "Ungroup", and a zone the followed one can
+group with offers "Play here too" (a join). Can: every one of its outputs is in
 the followed zone's `can_group_with_output_ids`, as the music server says (`ZoneInfo::groupable`,
 `net::group::canJoin`). The direct source always has the list; a companion that does not pass it on
 (the field is absent from its `GET /zones`) leaves `groupableKnown` false, and then every other
@@ -237,13 +242,26 @@ zone is offered and a refusal shows as a "Group failed" message. The command car
 zone list as it is when the command runs. The followed zone's outputs go first, because Roon keeps
 the first output's queue: what plays goes on in the whole group (`src/net/zone_group.h`, host test
 `test/test_zone_group`). Companion: `POST /api/roon/group` / `ungroup`; direct: `group_outputs` /
-`ungroup_outputs`. The queue button and the grouping buttons show when the source in use offers
+`ungroup_outputs`.
+
+"Play here" moves the music instead: on every zone but the followed one, while the followed one
+plays, is paused or loading (`net::group::canPlayHere`). Roon's `transfer_zone` takes the queue,
+the track and the position to that zone and leaves the followed one paused (companion:
+`POST /api/roon/transfer {from_zone_id, to_zone_id}`; direct: tft-core-client
+`Client::transferZone`). The panel goes with the music: `pick::moved` makes the destination the
+followed zone for up to 10 s or until it plays (it is stopped or loading for a moment, and the
+zone it left must not win meanwhile), and a pin moves to it. Console: `transfer <zone name>`.
+Proved on the Waveshare in direct mode (2026-12-13): both ways between two zones, the position
+kept to the second, the pin moved each time.
+
+The queue button and the grouping buttons show when the source in use offers
 them (`Capabilities::queueAndGrouping`, `Snapshot::canQueueAndGroup`): both do; none while the
 panel still looks for one.
 
 ### Following the playback
 
-- Zone (`src/net/zone_pick.h`, host test `test/test_zone_pick`): the pinned one (`zone <id>` on
+- Zone (`src/net/zone_pick.h`, host test `test/test_zone_pick`): just after a "Play here", the
+  zone the music went to (10 s at most, the pin moving to it); else the pinned one (`zone <id>` on
   the console, or a row of the zone picker); else, when the followed zone was grouped or split
   (its id vanished), the zone now holding its outputs, the pin moving with it if it was pinned —
   looked for during 10 s, because the server may announce the removal and the new zone in two

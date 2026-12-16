@@ -803,9 +803,18 @@ screen that never slept on a menu. Audited from the code; what the audit proved,
       stays 10 s on screen.
 - [ ] On a board: `docs/HARDWARE_TEST.md` "Menus, zones and the sleep", above all step 4 (the
       library after an ungroup), which the code alone could not settle.
-- [ ] *Play here* in the zone list: Roon's `transfer_zone` (moves the queue to another zone).
-      Needs `Client::transferZone` in tft-core-client and a new tag; the companion already has
-      `POST /api/roon/transfer`.
+- [x] *Play here* in the zone list: Roon's `transfer_zone` moves the queue, track and position to
+      another zone, and the panel follows it there (a pin moves with it). tft-core-client v0.1.3
+      (`Client::transferZone`); companion `POST /api/roon/transfer`; console `transfer <zone>`.
+- [x] Proved on the Waveshare, direct mode, from the console: both ways, position kept, pin moved.
+- [ ] On a board: `docs/HARDWARE_TEST.md` "Play here" steps 1 and 5 (the button on the glass, a
+      refusal) and a companion panel.
+- [x] Zone list rows read at a glance (name fixed, state as a symbol, track scrolling); the actions
+      sit behind a *•••* that asks first (*Move it here*, *Play here too*, *Ungroup*, *Cancel*):
+      a question per action, its green button the only one that acts; a group's row lists its
+      speakers (`ZoneInfo::outputNames`), not the server's "Denon 150 R + 1".
+- Flash with *Play here*: CrowPanel 1,853,152 B (+2,384), 178,464 B left in its slot; about
+  +2.5 KB on each P4.
 - Flash: CrowPanel 1,850,768 B, 180,848 B left in its slot; about +4.3 KB on each P4.
 
 ## Other boards (not started)

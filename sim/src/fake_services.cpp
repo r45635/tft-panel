@@ -129,6 +129,7 @@ void seek(int32_t) {}
 void library(LibOp, int, const String &) {}
 void queue(QueueOp, uint32_t) {}
 void groupZone(const String &, const String &) {}
+void transferZone(const String &, const String &) {}
 void hifiPower(const String &, bool) {}
 void hifiWatch(bool) {}
 void hifiScan() {}

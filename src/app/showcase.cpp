@@ -144,7 +144,8 @@ net::Snapshot make(int32_t positionMs) {
 #if BOARD_HAS_GROUPING
     {   // Kitchen is a group of two outputs: the picker offers "Ungroup". The garden's speaker is
         // another kind of device the server says the living room cannot group with: no "+ Add".
-        (*zones)[1].name = "Kitchen + Dining Room";
+        (*zones)[1].name = "Kitchen + 1";   // the server's name for a group; the picker shows:
+        (*zones)[1].outputNames = "Kitchen + Dining Room";
         const char *outputs[][2] = {{"out-living"}, {"out-kitchen", "out-dining"}, {"out-office"}, {"out-garden"}};
         for (size_t i = 0; i < zones->size(); i++)
             for (const char *o : outputs[i])

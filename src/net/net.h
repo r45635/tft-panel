@@ -44,6 +44,9 @@ struct ZoneInfo {
     // `groupableKnown` false = the source did not say.
     String groupable;
     bool groupableKnown = false;
+    // A group's outputs by name, " + " between them ("Kitchen + Dining Room"); empty for a zone of
+    // one output. The server's own name for a group is "Kitchen + 1".
+    String outputNames;
 #endif
 };
 
@@ -257,6 +260,10 @@ void seek(int32_t ms);   // absolute position in the followed zone; the clock sh
 // followed zone, as the picker showed it), or with an empty `hostId` splits group `zoneId` back into
 // its zones. The outputs are read from the zone list when the command runs.
 void groupZone(const String &zoneId, const String &hostId = String());
+// "Play here" (HAS_GROUPING boards, either source): moves what zone `fromId` plays (the followed
+// zone, as the picker showed it) to zone `toId`, and the panel follows the music there (a pin
+// moves with it).
+void transferZone(const String &fromId, const String &toId);
 
 // Hi-fi power (src/net/hifi.h): a HEOS player and the amplifier wired to it, switched together.
 void hifiPower(const String &device, bool on);

@@ -223,6 +223,7 @@ void DirectSource::publishEverything(const tftcore::ZoneList &zones, const tftco
             for (const tftcore::Output &o : z.outputs) {
                 zi.outputIds.push_back(o.id.c_str());
                 lists.push_back(o.canGroupWith.c_str());
+                if (z.outputs.size() > 1) zi.outputNames += String(zi.outputNames.length() ? " + " : "") + o.name.c_str();
             }
             zi.groupable = group::groupableByAll(lists);
 #endif
@@ -334,6 +335,10 @@ HttpResult DirectSource::groupOutputs(const std::vector<String> &outputIds, bool
     for (const String &id : outputIds) ids.push_back(id.c_str());
     return replyResult(group ? g_client.groupOutputs(ids.data(), ids.size())
                              : g_client.ungroupOutputs(ids.data(), ids.size()));
+}
+
+HttpResult DirectSource::transferZone(const String &fromId, const String &toId) {
+    return replyResult(g_client.transferZone(fromId.c_str(), toId.c_str()));
 }
 #endif
 

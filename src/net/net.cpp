@@ -547,12 +547,14 @@ bool publishZones(std::shared_ptr<std::vector<ZoneInfo>> zones) {
         if (!pinHere && wantedHere) pin = g_wantedZone;
     }
     bool wasLooking = g_pickMemory.lostAt != 0;
+    bool moving = g_pickMemory.movedAt != 0;   // "Play here": the pin follows the music
     pick::Choice c = pick::choose(*zones, pin, current, g_pickMemory, millis(), outputsOf);
     if (c.index < 0) return false;
     const ZoneInfo *chosen = &(*zones)[c.index];
     bool isPinned = c.pinned;
     if (c.newPin.length() && pin == pinned) {
-        Serial.printf("[net] pinned zone regrouped: now \"%s\"\n", chosen->name.c_str());
+        Serial.printf("[net] %s: now \"%s\"\n", moving ? "the pin follows the music" : "pinned zone regrouped",
+                      chosen->name.c_str());
         settings::setZone(c.newPin);
         pinned = c.newPin;
     }
@@ -763,6 +765,22 @@ void runGroup(const String &arg, bool join) {
     }
     HttpResult r = source().groupOutputs(ids, join);
     if (r.code != 200) internal::commandFailed(join ? "Group" : "Ungroup", r);
+}
+
+// "<from>\n<to>": moves the music and follows it. The follow is set before the request, since a
+// direct source delivers the server's zone pushes while it waits for the reply.
+void runTransfer(const String &arg) {
+    int nl = arg.indexOf('\n');
+    String fromId = nl >= 0 ? arg.substring(0, nl) : String(), toId = nl >= 0 ? arg.substring(nl + 1) : String();
+    if (!fromId.length() || !toId.length() || fromId == toId) return;
+    pick::moved(g_pickMemory, toId, millis());
+    HttpResult r = source().transferZone(fromId, toId);
+    if (r.code == 200) {
+        Serial.printf("[net] music moved from zone %s to %s\n", fromId.c_str(), toId.c_str());
+        return;
+    }
+    pick::cancelMove(g_pickMemory);
+    internal::commandFailed("Play here", r);
 }
 #endif
 
@@ -1284,6 +1302,10 @@ void handleCommand(const Command &c) {
 #if BOARD_HAS_GROUPING
     if (c.type == CmdType::Group) {
         runGroup(String(c.arg), c.direction > 0);
+        return;
+    }
+    if (c.type == CmdType::Transfer) {
+        runTransfer(String(c.arg));
         return;
     }
 #endif
@@ -1837,6 +1859,9 @@ void library(LibOp op, int index, const String &text) {
 void groupZone(const String &zoneId, const String &hostId) {
     bool join = hostId.length() > 0;
     enqueue(CmdType::Group, (join ? hostId + "\n" + zoneId : zoneId).c_str(), join ? 1 : 0);
+}
+void transferZone(const String &fromId, const String &toId) {
+    enqueue(CmdType::Transfer, (fromId + "\n" + toId).c_str(), 0);
 }
 #endif
 void queue(QueueOp op, uint32_t itemId) {   // in the text: a float cannot hold every uint32
