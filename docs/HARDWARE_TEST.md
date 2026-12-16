@@ -343,7 +343,17 @@ Any board, a zone playing with a volume the panel can set (an output with `numbe
    the server made unreachable (`server <a dead address>`, restarts), `wake now`: `[wake] zone not
    found, the radio on <player> instead`, then as above; `server auto` after. Again with the zone
    paused and its queue empty or `wake music <nothing that matches>`: after 10 s `the zone stayed
-   silent, the radio on ...`. Paused by hand during the rise: no radio. Not yet run.
+   silent, the radio on ...`. Paused by hand during the rise: no radio.
+   Run on the Waveshare, 2026-12-16, v0.1.41: the wake-up on the followed DH150-R (a Denon Home
+   150, stopped), FIP's `http://icecast.radiofrance.fr/fip-midfi.mp3`. As released it gave up after
+   20 s, `the zone did not answer`: a stopped HEOS player was published with no output, and the
+   wake-up waits for the outputs of its zone. With the fix (the stopped player's volume published
+   with its idle state): `[wake] "DH150-R": 0.0 to 10.0`, `[heos] radio on DH150-R: playing`, the
+   volume at 10 after 60 s (`player/get_volume` agrees, `state=play`), `wake stop` pauses it and
+   leaves the volume at 10. The player shows "Url Stream" for title, album and artist (a lyrics
+   lookup goes out for it, and finds nothing). The Denon Home answers `GetDevicePowerState` with a
+   500: no switch-on is tried, none was needed. The backup is not run yet (it needs the zone's
+   player linked: `hifi link Denon 150 R = DH150-R`).
 10. *Night screen* *From 22:00* (or `night <this hour>`): within a second `[ui] night screen on:
    dimmer and warmer`, the screen dims to 25 % and warms; `night off` brings it back.
 
@@ -445,6 +455,9 @@ within the same second (`the pin follows the music`), the music went on at the s
 (not stopped). Each move shows "Nothing playing" / stopped for under a second before the track
 comes back. Still to do: step 1 and a tap on the button itself (on the glass), step 5, and a
 companion panel.
+Again on the Waveshare, `auto`, v0.1.41, 2026-12-16: `transfer DNP-2000NE` then `transfer Denon 150
+R`, the pin following both ways (`the pin follows the music: now ...`), the track and its position
+kept.
 
 ### Flash headroom
 

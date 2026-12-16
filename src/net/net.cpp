@@ -994,6 +994,11 @@ bool wakeBackup(uint32_t now, wake::Failure f, const std::vector<OutputInfo> *ou
 #if defined(SOURCE_HEOS)
     if (!wake::backupDue(f, settings::wakeRadio().length() > 0, g_wakeOnRadio)) return false;
     String zoneName = settings::wakeZoneName();
+    if (!zoneName.length()) {   // the wake-up rings the followed zone
+        xSemaphoreTake(g_lock, portMAX_DELAY);
+        zoneName = g_snap.zoneName;
+        xSemaphoreGive(g_lock);
+    }
     if (settings::source() != settings::SourceKind::Auto) {
         Serial.println("[wake] no backup radio: it needs Music from set to Automatic");
         return false;
