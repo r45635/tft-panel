@@ -66,6 +66,8 @@ class HeosSource : public Source {
         bool muted = false;
         bool hasProgress = false;
         uint32_t positionMs = 0, durationMs = 0, positionAt = 0;   // positionAt: millis() of the sample
+        String staleTitle;          // the title held when a new length arrived (see publishPlayer)
+        uint32_t staleSince = 0;
     };
 
     // One command, its answer. Events read meanwhile are handled. The answer's `payload` is left

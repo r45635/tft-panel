@@ -24,6 +24,9 @@ constexpr uint32_t HEARTBEAT_MS = 30000;         // a player drops a silent sock
 // the next progress event, which a DNP-2000NE sends every 5 s (2026-12-14). A paused player sends
 // none: after this, the track shows without its length, and gets it when the music resumes.
 constexpr uint32_t LENGTH_WAIT_MS = 6000;
+// A new length came with the old title: how long to wait for the new title before showing what is
+// known anyway (the same song again, a stream that changes its length).
+constexpr uint32_t STALE_TITLE_MS = 4000;
 constexpr size_t MAX_LINE = 16 * 1024;           // get_players with a house full of players
 constexpr int VOLUME_STEP = 3;                   // percent per press on the panel's - and +
 
@@ -238,12 +241,24 @@ void HeosSource::handleEvent(const heos::Reply &r) {
         }
     } else if (r.command == "event/player_now_playing_changed") {
         p->mediaKnown = false;
-        p->hasProgress = false;
+        // The new track's first progress (position 0, its length) may have come just before this
+        // event rather than just after: keep it, or the length waits for the next one, 5 s on.
+        bool fresh = p->hasProgress && millis() - p->positionAt < 1500 && p->positionMs < 2000;
+        if (!fresh) p->hasProgress = false;
         p->mediaChangedAt = millis() ? millis() : 1;
         followedDirty_ = true;
     } else if (r.command == "event/player_now_playing_progress") {
         heos::Progress pr;
         if (heos::progress(m, pr)) {
+            // Another length means another track, even before player_now_playing_changed says so
+            // (it can come second), and the player still answers the old title for a moment: so
+            // the old title is not published with the new length until it changes (CrowPanel,
+            // 2026-12-15: "De Palmas (186 s)", then Balavoine's 186 s song).
+            if (pr.durationMs && p->durationMs && pr.durationMs != p->durationMs && p->mediaKnown) {
+                p->mediaKnown = false;
+                p->staleTitle = p->media.title;
+                p->staleSince = millis() ? millis() : 1;
+            }
             p->positionMs = pr.positionMs;
             if (pr.durationMs) p->durationMs = pr.durationMs;
             p->positionAt = millis();
@@ -350,7 +365,7 @@ void HeosSource::pollNowPlaying() {
     followedDirty_ = false;
     PlayerState *p = followed();
     if (!p) return;
-    if (!p->mediaKnown || !lastFollowedAskAt_ || now - lastFollowedAskAt_ >= FOLLOWED_ASK_MS) {
+    if (!p->mediaKnown || p->staleSince || !lastFollowedAskAt_ || now - lastFollowedAskAt_ >= FOLLOWED_ASK_MS) {
         lastFollowedAskAt_ = now ? now : 1;
         if (!refreshPlayer(*p, true)) return;
     }
@@ -359,6 +374,12 @@ void HeosSource::pollNowPlaying() {
 
 void HeosSource::publishPlayer(PlayerState &p) {
     uint32_t now = millis();
+    if (!p.mediaKnown) return;   // the track changed and has not been read again yet
+    if (p.staleSince) {          // a new length, still the old title: give the title time to follow
+        if (p.media.title == p.staleTitle && now - p.staleSince < STALE_TITLE_MS) return;
+        p.staleSince = 0;
+        p.staleTitle = "";
+    }
     if (!p.media.present() || p.state == "stop") {
         publishIdle();
         return;

@@ -83,7 +83,7 @@ Rules learned on the watch client:
 information comes from. `source_companion.*` is the TextFromTrack companion over its LAN HTTP API,
 which is what the panel has always used; `source_roon.*` (built where `-DSOURCE_ROON` is set) is the
 direct mode, which discovers the server, pairs with it once, subscribes to its zones and is pushed
-a position about once a second; `source_heos.*` (built where `-DSOURCE_HEOS` is set: the P4 boards)
+a position about once a second; `source_heos.*` (built where `-DSOURCE_HEOS` is set: all three boards)
 follows a **HEOS player** (Denon, Marantz) over its CLI socket (`heos.h`, port 1255): the player says
 what it plays whoever sends it - Spotify Connect, AirPlay, Bluetooth, a radio, its inputs - so the
 music server's blind spot (*Paused* while Spotify plays into the amplifier) is covered without any

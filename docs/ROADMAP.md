@@ -738,7 +738,7 @@ plays, whoever sends it, pushes state, track and position as events, and takes p
 previous/volume. No account, token, quota or policy: the panel talks to a box on the LAN it
 already finds for the hi-fi power feature.
 - [x] `src/net/heos.h`: the protocol, pure, host-tested (`test/test_heos`, 6 cases).
-- [x] `src/net/source_heos.*` behind `Source`, built on the two P4 boards (`-DSOURCE_HEOS`);
+- [x] `src/net/source_heos.*` behind `Source`, built on all three boards (`-DSOURCE_HEOS`; the CrowPanel since 2026-12-15);
       `source heos` on the console, the page, the portal and the settings screen; covers over
       HTTPS (the player hands over its service's CDN address); the companion token no longer
       leaves the LAN with a cover request.
@@ -768,10 +768,8 @@ already finds for the hi-fi power feature.
       other side moves the panel there and holds it until the side left starts playing again
       (2026-12-15, 3 host tests, console `zone pick <name>`; Waveshare: both ways while the
       hi-fi played, the server's pin kept).
-- [ ] The CrowPanel: measured 2026-12-15 (`PLATFORMIO_BUILD_FLAGS=-DSOURCE_HEOS`, this branch):
-      the image grows by 23,888 B (`source_heos.cpp.o` 20,220 B), from 1,857,264 to 1,881,152 B
-      of the 2,031,616 B slot, 150,464 B left. It fits; turning it on there is a choice, not a
-      constraint.
+- [x] The CrowPanel, on since 2026-12-15: the image grows by 23,888 B (`source_heos.cpp.o`
+      20,220 B), from 1,857,264 to 1,881,152 B of the 2,031,616 B slot, 150,464 B left.
 
 ## Other boards (not started)
 
