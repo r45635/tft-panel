@@ -752,8 +752,11 @@ already finds for the hi-fi power feature.
       6 s for its length (one progress period), so it is published once, not twice.
 - [x] Transport and volume from the panel, a Spotify Connect stream with its https cover:
       Waveshare 2026-12-15.
-- [ ] Still a board's to prove: pause/resume from the phone, the VIEWE, a player in network
-      standby.
+- [x] A player in network standby (2026-12-15, the DNP-2000NE with its ACT power OFF, read from
+      the Mac): its CLI answers at once, lists every player with state, track and volume, and
+      relays the other players' progress events. Any player can carry the socket; the panel
+      needs no awake one.
+- [ ] Still a board's to prove: pause/resume from the phone, the VIEWE.
 - [x] `auto` follows the hi-fi while a player plays and the music source does not (5 s), back
       to the server as soon as it plays, or a minute after the hi-fi stopped; a hi-fi alone on
       the network is followed as it is (2026-12-15, 7 host tests). Behind another source the
@@ -765,7 +768,10 @@ already finds for the hi-fi power feature.
       other side moves the panel there and holds it until the side left starts playing again
       (2026-12-15, 3 host tests, console `zone pick <name>`; Waveshare: both ways while the
       hi-fi played, the server's pin kept).
-- [ ] The CrowPanel: a text protocol with no TLS; measure with `tools/flashmap.py` before deciding.
+- [ ] The CrowPanel: measured 2026-12-15 (`PLATFORMIO_BUILD_FLAGS=-DSOURCE_HEOS`, this branch):
+      the image grows by 23,888 B (`source_heos.cpp.o` 20,220 B), from 1,857,264 to 1,881,152 B
+      of the 2,031,616 B slot, 150,464 B left. It fits; turning it on there is a choice, not a
+      constraint.
 
 ## Other boards (not started)
 

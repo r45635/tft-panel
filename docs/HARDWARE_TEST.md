@@ -73,7 +73,9 @@ too — measured 2026-11-19, correcting what this file said about the VIEWE (doc
    (the player's own album-art server) + 82 synced lines from the companion within 3 s, the
    position from the 5 s progress events (clock window ~1.2 s). Still to prove on a board: the
    transport and volume buttons, pause/resume from the phone, a Spotify Connect stream (https
-   cover), the VIEWE, and the CrowPanel's flash cost.
+   cover), the VIEWE, and the CrowPanel's flash cost. A player in network standby carries the
+   socket as well as an awake one (DNP-2000NE, ACT power OFF, 2026-12-15: every player's state,
+   track and volume, and the others' progress events).
    **Auto with a hi-fi** (P4 boards): `source auto`. While the server plays, `status` says
    `source=auto in use=<server>`; pause the server and play Spotify Connect into the player:
    within ~5 s the console says `[net] auto: playing through the hi-fi`, the track shows, and

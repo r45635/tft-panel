@@ -11,7 +11,9 @@ namespace net::hifi {
 void tick(uint32_t now);   // from the net task's loop, Wi-Fi or not
 
 // A player heard on the network, the one switched on if any is known to be: its announced name
-// and IPv4 into `name` and `ip`. false when none was heard yet. No request, no scan.
+// and IPv4 into `name` and `ip`. false when none was heard yet. No request, no scan. Any player
+// serves the HEOS socket: one in network standby answers it like an awake one (a DNP-2000NE,
+// 2026-12-15), so the preference only spares a player that may be about to sleep.
 bool knownPlayer(String &name, String &ip);
 
 // Power of the player `device` (its announced name): 1 on, 0 standby, -1 not found / no answer.
