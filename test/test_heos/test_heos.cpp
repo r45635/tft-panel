@@ -118,6 +118,38 @@ void test_spotify_cover_at_300_px() {
     for (const char *u : same) TEST_ASSERT_EQUAL_STRING(u, net::heos::spotifyCover300(u).c_str());
 }
 
+void test_inputs_and_the_servers_own_stream() {
+    using namespace net::heos;
+    Media tv;
+    tv.sid = 1027;
+    tv.mid = "inputs/hdmi_in_1";
+    tv.title = "Denon Home Sound Bar 550 - HDMI In";
+    TEST_ASSERT_TRUE(isInput(tv));
+    TEST_ASSERT_EQUAL_STRING("TV / input", via(tv).c_str());
+    Media bt = tv;
+    bt.mid = "inputs/bluetooth";
+    TEST_ASSERT_FALSE(isInput(bt));   // a phone playing music
+    TEST_ASSERT_EQUAL_STRING("Bluetooth", via(bt).c_str());
+
+    std::vector<ServerTrack> server = {{"I Wanna Dance with Somebody (Who Loves Me)", "Whitney Houston"},
+                                       {"Try Too Hard", "P!nk"}};
+    Media roon;   // what the Denon Home 150 reported while the server played to it
+    roon.sid = 1024;
+    roon.title = "Try Too Hard";
+    roon.artist = "P!nk";
+    TEST_ASSERT_TRUE(fromServer(roon, server));
+    TEST_ASSERT_FALSE(isInput(roon));
+    Media spotify = roon;   // the same song from Spotify is another source
+    spotify.sid = 4;
+    TEST_ASSERT_FALSE(fromServer(spotify, server));
+    TEST_ASSERT_EQUAL_STRING("Spotify", via(spotify).c_str());
+    Media other = roon;
+    other.title = "Another Song";
+    TEST_ASSERT_FALSE(fromServer(other, server));
+    TEST_ASSERT_FALSE(fromServer(roon, {}));
+    TEST_ASSERT_EQUAL_STRING("", via(roon).c_str());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_commands_are_spelled_as_the_players_expect);
@@ -127,5 +159,6 @@ int main() {
     RUN_TEST(test_media_song_and_station);
     RUN_TEST(test_states_and_progress);
     RUN_TEST(test_spotify_cover_at_300_px);
+    RUN_TEST(test_inputs_and_the_servers_own_stream);
     return UNITY_END();
 }

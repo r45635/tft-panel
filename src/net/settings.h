@@ -30,6 +30,7 @@ struct Settings {
     int32_t leadMs = 250;  // show each lyric line this much before its timestamp
     bool backdrop = true;  // cover art as the screen background
     bool scroll = true;    // animate lyric lines sliding up
+    bool hifiInputs = false;  // a HEOS player's own inputs (the TV) count as music for `auto`
     int32_t sleepMin = 10; // nothing playing this long → backlight off (0 = never; dims after 1 min)
     uint8_t view = 0;      // last view chosen by a swipe: 0 = lyrics, 1 = cover
     uint8_t brightness = 100;  // backlight when awake, 10..100 %
@@ -79,6 +80,8 @@ void setBackdrop(bool on);
 bool backdrop();
 void setScroll(bool on);
 bool scroll();
+void setHifiInputs(bool on);
+bool hifiInputs();
 void setSleepMin(int32_t minutes);
 int32_t sleepMin();
 void setView(uint8_t view);

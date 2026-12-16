@@ -96,7 +96,12 @@ player, and comes back as soon as the server plays or a minute after the hi-fi s
 sources not in use are asked quietly for whether a zone of theirs plays. The zone list shows
 the side not in use too (`Snapshot::otherZones`, from `Source::zoneList()`); a zone picked there
 moves the panel (`Chooser::pick`) and holds it until the side it left *starts* playing again. A
-hi-fi player picked that way is not written as the pin, which stays the music server's. Lyrics sit beside
+hi-fi player picked that way is not written as the pin, which stays the music server's. Two kinds of
+"playing" on a player are not another source: the music server's own stream (Roon pushes to a HEOS
+player as a local source, sid 1024: `heos::fromServer` matches it against the server's zone titles
+every 2 s, `refreshHeosFilter`) is neither counted nor listed, and a player's own inputs (HDMI,
+optical, AUX: `heos::isInput`) count only with the *Follow the TV on the hi-fi* setting
+(`hifi_inputs`, off by default; a TV "plays" all evening). Lyrics sit beside
 all of them, in `lyrics_source.*`. The net task keeps
 everything that is the same whatever answers: the snapshot and its version counter, the position
 clock, the track change, the covers, the lyrics retries, the command queue and the status line. A

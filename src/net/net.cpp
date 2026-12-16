@@ -1580,6 +1580,8 @@ Source *musicSide() {
 // followed, the hi-fi's players otherwise. Only what changed is published.
 #if defined(SOURCE_HEOS)
 constexpr uint32_t OTHER_SIDE_MS = 2000;
+// The hi-fi side of the zone list, named by what it is to a listener: not the server (2026-12-15).
+constexpr const char *OTHER_SOURCES = "Other sources: Spotify, AirPlay, TV...";
 uint32_t g_otherAt = 0;
 String g_otherSig;
 #endif
@@ -1593,13 +1595,14 @@ void publishOtherSide(sourcechoice::Active active, uint32_t now) {
     if (list && list->empty()) list = nullptr;
     String sig = onHifi ? "h" : "m";
     if (list)
-        for (const ZoneInfo &z : *list) sig += z.id + "\x1f" + z.name + "\x1f" + z.state + "\x1f" + z.title + "\x1e";
+        for (const ZoneInfo &z : *list)
+            sig += z.id + "\x1f" + z.name + "\x1f" + z.state + "\x1f" + z.title + "\x1f" + z.via + "\x1e";
     if (sig == g_otherSig) return;
     g_otherSig = sig;
     update([&](Snapshot &s) {
         s.otherZones = list;
-        s.zonesHeading = list ? (onHifi ? "On the hi-fi" : "On the music server") : "";
-        s.otherHeading = list ? (onHifi ? "On the music server" : "On the hi-fi") : "";
+        s.zonesHeading = list ? (onHifi ? OTHER_SOURCES : "Music server") : "";
+        s.otherHeading = list ? (onHifi ? "Music server" : OTHER_SOURCES) : "";
     });
 #else
     (void)active, (void)now;
@@ -1657,6 +1660,23 @@ void switchTo(sourcechoice::Active active) {
 #endif
 }
 
+#if defined(SOURCE_HEOS)
+// What the music server's zones hold, for the HEOS source to tell the server's own stream on a
+// player from another source (heos::fromServer), and the "follow the TV" setting. Every 2 s:
+// building the server's zone list each loop would cost for nothing.
+uint32_t g_filterAt = 0;
+void refreshHeosFilter(uint32_t now) {
+    if (g_filterAt && now - g_filterAt < 2000) return;
+    g_filterAt = now ? now : 1;
+    std::vector<heos::ServerTrack> tracks;
+    if (Source *music = musicSide())
+        if (auto zones = music->zoneList())
+            for (const ZoneInfo &z : *zones)
+                if (z.title.length()) tracks.push_back({z.title, z.artist});
+    g_heos.setFilter(std::move(tracks), settings::hifiInputs());
+}
+#endif
+
 bool chooseSource(uint32_t now) {
     using sourcechoice::Active;
     if (settings::source() != settings::SourceKind::Auto) return true;
@@ -1695,6 +1715,7 @@ bool chooseSource(uint32_t now) {
 #endif
 #if defined(SOURCE_HEOS)
     if (was != Active::Heos) tendHeosQuietly(now);
+    refreshHeosFilter(now);
     seen.heos = g_heos.ready();
     seen.heosPlaying = g_heos.anyZonePlaying();
 #endif

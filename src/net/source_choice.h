@@ -293,8 +293,8 @@ inline void describe(const Chooser &c, const Seen &seen, bool companionLyrics, c
             break;
         case Active::Heos:
             if (seen.companion || seen.server)
-                snprintf(out, size, "Following the hi-fi while it plays and your music server does not. "
-                                    "Back to the server when it plays again.");
+                snprintf(out, size, "Following another source on the hi-fi (Spotify, AirPlay...) while your "
+                                    "music server is quiet. Back to the server when it plays again.");
             else
                 snprintf(out, size, "Found a HEOS player (Denon, Marantz): following what the hi-fi plays.");
             break;

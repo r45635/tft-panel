@@ -46,7 +46,7 @@ lv_obj_t *g_root = nullptr, *g_list = nullptr;
 lv_obj_t *g_leadValue = nullptr, *g_wifiTitle = nullptr, *g_fwTitle = nullptr, *g_fwStatus = nullptr;
 lv_obj_t *g_fwButton = nullptr, *g_fwButtonLabel = nullptr, *g_about = nullptr;
 lv_obj_t *g_brightness = nullptr, *g_warmth = nullptr, *g_sleep = nullptr, *g_tz = nullptr, *g_night = nullptr;
-lv_obj_t *g_swBackdrop = nullptr, *g_swScroll = nullptr, *g_swClock = nullptr;
+lv_obj_t *g_swBackdrop = nullptr, *g_swScroll = nullptr, *g_swClock = nullptr, *g_swHifiInputs = nullptr;
 lv_obj_t *g_timerSub = nullptr, *g_wakeSub = nullptr;
 bool g_updateAvailable = false;
 lv_obj_t *g_colourTest = nullptr, *g_ctSlider = nullptr, *g_ctValue = nullptr;
@@ -379,6 +379,12 @@ void buildRows() {
                            [](lv_event_t *e) { settings::setScroll(checked(e)); });
     g_swClock = switchRow("Clock when nothing plays", settings::clock(),
                           [](lv_event_t *e) { settings::setClock(checked(e)); });
+#if defined(SOURCE_HEOS)
+    // Automatic source: a HEOS player on its HDMI or optical input "plays" for as long as the TV
+    // is on. Off: the panel does not move to it on its own (it is still in the zone list).
+    g_swHifiInputs = switchRow("Follow the TV on the hi-fi", settings::hifiInputs(),
+                               [](lv_event_t *e) { settings::setHifiInputs(checked(e)); });
+#endif
 
     // Time zone (for the clock).
     r = row("Time zone");
@@ -580,6 +586,9 @@ void open() {
     lv_obj_set_state(g_swBackdrop, LV_STATE_CHECKED, settings::backdrop());
     lv_obj_set_state(g_swScroll, LV_STATE_CHECKED, settings::scroll());
     lv_obj_set_state(g_swClock, LV_STATE_CHECKED, settings::clock());
+#if defined(SOURCE_HEOS)
+    lv_obj_set_state(g_swHifiInputs, LV_STATE_CHECKED, settings::hifiInputs());
+#endif
     showLead();
     lv_obj_scroll_to_y(g_list, 0, LV_ANIM_OFF);
     lv_obj_set_hidden(g_root, false);

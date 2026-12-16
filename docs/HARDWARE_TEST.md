@@ -98,11 +98,20 @@ too — measured 2026-11-19, correcting what this file said about the VIEWE (doc
    the same morning: Roon playing took the panel back at once, Spotify stopped handed it back
    after the minute).
    **Both sides in the zone list** (auto, a player and the server both known): `zones`
-   lists *On the hi-fi* and *On the music server*. While the hi-fi plays, `zone pick <server
+   lists *Music server* and *Other sources: Spotify, AirPlay, TV...*, each player with what it
+   plays from (`- Spotify`, `- TV / input`), the inputs last. While the hi-fi plays, `zone pick <server
    zone>` (or a tap on that row) moves the panel to the server and it stays there while the
    hi-fi plays on; `zone pick <player>` moves it back and it stays while the server plays. The
    server's pinned zone is still pinned afterwards. Proved on the Waveshare 2026-12-15 (both
    ways, 20 s each, the hi-fi playing throughout); the taps on the glass not yet.
+   **The TV and the server's own stream** (a HEOS soundbar on its HDMI input, the music server
+   playing to another HEOS player): with *Follow the TV on the hi-fi* off (the default), pause
+   the server: the panel stays on it with the TV on, and the player that carries the server's
+   stream is not under *Other sources*. `hifi inputs on`: the soundbar is followed within ~5 s;
+   `hifi inputs off`: back to the server after the minute. Waveshare and CrowPanel 2026-12-15:
+   the TV ignored and the server's own player gone from the list, the Roon zone kept (it used to
+   stop: a play sent to the player cannot restart Roon's stream). The switch with the server
+   paused not yet seen.
 8. **Lyrics timing**: on a song with synced lyrics, each line lights up as the singer starts it.
    `status` prints `lead=250` unless it was changed (the default, src/net/settings.h) and a
    🪤 `clock window` is **not a board characteristic and a single reading means nothing**. It is

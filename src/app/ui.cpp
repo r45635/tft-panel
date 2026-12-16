@@ -601,7 +601,7 @@ void fillPicker() {
         setText(h, text.c_str());
     };
     auto zoneText = [](const net::ZoneInfo &z) {
-        String t = z.name + "  -  " + z.state;
+        String t = z.name + "  -  " + z.state + (z.via.length() ? "  -  " + z.via : String());
         if (z.title.length()) t += "  -  " + z.title + (z.artist.length() ? " (" + z.artist + ")" : "");
         return t;
     };

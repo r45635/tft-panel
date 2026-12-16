@@ -259,8 +259,8 @@ void test_the_status_line_says_the_hifi_is_followed() {
     c.step(hifi(SERVER_APPROVED, true, false), 1000);
     c.step(hifi(SERVER_APPROVED, true, false), 6000);
     sourcechoice::describe(c, hifi(SERVER_APPROVED, true, false), false, "TFT Panel A1B2", line, sizeof line);
-    TEST_ASSERT_EQUAL_STRING("Following the hi-fi while it plays and your music server does not. Back to the "
-                             "server when it plays again.",
+    TEST_ASSERT_EQUAL_STRING("Following another source on the hi-fi (Spotify, AirPlay...) while your music "
+                             "server is quiet. Back to the server when it plays again.",
                              line);
     Chooser alone(SourceKind::Auto, false);
     alone.step(hifi(NOTHING, true, false), 1000);

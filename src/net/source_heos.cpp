@@ -115,25 +115,38 @@ void HeosSource::bringForward() {
     followedDirty_ = true;   // and the one that plays
 }
 
-// Every player as a zone, with what it plays.
+bool HeosSource::isServers(const PlayerState &p) const {
+    return p.mediaKnown && heos::fromServer(p.media, serverTracks_);
+}
+
+bool HeosSource::counts(const PlayerState &p) const {
+    return !isServers(p) && (inputsCount_ || !(p.mediaKnown && heos::isInput(p.media)));
+}
+
+// Every player as a zone, with what it plays and from where; the server's own streams left out
+// (they are its zones already), the inputs last, so following "the one that plays" takes music
+// before the TV.
 std::shared_ptr<std::vector<ZoneInfo>> HeosSource::zoneList() const {
     if (!connected_ || players_.empty()) return nullptr;
     auto zones = std::make_shared<std::vector<ZoneInfo>>();
-    for (const PlayerState &p : players_) {
-        bool loaded = p.media.present() && p.state != "stop";
-        zones->push_back({heos::pidText(p.info.pid), p.info.name, heos::panelState(p.state),
-                          loaded ? p.media.title : String(), loaded ? p.media.artist : String()});
+    for (int inputs = 0; inputs < 2; inputs++)
+        for (const PlayerState &p : players_) {
+            if (isServers(p) || (p.mediaKnown && heos::isInput(p.media)) != (inputs == 1)) continue;
+            bool loaded = p.media.present() && p.state != "stop";
+            zones->push_back({heos::pidText(p.info.pid), p.info.name, heos::panelState(p.state),
+                              loaded ? p.media.title : String(), loaded ? p.media.artist : String()});
+            if (loaded) zones->back().via = heos::via(p.media);
 #if BOARD_HAS_GROUPING
-        zones->back().outputIds.push_back(heos::pidText(p.info.pid));
+            zones->back().outputIds.push_back(heos::pidText(p.info.pid));
 #endif
-    }
+        }
     return zones;
 }
 
 bool HeosSource::anyZonePlaying() const {
     if (!connected_) return false;
     for (const PlayerState &p : players_)
-        if (p.state == "play") return true;
+        if (p.state == "play" && counts(p)) return true;
     return false;
 }
 

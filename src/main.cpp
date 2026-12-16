@@ -4,6 +4,7 @@
 #include <WiFi.h>
 #include <lvgl.h>
 #include <mbedtls/base64.h>
+#include <esp_system.h>
 
 #include "app/bringup_screen.h"
 #include "app/fonts.h"
@@ -40,6 +41,28 @@ bool g_ok = false;
 bool g_bringup = false;
 String g_line;
 
+// Why the chip last started, in a word: after a freeze nobody watched (the Waveshare went silent,
+// console and Wi-Fi, then came back; 2026-12-15), this is what tells a crash from a power cut.
+const char *resetReasonName(esp_reset_reason_t r) {
+    switch (r) {
+    case ESP_RST_POWERON: return "power on";
+    case ESP_RST_EXT: return "reset pin";
+    case ESP_RST_SW: return "restart";
+    case ESP_RST_PANIC: return "crash (panic)";
+    case ESP_RST_INT_WDT: return "interrupt watchdog";
+    case ESP_RST_TASK_WDT: return "task watchdog";
+    case ESP_RST_WDT: return "watchdog";
+    case ESP_RST_DEEPSLEEP: return "deep sleep";
+    case ESP_RST_BROWNOUT: return "brownout";
+    case ESP_RST_SDIO: return "SDIO";
+    case ESP_RST_USB: return "USB";
+    case ESP_RST_JTAG: return "JTAG";
+    case ESP_RST_PWR_GLITCH: return "power glitch";
+    case ESP_RST_CPU_LOCKUP: return "CPU lockup";
+    default: return "unknown";
+    }
+}
+
 void printStatus() {
     net::Snapshot s = net::snapshot();
     settings::Settings st = settings::get();
@@ -48,6 +71,10 @@ void printStatus() {
     Serial.printf("[status] firmware %s (update: %s%s%s%s), %s\n", FW_VERSION, ota::stateName(o.state),
                   o.latest.length() ? ", latest " : "", o.latest.c_str(),
                   o.error.length() ? (", " + o.error).c_str() : "", s.status.c_str());
+    uint32_t up = millis() / 1000;
+    Serial.printf("[status] up %lu d %02lu:%02lu:%02lu, last start: %s\n", (unsigned long)(up / 86400),
+                  (unsigned long)(up / 3600 % 24), (unsigned long)(up / 60 % 60), (unsigned long)(up % 60),
+                  resetReasonName(esp_reset_reason()));
     Serial.printf("[status] wifi ssid=\"%s\" ip=%s dns=%s,%s portal=%d ap=\"%s\"\n", st.wifiSsid.c_str(), s.staIp.c_str(),
                   WiFi.dnsIP(0).toString().c_str(), WiFi.dnsIP(1).toString().c_str(), s.portalActive, s.apSsid.c_str());
     // Each mode is asked about its own credential and its own address. Printing the companion's
@@ -174,7 +201,7 @@ void help() {
     Serial.println("[cmd] status | portal | wifi <ssid> [password] | forget-wifi | companion <http://host:port>|auto");
     Serial.println("[cmd] source auto|companion|direct | server <host:port>|auto | lyrics auto|<url>|none | lyrics-token <t>|none | forget-pairing");
     Serial.println("[cmd] weather <town>|none | news <rss url>|none");
-    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto|pick <name> | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|again|dark on|off|hifi on|off|off | zones | hifi [scan|link <zone> = <player>|unlink <zone>|on|off <zone>] | wake HH:MM [once|daily|weekdays|weekends]|on|off|skip|unskip|music <name>|none|now|stop|level [reset] | night <hour>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
+    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto|pick <name> | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|again|dark on|off|hifi on|off|off | zones | hifi [scan|link <zone> = <player>|unlink <zone>|on|off <zone>|inputs on|off] | wake HH:MM [once|daily|weekdays|weekends]|on|off|skip|unskip|music <name>|none|now|stop|level [reset] | night <hour>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
 }
 
 // The zone called `name` (as `zones` lists it, case and spaces aside), or null.
@@ -229,7 +256,11 @@ void pickZone(const String &name) {
 void hifiCommand(const String &arg) {
     net::Snapshot s = net::snapshot();
     std::vector<net::hifi::Link> links = net::hifi::parseLinks(settings::hifiLinks());
-    if (arg == "scan") {
+    if (arg == "inputs on" || arg == "inputs off") {
+        settings::setHifiInputs(arg == "inputs on");
+        Serial.printf("[cmd] a player's own inputs (the TV) %s for the automatic choice\n",
+                      arg == "inputs on" ? "count as music" : "do not count");
+    } else if (arg == "scan") {
         net::hifiScan();
         Serial.println("[cmd] looking for players; `hifi` in a few seconds lists them");
     } else if (arg.startsWith("link ") && arg.indexOf('=') > 0) {

@@ -171,11 +171,13 @@ play/pause, next, volume − / +, settings.
 ![Controls](images/controls.png)
 
 - **Zone**: follow the playing zone (*auto*), or stay on one zone. When the panel also
-  follows a HEOS hi-fi (Denon, Marantz), the list has two parts, *On the music server* and *On
-  the hi-fi*. A zone in the other part moves the panel there: pick your music server's zone while
-  Spotify still plays on the hi-fi, and the panel stays on the server until the hi-fi starts a
-  new stream; pick a hi-fi player while the server plays, and it stays on the hi-fi until the
-  server starts playing again.
+  follows a HEOS hi-fi (Denon, Marantz), the list has two parts: *Music server*, and *Other
+  sources: Spotify, AirPlay, TV...*, where each player says what it plays from (*Spotify*,
+  *AirPlay*, *TV / input*...). A player that plays your music server's own stream is not listed
+  there: it is the same music as the server's zone. A zone in the other part moves the panel
+  there: pick your music server's zone while Spotify still plays on the hi-fi, and the panel stays
+  on the server until the hi-fi starts a new stream; pick a player under *Other sources* while
+  the server plays, and it stays there until the server starts playing again.
 
   ![Zones](images/zones.png)
 
@@ -299,6 +301,11 @@ The gear button opens the settings: brightness, colour warmth, when the screen t
 far ahead the lyrics show, the blurred cover background, smooth scrolling, the idle clock and its
 time zone, the zone, forgetting the Wi-Fi, the firmware version and updates.
 
+With a HEOS hi-fi, **Follow the TV on the hi-fi** (off by default) decides whether a player on its
+TV, optical or AUX input counts as music: off, the automatic choice stays on your music server
+while the TV is on (the player is still in the zone list, to pick by hand); on, it moves to the
+player like for Spotify. Bluetooth always counts.
+
 ![Settings](images/settings.png)
 
 **Colour warmth**: this panel's white is bluish. *Colour test* shows white, greys and colours
@@ -388,7 +395,7 @@ flash until the new one has proved it starts.
 | "Looking for the TextFromTrack companion" | Start the companion on its computer; same network as the panel. If it runs on a laptop with a dock or a second network adapter, give the panel its address on the panel's page instead: a machine can announce an address that is not reachable from the panel. |
 | "Looking for your music server, or a TextFromTrack companion" | A new panel uses whichever answers: the music server itself, or the companion. Check that one of them runs on the same network as the panel. |
 | "One step left: in its Settings > Extensions, enable TFT Panel" | The panel found the music server: open Roon → Settings → Extensions and enable it once. |
-| The panel says *Paused* while music is playing | The panel shows what your music server is playing, and nothing else. Sound sent to the same amplifier from somewhere else — AirPlay, Spotify Connect, Bluetooth, an input on the amplifier — is invisible to it: the zone really is paused. With a HEOS player (Denon, Marantz) on the network, the automatic choice follows the player while it plays and the music server does not, and comes back to the server when it plays again; the zone list moves it either way by hand; *Music from* → *The hi-fi itself* follows the player always. Either way the panel shows whatever comes out of the hi-fi, from any service, with lyrics from the Lyrics setting. |
+| The panel says *Paused* while music is playing | The panel shows what your music server is playing, and nothing else. Sound sent to the same amplifier from somewhere else — AirPlay, Spotify Connect, Bluetooth, an input on the amplifier — is invisible to it: the zone really is paused. With a HEOS player (Denon, Marantz) on the network, the automatic choice follows the player while it plays and the music server does not (a TV or other input only with *Follow the TV on the hi-fi* on), and comes back to the server when it plays again; the zone list moves it either way by hand; *Music from* → *The hi-fi itself* follows the player always. Either way the panel shows whatever comes out of the hi-fi, from any service, with lyrics from the Lyrics setting. |
 | The weather shows the wrong town | On the panel's page, add a region or country after the name (`Paris, Texas`). |
 | The page says the code is wrong | The code on the screen changes every five minutes; read the new one. |
 | "No lyrics found for this track" | The lyrics server found none; the cover view shows instead. |

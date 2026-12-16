@@ -36,6 +36,7 @@ enum class LyricsStatus : uint8_t { None, Loading, Found, NotFound, Instrumental
 
 struct ZoneInfo {
     String id, name, state, title, artist;
+    String via;   // a hi-fi player's source in a word ("Spotify", "TV / input"), empty otherwise
 #if BOARD_HAS_GROUPING
     std::vector<String> outputIds;   // more than one = a group
     // The outputs every one of this zone's outputs can share a group with, as the music server

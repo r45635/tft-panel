@@ -109,6 +109,7 @@ inline std::vector<Player> players(JsonVariantConst payload) {
 struct Media {
     String type;       // "song" | "station" | ""
     String title, artist, album, station, imageUrl;
+    String mid;        // the media id: "inputs/hdmi_in_1" for an input, a track id otherwise
     int sid = 0;
     bool present() const { return title.length() > 0 || station.length() > 0; }
 };
@@ -121,6 +122,7 @@ inline Media media(JsonVariantConst payload) {
     m.album = payload["album"] | "";
     m.station = payload["station"] | "";
     m.imageUrl = payload["image_url"] | "";
+    m.mid = payload["mid"] | "";
     m.sid = payload["sid"] | 0;
     if (!m.title.length() && m.station.length()) m.title = m.station;   // a radio: the station is the title
     return m;
@@ -160,6 +162,40 @@ inline const char *serviceName(int sid) {
         case 1028: return "the favourites";
         default: return "";
     }
+}
+
+// One of the player's own inputs: HDMI (the TV), optical, AUX, an amplifier's input. A HEOS player
+// says it "plays" for as long as the input is selected, so the TV would count as music all
+// evening (2026-12-15). Bluetooth is a phone playing music: not an input in this sense.
+inline bool isInput(const Media &m) { return m.sid == 1027 && m.mid.indexOf("bluetooth") < 0; }
+
+// What a zone of the music server plays (or holds), to recognise its own stream on a player.
+struct ServerTrack {
+    String title, artist;
+};
+
+// The music server's own stream, seen through the player: Roon sends to a HEOS player as a local
+// source (sid 1024, the cover on the player's own album-art server), so the player reports
+// Roon's track as its own (a Denon Home 150 and a DNP-2000NE, 2026-12-15). It is the same music
+// as the server's zone, not another source: it must not count as one, nor be offered as one (a
+// play sent to the player cannot restart a stream the server was pushing: it stops at once).
+inline bool fromServer(const Media &m, const std::vector<ServerTrack> &server) {
+    if (m.sid != 1024 || !m.title.length()) return false;
+    for (const ServerTrack &t : server) {
+        if (t.title != m.title) continue;
+        if (!t.artist.length() || !m.artist.length() || t.artist.indexOf(m.artist) >= 0 ||
+            m.artist.indexOf(t.artist) >= 0)
+            return true;
+    }
+    return false;
+}
+
+// The service on a zone row of the other side, in a word: "Spotify", "AirPlay"..., "TV / input".
+inline String via(const Media &m) {
+    if (m.sid == 1027) return m.mid.indexOf("bluetooth") >= 0 ? "Bluetooth" : "TV / input";
+    String s = serviceName(m.sid);
+    if (s.startsWith("a ") || s.startsWith("the ")) return String();   // nothing a person would call a service
+    return s;
 }
 
 // "play" | "pause" | "stop" as a player says it, in the words the snapshot uses.

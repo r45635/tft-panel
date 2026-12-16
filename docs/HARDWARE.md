@@ -207,6 +207,12 @@ Pin map in code: [`src/board/pins_waveshare_p4_7b.h`](../src/board/pins_waveshar
   ~68 ms per frame), 200-line draw buffers in PSRAM (slower than 48 lines in internal RAM).
 - TFT Panel itself: Wi-Fi setup from the phone, companion, zones, synced lyrics, covers
   (480 px JPEG decoded in ~1 s), screenshots, `restart` (full system reset) all work.
+- **A silent freeze (2026-12-15, ~21:00 Toronto)**: console, ping and HTTP all dead at once, no
+  panic printed, then the board answered again some minutes later (possibly unplugged by hand, not
+  known). A command sent while it was frozen never echoed, so it was frozen before, not by the
+  command (`hifi inputs on`, which ran cleanly afterwards). Nothing told a crash from a hang from a
+  power cut, so `status` now prints the uptime and why the chip last started
+  (`esp_reset_reason()`): read them first after the next one, before anything else resets it.
 
 ### Pitfalls
 
