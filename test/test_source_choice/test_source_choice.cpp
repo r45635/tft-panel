@@ -268,6 +268,47 @@ void test_the_status_line_says_the_hifi_is_followed() {
     TEST_ASSERT_EQUAL_STRING("Found a HEOS player (Denon, Marantz): following what the hi-fi plays.", line);
 }
 
+void test_a_server_zone_picked_by_hand_leaves_a_hifi_that_plays_on() {
+    Chooser c(SourceKind::Auto, false);
+    c.step(hifi(SERVER_APPROVED, true, false), 1000);
+    TEST_ASSERT_EQUAL(Active::Heos, c.step(hifi(SERVER_APPROVED, true, false), 6000));
+    TEST_ASSERT_TRUE(c.pick(false));
+    TEST_ASSERT_EQUAL(Active::Direct, c.active());
+    TEST_ASSERT_EQUAL(Active::Direct, c.step(hifi(SERVER_APPROVED, true, false), 7000));    // Spotify plays on
+    TEST_ASSERT_EQUAL(Active::Direct, c.step(hifi(SERVER_APPROVED, true, false), 600000));  // not taken back
+    TEST_ASSERT_EQUAL(Active::Direct, c.step(hifi(SERVER_APPROVED, false, false), 601000)); // paused...
+    TEST_ASSERT_EQUAL(Active::Direct, c.step(hifi(SERVER_APPROVED, true, false), 602000));  // ...and started again
+    TEST_ASSERT_EQUAL(Active::Heos, c.step(hifi(SERVER_APPROVED, true, false), 607000));    // a new session: as before
+}
+
+void test_a_player_picked_by_hand_stays_until_the_server_starts() {
+    Chooser c(SourceKind::Auto, false);
+    TEST_ASSERT_EQUAL(Active::Direct, c.step(hifi(SERVER_APPROVED, false, true), 1000));   // the server plays
+    TEST_ASSERT_TRUE(c.pick(true));
+    TEST_ASSERT_EQUAL(Active::Heos, c.active());
+    TEST_ASSERT_EQUAL(Active::Heos, c.step(hifi(SERVER_APPROVED, false, true), 2000));     // still playing: stays
+    TEST_ASSERT_EQUAL(Active::Heos, c.step(hifi(SERVER_APPROVED, false, false), 300000));  // silent: no minute rule
+    TEST_ASSERT_EQUAL(Active::Direct, c.step(hifi(SERVER_APPROVED, false, true), 301000)); // the server starts: back
+
+    Chooser gone(SourceKind::Auto, false);
+    gone.step(hifi(SERVER_APPROVED, false, false), 1000);
+    gone.pick(true);
+    TEST_ASSERT_EQUAL(Active::Direct, gone.step(SERVER_APPROVED, 2000));   // the player went away
+}
+
+void test_nothing_to_pick_changes_nothing() {
+    Chooser c(SourceKind::Auto, false);
+    c.step(SERVER_APPROVED, 1000);
+    TEST_ASSERT_FALSE(c.pick(true));   // no player answers
+    TEST_ASSERT_EQUAL(Active::Direct, c.active());
+    Chooser looking(SourceKind::Auto, false);
+    looking.step(hifi(NOTHING, true, false), 1000);
+    TEST_ASSERT_FALSE(looking.pick(false));   // no server side to go to
+    TEST_ASSERT_EQUAL(Active::Heos, looking.active());
+    Chooser direct(SourceKind::Direct, false);
+    TEST_ASSERT_FALSE(direct.pick(true));
+}
+
 void test_every_word_reads_back_as_its_setting() {
     const SourceKind kinds[] = {SourceKind::Companion, SourceKind::Direct, SourceKind::Auto};
     for (SourceKind k : kinds) TEST_ASSERT_EQUAL(k, sourcechoice::parse(sourcechoice::name(k)));
@@ -295,6 +336,9 @@ int main() {
     RUN_TEST(test_a_player_that_goes_away_hands_back);
     RUN_TEST(test_a_choice_made_by_hand_ignores_the_hifi);
     RUN_TEST(test_the_status_line_says_the_hifi_is_followed);
+    RUN_TEST(test_a_server_zone_picked_by_hand_leaves_a_hifi_that_plays_on);
+    RUN_TEST(test_a_player_picked_by_hand_stays_until_the_server_starts);
+    RUN_TEST(test_nothing_to_pick_changes_nothing);
     RUN_TEST(test_a_companion_that_drops_hands_over_to_the_server_after_the_same_grace);
     RUN_TEST(test_nothing_found_keeps_looking);
     RUN_TEST(test_the_status_line_says_what_was_found);

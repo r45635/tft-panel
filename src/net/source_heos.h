@@ -42,6 +42,7 @@ class HeosSource : public Source {
     void pollNowPlaying() override;
     void zoneSelectionChanged() override { followedDirty_ = true; }
     bool anyZonePlaying() const override;
+    std::shared_ptr<std::vector<ZoneInfo>> zoneList() const override;
 
     void command(const Command &c) override;
     bool fetchLyrics(const String &zoneId) override;

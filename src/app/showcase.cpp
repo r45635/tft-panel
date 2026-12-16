@@ -90,6 +90,8 @@ bool g_groupVolume = false;
 void groupVolume(bool on) { g_groupVolume = on; }
 bool g_sleepTimer = false;
 void sleepTimer(bool on) { g_sleepTimer = on; }
+bool g_hifiZones = false;
+void hifiZones(bool on) { g_hifiZones = on; }
 
 net::Snapshot make(int32_t positionMs) {
     net::Snapshot s;
@@ -153,6 +155,14 @@ net::Snapshot make(int32_t positionMs) {
 #endif
     s.zones = zones;
     s.zonesSerial = 1;
+    if (g_hifiZones) {   // two players, one of them playing what the server cannot see
+        auto players = std::make_shared<std::vector<net::ZoneInfo>>();
+        players->push_back({"-1001", "Living Room", "stopped", "", ""});
+        players->push_back({"-1002", "Bedroom Speaker", "playing", "Paper Harbour", "Low Tide Choir"});
+        s.otherZones = players;
+        s.zonesHeading = "On the music server";
+        s.otherHeading = "On the hi-fi";
+    }
     // Two HEOS players named like their zones (src/net/hifi.h guesses the match): the zone list
     // shows a power button on those rows, the sleep timer page its "turn the hi-fi off" row.
     s.hifi = {{"Living Room", 1}, {"Garden", 0}};

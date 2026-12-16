@@ -112,6 +112,21 @@ void HeosSource::bringForward() {
     followedDirty_ = true;   // and the one that plays
 }
 
+// Every player as a zone, with what it plays.
+std::shared_ptr<std::vector<ZoneInfo>> HeosSource::zoneList() const {
+    if (!connected_ || players_.empty()) return nullptr;
+    auto zones = std::make_shared<std::vector<ZoneInfo>>();
+    for (const PlayerState &p : players_) {
+        bool loaded = p.media.present() && p.state != "stop";
+        zones->push_back({heos::pidText(p.info.pid), p.info.name, heos::panelState(p.state),
+                          loaded ? p.media.title : String(), loaded ? p.media.artist : String()});
+#if BOARD_HAS_GROUPING
+        zones->back().outputIds.push_back(heos::pidText(p.info.pid));
+#endif
+    }
+    return zones;
+}
+
 bool HeosSource::anyZonePlaying() const {
     if (!connected_) return false;
     for (const PlayerState &p : players_)
@@ -315,16 +330,7 @@ bool HeosSource::refreshZones() {
             Serial.printf("[heos] %s did not answer\n", p.info.name.c_str());
         }
     }
-    auto zones = std::make_shared<std::vector<ZoneInfo>>();
-    for (const PlayerState &p : players_) {
-        bool loaded = p.media.present() && p.state != "stop";
-        zones->push_back({heos::pidText(p.info.pid), p.info.name, heos::panelState(p.state),
-                          loaded ? p.media.title : String(), loaded ? p.media.artist : String()});
-#if BOARD_HAS_GROUPING
-        zones->back().outputIds.push_back(heos::pidText(p.info.pid));
-#endif
-    }
-    if (!publishZones(zones)) {
+    if (!publishZones(zoneList())) {
         setPhase(Phase::Idle, "No HEOS player to follow");
         return false;
     }

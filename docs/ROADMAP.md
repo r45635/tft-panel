@@ -760,7 +760,11 @@ already finds for the hi-fi power feature.
       HEOS socket is opened to a player the hi-fi power scan already knows (no mDNS query of its
       own) and only its events are read. Waveshare 2026-12-15: the hand-over, the Spotify cover
       (https, 640 px: the decoder's limit raised to 1024), next/pause/play and volume from the
-      panel; the way back still to see (docs/HARDWARE_TEST.md).
+      panel; the way back seen the same morning (Roon at once, Spotify stopped after the minute).
+- [x] The zone list shows both sides (*On the music server*, *On the hi-fi*); a zone of the
+      other side moves the panel there and holds it until the side left starts playing again
+      (2026-12-15, 3 host tests, console `zone pick <name>`; Waveshare: both ways while the
+      hi-fi played, the server's pin kept).
 - [ ] The CrowPanel: a text protocol with no TLS; measure with `tools/flashmap.py` before deciding.
 
 ## Other boards (not started)

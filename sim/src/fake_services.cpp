@@ -116,6 +116,7 @@ void pause(bool) {}
 void control(const char *) {}
 void volumeStep(int, const char *) {}
 void selectZone(const String &) {}
+void selectOtherZone(const String &) {}
 void volumeSet(float, const char *) {}
 void mute(bool, const char *) {}
 void sleepTimer(uint32_t, bool) {}

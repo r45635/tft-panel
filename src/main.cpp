@@ -174,7 +174,7 @@ void help() {
     Serial.println("[cmd] status | portal | wifi <ssid> [password] | forget-wifi | companion <http://host:port>|auto");
     Serial.println("[cmd] source auto|companion|direct | server <host:port>|auto | lyrics auto|<url>|none | lyrics-token <t>|none | forget-pairing");
     Serial.println("[cmd] weather <town>|none | news <rss url>|none");
-    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|again|dark on|off|hifi on|off|off | zones | hifi [scan|link <zone> = <player>|unlink <zone>|on|off <zone>] | wake HH:MM [once|daily|weekdays|weekends]|on|off|skip|unskip|music <name>|none|now|stop|level [reset] | night <hour>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
+    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto|pick <name> | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|again|dark on|off|hifi on|off|off | zones | hifi [scan|link <zone> = <player>|unlink <zone>|on|off <zone>] | wake HH:MM [once|daily|weekdays|weekends]|on|off|skip|unskip|music <name>|none|now|stop|level [reset] | night <hour>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
 }
 
 // The zone called `name` (as `zones` lists it, case and spaces aside), or null.
@@ -193,12 +193,36 @@ void printZones() {
         return;
     }
     std::vector<net::hifi::Link> links = net::hifi::parseLinks(settings::hifiLinks());
+    if (s.zonesHeading.length()) Serial.printf("[cmd] %s:\n", s.zonesHeading.c_str());
     for (const net::ZoneInfo &z : *s.zones) {
         String hifi = net::hifi::deviceForZone(links, z.outputIds, z.name, s.hifi);
         Serial.printf("[cmd] zone \"%s\" %s, %u output(s)%s%s%s\n", z.name.c_str(), z.state.c_str(),
                       (unsigned)z.outputIds.size(), z.id == s.zoneId ? ", followed" : "",
                       hifi.length() ? ", hi-fi: " : "", hifi.c_str());
     }
+    if (!s.otherZones || s.otherZones->empty()) return;
+    Serial.printf("[cmd] %s (`zone pick <name>` moves there):\n", s.otherHeading.c_str());
+    for (const net::ZoneInfo &z : *s.otherZones)
+        Serial.printf("[cmd] zone \"%s\" %s%s%s\n", z.name.c_str(), z.state.c_str(), z.title.length() ? ", " : "",
+                      z.title.c_str());
+}
+
+// zone pick <name>: what a tap on that row of the zone list does, on either side of it.
+void pickZone(const String &name) {
+    net::Snapshot s = net::snapshot();
+    for (const net::ZoneInfo &z : s.zones ? *s.zones : std::vector<net::ZoneInfo>())
+        if (z.name.equalsIgnoreCase(name)) {
+            net::selectZone(z.id);
+            Serial.printf("[cmd] zone \"%s\" picked\n", z.name.c_str());
+            return;
+        }
+    for (const net::ZoneInfo &z : s.otherZones ? *s.otherZones : std::vector<net::ZoneInfo>())
+        if (z.name.equalsIgnoreCase(name)) {
+            net::selectOtherZone(z.id);
+            Serial.printf("[cmd] zone \"%s\" picked, %s\n", z.name.c_str(), s.otherHeading.c_str());
+            return;
+        }
+    Serial.printf("[cmd] no zone named \"%s\" (see `zones`)\n", name.c_str());
 }
 
 // hifi | hifi scan | hifi link <zone> = <player> | hifi unlink <zone> | hifi on|off <zone or player>
@@ -323,6 +347,10 @@ void handleCommand(String line) {
     } else if (cmd == "token" && arg.length()) {
         settings::setToken(arg == "none" ? "" : arg);
         Serial.println("[cmd] token saved");
+    } else if (cmd == "zone" && arg.startsWith("pick ")) {
+        String name = arg.substring(5);
+        name.trim();
+        pickZone(name);
     } else if (cmd == "zone" && arg.length()) {
         settings::setZone(arg == "auto" ? "" : arg);
         net::reconnect();

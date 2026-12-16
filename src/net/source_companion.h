@@ -22,6 +22,7 @@ class CompanionSource : public Source {
     void pollNowPlaying() override;
     void zoneSelectionChanged() override { lastZonesAt_ = 0; }
     bool anyZonePlaying() const override { return anyPlaying_; }
+    std::shared_ptr<std::vector<ZoneInfo>> zoneList() const override { return lastList_; }
 
     void command(const Command &c) override;
     bool fetchLyrics(const String &zoneId) override;
@@ -47,6 +48,7 @@ class CompanionSource : public Source {
     bool fromMdns_ = false;     // a discovered address is dropped after repeated failures
     int consecutiveFails_ = 0;
     bool anyPlaying_ = false;   // from the last zone list
+    std::shared_ptr<std::vector<ZoneInfo>> lastList_;
     uint32_t lastDiscoveryAt_ = 0, lastZonesAt_ = 0, lastNowPlayingAt_ = 0;
 };
 

@@ -15,6 +15,9 @@ net::Snapshot make(int32_t positionMs);
 void groupVolume(bool on);
 // Whether make() carries a running sleep timer (23 min left), for the header's reminder.
 void sleepTimer(bool on);
+// Whether make() has a hi-fi beside the music server (the automatic choice with HEOS players):
+// the zone list then shows both sides.
+void hifiZones(bool on);
 
 // Same state as the setup portal would show it, with an invented network and password.
 void fakePortal(net::Snapshot &s);

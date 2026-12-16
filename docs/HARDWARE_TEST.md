@@ -84,7 +84,15 @@ too — measured 2026-11-19, correcting what this file said about the VIEWE (doc
    which the decoder refused until its limit went from 512 to 1024 px), 24 synced lines from the
    companion, `control next|pause|play` and `volume +` acting on the player (3 → 6 %). A pinned
    server zone logs "pinned zone not found" once while the hi-fi is followed: expected. Still to
-   see: the way back once the server plays again, and the minute after Spotify stops.
+   see: the way back once the server plays again, and the minute after Spotify stops (both seen
+   the same morning: Roon playing took the panel back at once, Spotify stopped handed it back
+   after the minute).
+   **Both sides in the zone list** (P4, auto, a player and the server both known): `zones`
+   lists *On the hi-fi* and *On the music server*. While the hi-fi plays, `zone pick <server
+   zone>` (or a tap on that row) moves the panel to the server and it stays there while the
+   hi-fi plays on; `zone pick <player>` moves it back and it stays while the server plays. The
+   server's pinned zone is still pinned afterwards. Proved on the Waveshare 2026-12-15 (both
+   ways, 20 s each, the hi-fi playing throughout); the taps on the glass not yet.
 8. **Lyrics timing**: on a song with synced lyrics, each line lights up as the singer starts it.
    `status` prints `lead=250` unless it was changed (the default, src/net/settings.h) and a
    🪤 `clock window` is **not a board characteristic and a single reading means nothing**. It is
