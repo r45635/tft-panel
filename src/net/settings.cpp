@@ -15,6 +15,7 @@ SemaphoreHandle_t g_lock = nullptr;
 volatile int32_t g_leadMs = 250;
 volatile bool g_backdrop = true;
 volatile bool g_scroll = true;
+volatile bool g_hifiInputs = false;
 volatile bool g_timerSong = true;
 volatile bool g_timerDark = false;
 volatile bool g_timerHifiOff = false;
@@ -69,6 +70,8 @@ void begin() {
     g_backdrop = g_s.backdrop;
     g_s.scroll = g_prefs.isKey("scroll") ? g_prefs.getBool("scroll", true) : true;
     g_scroll = g_s.scroll;
+    g_s.hifiInputs = g_prefs.getBool("hifi_inputs", false);
+    g_hifiInputs = g_s.hifiInputs;
     g_s.timerSong = g_prefs.isKey("timer_song") ? g_prefs.getBool("timer_song", true) : true;
     g_timerSong = g_s.timerSong;
     g_s.timerDark = g_prefs.getBool("timer_dark", true);
@@ -273,6 +276,18 @@ void setScroll(bool on) {
 }
 
 bool scroll() { return g_scroll; }
+
+void setHifiInputs(bool on) {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.hifiInputs = on;
+    g_hifiInputs = on;
+    xSemaphoreGive(g_lock);
+    g_prefs.begin(NS, false);
+    g_prefs.putBool("hifi_inputs", on);
+    g_prefs.end();
+}
+
+bool hifiInputs() { return g_hifiInputs; }
 
 void setSleepMin(int32_t minutes) {
     if (minutes < 0) minutes = 0;
@@ -534,6 +549,7 @@ void eraseAll() {
     g_leadMs = g_s.leadMs;
     g_backdrop = g_s.backdrop;
     g_scroll = g_s.scroll;
+    g_hifiInputs = g_s.hifiInputs;
     g_sleepMin = g_s.sleepMin;
     g_view = g_s.view;
     g_brightness = g_s.brightness;

@@ -764,10 +764,18 @@ already finds for the hi-fi power feature.
       own) and only its events are read. Waveshare 2026-12-15: the hand-over, the Spotify cover
       (https, 640 px: the decoder's limit raised to 1024), next/pause/play and volume from the
       panel; the way back seen the same morning (Roon at once, Spotify stopped after the minute).
-- [x] The zone list shows both sides (*On the music server*, *On the hi-fi*); a zone of the
+- [x] The zone list shows both sides (now *Music server*, *Other sources*); a zone of the
       other side moves the panel there and holds it until the side left starts playing again
       (2026-12-15, 3 host tests, console `zone pick <name>`; Waveshare: both ways while the
       hi-fi played, the server's pin kept).
+- [x] The TV and the music server's own stream (branch `heos-inputs-and-roon`, 2026-12-15):
+      a soundbar on HDMI made `auto` follow the TV, and a Roon zone on a Denon Home 150 was offered
+      again as a hi-fi player, whose play stopped Roon's stream. Inputs now count only with
+      *Follow the TV on the hi-fi* (off by default, console `hifi inputs on|off`); the server's
+      stream on a player is recognised by its title (`heos::fromServer`) and left out; the other
+      side is headed *Other sources* with each player's service. `status` gains the uptime and why
+      the chip last started.
+- [ ] Watch `auto` hand over to the soundbar with the setting on and the server paused.
 - [x] The CrowPanel, on since 2026-12-15: the image grows by 23,888 B (`source_heos.cpp.o`
       20,220 B), from 1,857,264 to 1,881,152 B of the 2,031,616 B slot, 150,464 B left.
 

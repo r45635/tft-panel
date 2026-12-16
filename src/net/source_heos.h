@@ -42,6 +42,13 @@ class HeosSource : public Source {
     void pollNowPlaying() override;
     void zoneSelectionChanged() override { followedDirty_ = true; }
     bool anyZonePlaying() const override;
+    // For the automatic choice: what the music server's zones hold, so a player carrying the
+    // server's own stream is not taken for another source, and whether the players' own inputs
+    // (the TV) count as music (heos::fromServer, heos::isInput). Empty: every player counts.
+    void setFilter(std::vector<heos::ServerTrack> serverTracks, bool inputsCount) {
+        serverTracks_ = std::move(serverTracks);
+        inputsCount_ = inputsCount;
+    }
     std::shared_ptr<std::vector<ZoneInfo>> zoneList() const override;
 
     void command(const Command &c) override;
@@ -79,6 +86,8 @@ class HeosSource : public Source {
     void holdTitle(PlayerState &p);
     void dropConnection(const char *why);
     PlayerState *find(heos::Pid pid);
+    bool counts(const PlayerState &p) const;     // playing it would be another source
+    bool isServers(const PlayerState &p) const;  // the server's own stream (setFilter)
     PlayerState *followed();
     bool refreshPlayer(PlayerState &p, bool withMedia);
     void publishPlayer(PlayerState &p);
@@ -92,6 +101,8 @@ class HeosSource : public Source {
     bool followedDirty_ = true;  // publish the followed player at once
     uint32_t lastDiscoveryAt_ = 0, lastZonesAt_ = 0, lastNowPlayingAt_ = 0, lastFollowedAskAt_ = 0;
     uint32_t lastHeartbeatAt_ = 0;
+    std::vector<heos::ServerTrack> serverTracks_;
+    bool inputsCount_ = true;
 };
 
 }  // namespace net
