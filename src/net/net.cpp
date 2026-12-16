@@ -361,14 +361,17 @@ void coverTask(void *) {
         if (xQueueReceive(g_coverQueue, &rq, portMAX_DELAY) == pdTRUE) buildCover(rq);
 }
 
-// Net task: asks for the cover of `imageKey` (empty = no cover). The latest request wins.
+// Net task: asks for the cover of `imageKey` (empty = no cover). The latest request wins. A
+// different picture takes the old one down at once: a second of the previous album's cover
+// beside the new title reads as the wrong cover, a second of nothing reads as loading
+// (2026-12-15, a source hand-over whose 640 px cover took 1.3 s). The same picture asked again
+// (the next track of the album, the backdrop setting) stays up.
 void fetchCover(const String &imageKey) {
+    bool changed = imageKey != g_imageKey;
     g_imageKey = imageKey;
     uint32_t gen = ++g_coverGen;
-    if (!imageKey.length()) {
-        setCover({});
-        return;
-    }
+    if (!imageKey.length() || changed) setCover({});
+    if (!imageKey.length()) return;
     String big = source().imageUrl(imageKey, COVER_BIG_PX);
     String thumb = source().imageUrl(imageKey, COVER_THUMB_PX);
     if (!big.length() || !thumb.length()) {
