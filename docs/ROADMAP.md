@@ -782,7 +782,10 @@ already finds for the hi-fi power feature.
       on a player and as the backup of a silent music-server wake-up on its linked player
       (`wake::backupDue`, once, `auto` only). The wake-up's zone list shows both sides.
       CrowPanel image 1,892,656 B (+6.5 KB), 138,960 B left.
-- [ ] Hear it: `HARDWARE_TEST.md` *Wake-up radio* (needs a moment nobody listens).
+- [x] Heard on the Waveshare, 2026-12-16 (`HARDWARE_TEST.md` *Wake-up radio*), once a stopped HEOS
+      player is published with its volume: v0.1.41 gave up on it (`the zone did not answer`).
+- [ ] The backup on a board (needs `hifi link Denon 150 R = DH150-R`), and a radio's own title in
+      place of the player's "Url Stream".
 - [x] The CrowPanel, on since 2026-12-15: the image grows by 23,888 B (`source_heos.cpp.o`
       20,220 B), from 1,857,264 to 1,881,152 B of the 2,031,616 B slot, 150,464 B left.
 

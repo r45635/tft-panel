@@ -96,6 +96,7 @@ class HeosSource : public Source {
     PlayerState *followed();
     bool refreshPlayer(PlayerState &p, bool withMedia);
     void publishPlayer(PlayerState &p);
+    static OutputInfo outputOf(const PlayerState &p);
 
     WiFiClient sock_;
     bool connected_ = false;

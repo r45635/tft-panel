@@ -426,7 +426,13 @@ void HeosSource::publishPlayer(PlayerState &p) {
         p.staleTitle = "";
     }
     if (!p.media.present() || p.state == "stop") {
-        publishIdle();
+        // Still the player's volume: a wake-up waits for the outputs of the zone it rings, and a
+        // HEOS player is stopped at that hour (2026-12-16: the wake-up gave up, "did not answer").
+        NowPlaying idle;
+        idle.zoneId = heos::pidText(p.info.pid);
+        idle.canPlay = p.media.present();
+        idle.outputs.push_back(outputOf(p));
+        publishIdle(&idle);
         return;
     }
     // A new track: its length arrives with the first progress event, a moment after its title.
@@ -454,8 +460,14 @@ void HeosSource::publishPlayer(PlayerState &p) {
     np.canNext = true;
     np.canPrevious = true;
     np.canSeek = false;   // the CLI has no seek
+    np.outputs.push_back(outputOf(p));
+    publishNowPlaying(std::move(np));
+}
+
+// A player is its own one output, its volume on 0-100.
+OutputInfo HeosSource::outputOf(const PlayerState &p) {
     OutputInfo oi;
-    oi.id = np.zoneId;
+    oi.id = heos::pidText(p.info.pid);
     oi.name = p.info.name;
     if (p.volume >= 0) {
         oi.volumeType = "number";
@@ -465,8 +477,7 @@ void HeosSource::publishPlayer(PlayerState &p) {
         oi.step = 1;
         oi.muted = p.muted;
     }
-    np.outputs.push_back(std::move(oi));
-    publishNowPlaying(std::move(np));
+    return oi;
 }
 
 // ---- Lyrics: the ladder, as in direct mode ----
