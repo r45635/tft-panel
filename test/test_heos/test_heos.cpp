@@ -118,6 +118,15 @@ void test_spotify_cover_at_300_px() {
     for (const char *u : same) TEST_ASSERT_EQUAL_STRING(u, net::heos::spotifyCover300(u).c_str());
 }
 
+void test_play_stream_encodes_the_url() {
+    using namespace net::heos;
+    TEST_ASSERT_EQUAL_STRING("heos://browse/play_stream?pid=-724978990&url=http://radio.example/live.mp3\r\n",
+                             playStream(-724978990, "http://radio.example/live.mp3").c_str());
+    // The CLI's own separators inside the URL are encoded, the rest left as typed.
+    TEST_ASSERT_EQUAL_STRING("heos://browse/play_stream?pid=7&url=https://r.example/s?a%3D1%26b%3D2%2520x%20y\r\n",
+                             playStream(7, "https://r.example/s?a=1&b=2%20x y").c_str());
+}
+
 void test_inputs_and_the_servers_own_stream() {
     using namespace net::heos;
     Media tv;
@@ -160,5 +169,6 @@ int main() {
     RUN_TEST(test_states_and_progress);
     RUN_TEST(test_spotify_cover_at_300_px);
     RUN_TEST(test_inputs_and_the_servers_own_stream);
+    RUN_TEST(test_play_stream_encodes_the_url);
     return UNITY_END();
 }

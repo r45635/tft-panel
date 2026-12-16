@@ -776,6 +776,13 @@ already finds for the hi-fi power feature.
       side is headed *Other sources* with each player's service. `status` gains the uptime and why
       the chip last started.
 - [ ] Watch `auto` hand over to the soundbar with the setting on and the server paused.
+- [x] Wake-up radio (branch `wake-radio`, 2026-12-15): an internet radio URL (`wake radio`, the
+      page's *Wake-up radio*) played with `browse/play_stream` on a HEOS player (no HEOS account
+      needed; Favorites and presets answer "User not logged in" on these players), for a wake-up
+      on a player and as the backup of a silent music-server wake-up on its linked player
+      (`wake::backupDue`, once, `auto` only). The wake-up's zone list shows both sides.
+      CrowPanel image 1,892,656 B (+6.5 KB), 138,960 B left.
+- [ ] Hear it: `HARDWARE_TEST.md` *Wake-up radio* (needs a moment nobody listens).
 - [x] The CrowPanel, on since 2026-12-15: the image grows by 23,888 B (`source_heos.cpp.o`
       20,220 B), from 1,857,264 to 1,881,152 B of the 2,031,616 B slot, 150,464 B left.
 

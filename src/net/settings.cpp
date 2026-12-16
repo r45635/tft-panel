@@ -92,6 +92,7 @@ void begin() {
     g_s.wakeZoneId = read("wake_zone");
     g_s.wakeZoneName = read("wake_zname");
     g_s.wakeMusic = read("wake_music");
+    g_s.wakeRadio = read("wake_radio");
     g_s.wakeSkip = g_prefs.getBool("wake_skip", false);
     g_wakeSkip = g_s.wakeSkip;
     g_s.sleepMin = g_prefs.isKey("sleep") ? g_prefs.getInt("sleep", 10) : 10;
@@ -472,6 +473,20 @@ void setWakeMusic(const String &name) {
 String wakeMusic() {
     xSemaphoreTake(g_lock, portMAX_DELAY);
     String v = g_s.wakeMusic;
+    xSemaphoreGive(g_lock);
+    return v;
+}
+
+void setWakeRadio(const String &url) {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_s.wakeRadio = url;
+    xSemaphoreGive(g_lock);
+    putString("wake_radio", url);
+}
+
+String wakeRadio() {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    String v = g_s.wakeRadio;
     xSemaphoreGive(g_lock);
     return v;
 }

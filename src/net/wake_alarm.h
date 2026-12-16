@@ -29,6 +29,30 @@ inline uint8_t savedDays(uint8_t days) {
     return (days & EVERY_DAY) ? (uint8_t)(days & EVERY_DAY) : EVERY_DAY;
 }
 
+// Why a wake-up made no sound, and whether the radio takes over on the zone's HEOS player. Only
+// failures before any music: a zone that played and was then paused was stopped by a person.
+enum class Failure {
+    ZoneNotFound,   // the zone is not in the list (the music server down, the zone offline)
+    NoZone,         // no zone at all to play in
+    NoAnswer,       // the zone never became the followed one
+    NeverPlayed,    // the play went out, and the zone stayed silent
+    Stopped,        // it played, then stopped: someone did
+};
+inline const char *failureText(Failure f) {
+    switch (f) {
+        case Failure::ZoneNotFound: return "zone not found";
+        case Failure::NoZone: return "no zone to play";
+        case Failure::NoAnswer: return "the zone did not answer";
+        case Failure::NeverPlayed: return "the zone stayed silent";
+        default: return "the zone stopped";
+    }
+}
+// `radioSet` = a wake-up radio is saved; `onRadio` = this wake-up already plays it (once per
+// morning: a radio that fails is not tried again).
+inline bool backupDue(Failure f, bool radioSet, bool onRadio) {
+    return radioSet && !onRadio && f != Failure::Stopped;
+}
+
 // Whether it rings on that day of the week (tm_wday).
 inline bool ringsOn(uint8_t days, int wday) { return (days & ONCE) || (days >> wday & 1); }
 

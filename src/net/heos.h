@@ -44,6 +44,27 @@ inline String playerCommand(const char *path, Pid pid, const String &more = Stri
     return command(path, "pid=" + pidText(pid) + (more.length() ? "&" + more : String()));
 }
 
+// A value inside a command: the CLI reads `&`, `=` and `%` as its own, so they go percent-encoded
+// (HEOS CLI spec, "special characters"); a space too, which a URL may carry.
+inline String encodeValue(const String &v) {
+    String o;
+    for (unsigned i = 0; i < v.length(); i++) {
+        char c = v[i];
+        if (c == '&') o += "%26";
+        else if (c == '=') o += "%3D";
+        else if (c == '%') o += "%25";
+        else if (c == ' ') o += "%20";
+        else o += c;
+    }
+    return o;
+}
+
+// Plays a URL (an internet radio) on a player: no HEOS account needed, unlike its Favorites and
+// presets, which answer "User not logged in" on a player nobody signed in (2026-12-15).
+inline String playStream(Pid pid, const String &url) {
+    return playerCommand("browse/play_stream", pid, "url=" + encodeValue(url));
+}
+
 // The value of `key` in a "k=v&k2=v2" message, empty when absent. A value runs to the next `&`:
 // the players put no `&` in theirs (a playback error's text uses spaces).
 inline String messageValue(const String &message, const char *key) {

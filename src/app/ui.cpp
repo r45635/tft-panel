@@ -1743,7 +1743,9 @@ void syncWakeSkip() {
     syncWakeVolume();
     syncWakeNext();
     String m = settings::wakeMusic();
-    setText(g_wakeMusicLabel, (m.length() ? LV_SYMBOL_AUDIO "  " + m : String(LV_SYMBOL_AUDIO "  What the zone had")).c_str());
+    String label = m.length() ? LV_SYMBOL_AUDIO "  " + m : String(LV_SYMBOL_AUDIO "  What the zone had");
+    if (settings::wakeRadio().length()) label += ", radio backup";   // set on the page or the console
+    setText(g_wakeMusicLabel, label.c_str());
 }
 
 void closeMusicEdit(bool save) {
@@ -1780,15 +1782,25 @@ void openMusicEdit() {
     keyboard::focus(g_musicTa, true);
 }
 
-// The zones the wake-up can play: the server's, with the chosen one selected (or the followed one).
+// Every zone the wake-up can play in: the followed side's, then the other side's (a HEOS player
+// while the music server is followed, or the reverse).
+std::vector<net::ZoneInfo> wakeZones() {
+    std::vector<net::ZoneInfo> all;
+    if (g_s.zones) all.insert(all.end(), g_s.zones->begin(), g_s.zones->end());
+    if (g_s.otherZones) all.insert(all.end(), g_s.otherZones->begin(), g_s.otherZones->end());
+    return all;
+}
+
+// The zones the wake-up can play, with the chosen one selected (or the followed one).
 void fillWakeZones() {
     g_wakeZoneIds.clear();
     String opts;
     int sel = -1;
     String id = settings::wakeZoneId(), name = settings::wakeZoneName();
-    if (g_s.zones) {
-        int found = net::wake::findZone(*g_s.zones, id.length() ? id : g_s.zoneId, id.length() ? name : g_s.zoneName);
-        for (const net::ZoneInfo &z : *g_s.zones) {
+    std::vector<net::ZoneInfo> zones = wakeZones();
+    if (!zones.empty()) {
+        int found = net::wake::findZone(zones, id.length() ? id : g_s.zoneId, id.length() ? name : g_s.zoneName);
+        for (const net::ZoneInfo &z : zones) {
             if ((int)g_wakeZoneIds.size() == found) sel = found;
             opts += (opts.length() ? "\n" : "") + z.name;
             g_wakeZoneIds.push_back(z.id);
@@ -1900,8 +1912,8 @@ void buildWakePage() {
     lv_obj_set_style_text_color(list, lv_color_hex(COL_TEXT), 0);
     lv_obj_add_event_cb(g_wakeZone, [](lv_event_t *) {
         uint32_t i = lv_dropdown_get_selected(g_wakeZone);
-        if (i >= g_wakeZoneIds.size() || !g_s.zones) return;
-        for (const net::ZoneInfo &z : *g_s.zones)
+        if (i >= g_wakeZoneIds.size()) return;
+        for (const net::ZoneInfo &z : wakeZones())
             if (z.id == g_wakeZoneIds[i]) {
                 settings::setWakeZone(z.id, z.name);
                 Serial.printf("[ui] wake-up zone \"%s\"\n", z.name.c_str());

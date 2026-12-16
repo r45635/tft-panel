@@ -50,6 +50,11 @@ class HeosSource : public Source {
         inputsCount_ = inputsCount;
     }
     std::shared_ptr<std::vector<ZoneInfo>> zoneList() const override;
+    // The wake-up's radio: plays `url` on the player `pid` (browse/play_stream). Net task; works
+    // behind another source too, on the quiet socket. false = refused or no answer (logged).
+    bool playUrl(heos::Pid pid, const String &url);
+    // The player that announces itself as `name` (hifi_power's device name), as a zone id: "" if none.
+    String zoneIdNamed(const String &name) const;
 
     void command(const Command &c) override;
     bool fetchLyrics(const String &zoneId) override;

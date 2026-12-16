@@ -334,6 +334,16 @@ Any board, a zone playing with a volume the panel can set (an output with `numbe
    `wake <in 6 minutes>`: at once `[ui] sunrise begins`, the clock face, warm, getting brighter
    every few seconds (a black *No light* screen too); `wake off` before the minute: `[ui] sunrise
    over`. `wake off`.
+   **Wake-up radio** (a HEOS player, `auto`, nobody minding the sound): first from the Mac,
+   `heos://browse/play_stream?pid=<player>&url=<an http MP3 radio>` on port 1255 plays it, and
+   `player/get_now_playing_media` says what it shows; stop it. Then `wake radio <that url>`, the
+   wake-up's zone a player under *Other sources*, `wake now`: `[wake] following the player ...`,
+   the player switched on if in standby, `[heos] radio on <player>: playing`, the volume rising.
+   **Backup**: the zone a music server zone with its player linked (`hifi link <zone> = <player>`),
+   the server made unreachable (`server <a dead address>`, restarts), `wake now`: `[wake] zone not
+   found, the radio on <player> instead`, then as above; `server auto` after. Again with the zone
+   paused and its queue empty or `wake music <nothing that matches>`: after 10 s `the zone stayed
+   silent, the radio on ...`. Paused by hand during the rise: no radio. Not yet run.
 10. *Night screen* *From 22:00* (or `night <this hour>`): within a second `[ui] night screen on:
    dimmer and warmer`, the screen dims to 25 % and warms; `night off` brings it back.
 

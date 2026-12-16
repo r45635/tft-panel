@@ -201,7 +201,7 @@ void help() {
     Serial.println("[cmd] status | portal | wifi <ssid> [password] | forget-wifi | companion <http://host:port>|auto");
     Serial.println("[cmd] source auto|companion|direct | server <host:port>|auto | lyrics auto|<url>|none | lyrics-token <t>|none | forget-pairing");
     Serial.println("[cmd] weather <town>|none | news <rss url>|none");
-    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto|pick <name> | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|again|dark on|off|hifi on|off|off | zones | transfer <zone> | hifi [scan|link <zone> = <player>|unlink <zone>|on|off <zone>|inputs on|off] | wake HH:MM [once|daily|weekdays|weekends]|on|off|skip|unskip|music <name>|none|now|stop|level [reset] | night <hour>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
+    Serial.println("[cmd] token <token>|none | zone <zone_id>|auto|pick <name> | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|again|dark on|off|hifi on|off|off | zones | transfer <zone> | hifi [scan|link <zone> = <player>|unlink <zone>|on|off <zone>|inputs on|off] | wake HH:MM [once|daily|weekdays|weekends]|on|off|skip|unskip|music <name>|none|radio <url>|none|now|stop|level [reset] | night <hour>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
 }
 
 // The zone called `name` (as `zones` lists it, case and spaces aside), or null.
@@ -476,6 +476,12 @@ void handleCommand(String line) {
             String m = arg.substring(6);
             m.trim();
             settings::setWakeMusic(m == "none" ? String() : m);
+        } else if (arg.startsWith("radio ")) {   // wake radio <url>|none
+            String u = arg.substring(6);
+            u.trim();
+            if (u == "none") settings::setWakeRadio(String());
+            else if (u.startsWith("http://") || u.startsWith("https://")) settings::setWakeRadio(u);
+            else Serial.println("[cmd] wake radio takes an http:// or https:// address, or none");
         } else if (arg == "on" || arg == "off") {
             settings::setWake(arg == "on", settings::wakeMinute(), settings::wakeDays());
         } else if (colon > 0 && isNumber(when.substring(0, colon)) && isNumber(when.substring(colon + 1)) &&
@@ -494,6 +500,9 @@ void handleCommand(String line) {
                           settings::wakeSkip() ? ", next one skipped" : "");
         if (arg != "now" && arg != "stop")
             Serial.printf("[cmd] wake-up music: %s\n", settings::wakeMusic().length() ? settings::wakeMusic().c_str() : "what the zone had");
+        if (arg != "now" && arg != "stop")
+            Serial.printf("[cmd] wake-up radio (on a HEOS player, and the backup of a silent zone): %s\n",
+                          settings::wakeRadio().length() ? settings::wakeRadio().c_str() : "none");
     } else if (cmd == "night") {   // night <hour 0-23>|off: dimmer and warmer from then until 7:00
         if (arg == "off") settings::setNightFrom(-1);
         else if (isNumber(arg) && arg.toInt() >= 0 && arg.toInt() <= 23) settings::setNightFrom((int8_t)arg.toInt());

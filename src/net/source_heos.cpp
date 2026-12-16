@@ -4,6 +4,7 @@
 
 #include <WiFi.h>
 
+#include "hifi.h"
 #include "lyrics_source.h"
 #include "settings.h"
 
@@ -141,6 +142,28 @@ std::shared_ptr<std::vector<ZoneInfo>> HeosSource::zoneList() const {
 #endif
         }
     return zones;
+}
+
+bool HeosSource::playUrl(heos::Pid pid, const String &url) {
+    JsonDocument doc(psram());
+    heos::Reply r;
+    // A stream takes the player a moment to open: its answer may come after a few seconds.
+    bool ok = request(heos::playStream(pid, url), doc, r, 10000);
+    PlayerState *p = find(pid);
+    Serial.printf("[heos] radio on %s: %s\n", p ? p->info.name.c_str() : heos::pidText(pid).c_str(),
+                  ok ? "playing" : r.message.length() ? r.message.c_str() : "no answer");
+    if (ok && p) {
+        p->mediaKnown = false;   // what it plays now: ask again
+        followedDirty_ = true;
+        lastZonesAt_ = 0;
+    }
+    return ok;
+}
+
+String HeosSource::zoneIdNamed(const String &name) const {
+    for (const PlayerState &p : players_)
+        if (hifi::sameName(p.info.name, name)) return heos::pidText(p.info.pid);
+    return String();
 }
 
 bool HeosSource::anyZonePlaying() const {

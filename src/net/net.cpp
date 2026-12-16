@@ -737,6 +737,12 @@ namespace {
 // picked on the other side of the zone list.
 bool hifiFollowedByAuto();
 void pickOtherZone(const String &zoneId);
+#if defined(SOURCE_HEOS)
+bool onHeos();                                                  // the hi-fi is the source in use
+bool heosPlayUrl(const String &zoneId, const String &url);      // the wake-up's radio on that player
+String heosZoneNamed(const String &device);                     // a player as a zone id, "" if not heard
+void followPlayer(const String &zoneId);                        // `auto` moves to that player
+#endif
 
 // ---- User commands ----
 
@@ -926,6 +932,8 @@ String g_wakeTarget, g_wakePrevPin;
 bool g_wakeRestorePin = false;    // the wake-up moved the pin: it goes back when it ends
 bool g_wakeHifiChecked = false;   // the zone's hi-fi was looked at (and switched on if it was off)
 uint32_t g_wakeHifiReadyAt = 0;   // switched on: the music waits until then (millis())
+bool g_wakeHeard = false;         // the zone was seen playing since the play went out
+bool g_wakeOnRadio = false;       // this wake-up tried the radio already: no second backup
 
 // The player that switches the followed zone's system (src/net/hifi.h), empty if none.
 String hifiFor(const std::vector<OutputInfo> &outputs) {
@@ -936,6 +944,17 @@ String hifiFor(const std::vector<OutputInfo> &outputs) {
     std::vector<HifiDevice> players = g_snap.hifi;
     xSemaphoreGive(g_lock);
     return hifi::deviceForZone(hifi::parseLinks(settings::hifiLinks()), ids, zoneName, players);
+}
+
+// The player of a zone known only by its name (the music server down: no outputs to look at):
+// a link saved for an output of that name, else the player named like it.
+String hifiForName(const String &zoneName) {
+    for (const hifi::Link &l : hifi::parseLinks(settings::hifiLinks()))
+        if (hifi::sameName(l.outputName, zoneName)) return l.device == hifi::NO_DEVICE ? String() : l.device;
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    std::vector<HifiDevice> players = g_snap.hifi;
+    xSemaphoreGive(g_lock);
+    return hifi::guess(zoneName, players);
 }
 
 void publishWake(bool ringing) {
@@ -955,6 +974,7 @@ void endWake(const char *why) {
     g_wakeAt = g_wakeAskedAt = g_wakeStopAt = g_wakeRisenAt = g_wakeHandAt = 0;
     g_wakeHifiChecked = false;
     g_wakeHifiReadyAt = 0;
+    g_wakeHeard = g_wakeOnRadio = false;
     g_wakeLevels.clear();
     if (g_sleepLevels.empty()) settings::setSleepLevels("");
     if (g_wakeRestorePin) {   // the panel follows what it followed before
@@ -965,29 +985,91 @@ void endWake(const char *why) {
     publishWake(false);
 }
 
+void wakeRestoreUsual();
+
+// The wake-up made no sound: the radio on the zone's HEOS player instead, once (wake::backupDue).
+// The player is the zone's hi-fi (linked on the page or by `hifi link`, or named like the zone).
+// `auto` only: the panel follows the player to run the rise there. false = no backup.
+bool wakeBackup(uint32_t now, wake::Failure f, const std::vector<OutputInfo> *outputs) {
+#if defined(SOURCE_HEOS)
+    if (!wake::backupDue(f, settings::wakeRadio().length() > 0, g_wakeOnRadio)) return false;
+    String zoneName = settings::wakeZoneName();
+    if (settings::source() != settings::SourceKind::Auto) {
+        Serial.println("[wake] no backup radio: it needs Music from set to Automatic");
+        return false;
+    }
+    String dev = outputs && !outputs->empty() ? hifiFor(*outputs) : hifiForName(zoneName);
+    String zone = dev.length() ? heosZoneNamed(dev) : String();
+    if (!zone.length()) {
+        Serial.printf("[wake] no backup radio: no HEOS player known for \"%s\" (`hifi link`)\n", zoneName.c_str());
+        return false;
+    }
+    wakeFailed(String(wake::failureText(f)) + ", the radio on " + dev + " instead");
+    if (!g_wakeLevels.empty()) wakeRestoreUsual();   // the server's outputs as they were
+    g_wakeLevels.clear();
+    g_wakeAt = g_wakeStopAt = g_wakeRisenAt = g_wakeHandAt = 0;
+    g_wakeHifiChecked = false;
+    g_wakeHifiReadyAt = 0;
+    g_wakeHeard = false;
+    g_wakeOnRadio = true;
+    followPlayer(zone);
+    g_wakeTarget = zone;
+    g_wakeAskedAt = now ? now : 1;
+    publishWake(true);
+    return true;
+#else
+    (void)now, (void)f, (void)outputs;
+    return false;
+#endif
+}
+
 // Time to wake up: make the wake-up's zone the followed one (its outputs and state are what the
-// panel reads), then begin once it answers.
+// panel reads), then begin once it answers. In `auto` the zone may be on the other side of the
+// zone list (a HEOS player while the music server is followed, or the reverse): the panel moves.
 void ringWake(uint32_t now) {
     if (g_wakeAt || g_wakeAskedAt) return;
     xSemaphoreTake(g_lock, portMAX_DELAY);
     auto zones = g_snap.zones;
+    auto others = g_snap.otherZones;
     String followed = g_snap.zoneId;
     xSemaphoreGive(g_lock);
     String id = settings::wakeZoneId(), name = settings::wakeZoneName(), target = followed;
+    bool otherSide = false;
     if (id.length()) {
         int i = zones ? wake::findZone(*zones, id, name) : -1;
-        if (i < 0) {
-            wakeFailed("zone \"" + name + "\" not found");
+        const ZoneInfo *z = i >= 0 ? &(*zones)[i] : nullptr;
+        if (!z && others) {
+            int j = wake::findZone(*others, id, name);
+            if (j >= 0) {
+                z = &(*others)[j];
+                otherSide = true;
+            }
+        }
+        if (!z) {
+            if (!wakeBackup(now, wake::Failure::ZoneNotFound, nullptr)) wakeFailed("zone \"" + name + "\" not found");
             return;
         }
-        const ZoneInfo &z = (*zones)[i];
-        if (z.id != id) settings::setWakeZone(z.id, z.name);   // renamed by a group change: follow it
-        target = z.id;
+        if (z->id != id) settings::setWakeZone(z->id, z->name);   // renamed by a group change: follow it
+        target = z->id;
     }
     if (!target.length()) {
-        wakeFailed("no zone to play");
+        if (!wakeBackup(now, wake::Failure::NoZone, nullptr)) wakeFailed("no zone to play");
         return;
     }
+#if defined(SOURCE_HEOS)
+    if (otherSide && !onHeos()) {          // a player: followed without touching the server's pin
+        followPlayer(target);
+        Serial.printf("[wake] following the player \"%s\" to wake up there\n", name.c_str());
+    } else if (otherSide) {                // a server zone: pinned, and the pin goes back after
+        g_wakePrevPin = settings::get().zoneId;
+        g_wakeRestorePin = true;
+        pickOtherZone(target);
+        Serial.printf("[wake] following \"%s\" to wake up there\n", name.c_str());
+    } else if (target != followed && hifiFollowedByAuto()) {
+        followPlayer(target);
+        Serial.printf("[wake] following the player \"%s\" to wake up there\n", name.c_str());
+    } else
+#endif
     if (target != followed) {
         g_wakePrevPin = settings::get().zoneId;
         g_wakeRestorePin = true;
@@ -995,6 +1077,7 @@ void ringWake(uint32_t now) {
         source().zoneSelectionChanged();
         Serial.printf("[wake] following \"%s\" to wake up there\n", name.c_str());
     }
+    (void)otherSide;
     g_wakeTarget = target;
     g_wakeAskedAt = now ? now : 1;
     publishWake(true);
@@ -1037,10 +1120,20 @@ void beginWake(uint32_t now, bool playing, const std::vector<OutputInfo> &output
         settings::setSleepLevels(usualBlob);
     }
     setLevels(g_wakeLevels, wake::START_LEVEL, true);
-    // The music chosen for it, found by name in the library; else what the zone had.
+    // On a HEOS player, the radio saved for it; on the music server, the music chosen for it,
+    // found by name in the library. Else what the zone had.
     String music = settings::wakeMusic();
-    bool played = false;
-    if (music.length() && board::HAS_LIBRARY) {
+    bool played = false, player = false;
+#if defined(SOURCE_HEOS)
+    player = onHeos();
+    String radio = settings::wakeRadio();
+    if (player && radio.length()) {
+        g_wakeOnRadio = true;   // tried: a silent radio is not tried again as a backup
+        played = heosPlayUrl(g_wakeTarget, radio);
+        if (!played) wakeFailed("the radio did not start, playing what the player had");
+    }
+#endif
+    if (!played && !player && music.length() && board::HAS_LIBRARY) {
         played = lib::playByName(music);
         if (!played) wakeFailed("\"" + music + "\" not found, playing what the zone had");
     }
@@ -1114,8 +1207,11 @@ void tickWake(uint32_t now) {
             g_wakeAskedAt = 0;
             beginWake(now, playing, outputs);
         } else if (now - g_wakeAskedAt > 20000) {
-            wakeFailed("the zone did not answer");
-            endWake("gave up");
+            g_wakeAskedAt = 0;
+            if (!wakeBackup(now, wake::Failure::NoAnswer, nullptr)) {
+                wakeFailed("the zone did not answer");
+                endWake("gave up");
+            }
         }
         return;
     }
@@ -1127,7 +1223,9 @@ void tickWake(uint32_t now) {
         return;
     }
     uint32_t elapsed = now - g_wakeAt;
+    if (playing) g_wakeHeard = true;
     if (!playing && elapsed > 10000) {   // paused by someone, or it never started
+        if (!g_wakeHeard && !g_wakeRisenAt && wakeBackup(now, wake::Failure::NeverPlayed, &outputs)) return;
         if (g_wakeRisenAt) {   // after the rise: the volume is where the morning left it
             endWake("the zone stopped");
             return;
@@ -1582,6 +1680,25 @@ void tendHeosQuietly(uint32_t now) {
         g_heos.pump();
         if (g_heos.zonesDue(now)) g_heos.refreshZones();
     });
+}
+
+bool onHeos() { return g_source == &g_heos; }
+
+bool heosPlayUrl(const String &zoneId, const String &url) {
+    return g_heos.ready() && g_heos.playUrl(heos::pidFrom(zoneId), url);
+}
+
+String heosZoneNamed(const String &device) { return g_heos.ready() ? g_heos.zoneIdNamed(device) : String(); }
+
+// The wake-up moves to a player: on the hi-fi already, that player; else the zone list's pick.
+void followPlayer(const String &zoneId) {
+    if (onHeos()) {
+        if (settings::source() == settings::SourceKind::Auto) g_wantedZone = zoneId;
+        else settings::setZone(zoneId);
+        source().zoneSelectionChanged();
+    } else {
+        pickOtherZone(zoneId);
+    }
 }
 #endif
 
