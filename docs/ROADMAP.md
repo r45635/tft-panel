@@ -727,6 +727,42 @@ panel had a track again, so the exact trigger that evening is not proven).
   inside a docs commit and missing from its release notes - added there 2026-12-03.
 
 
+## The hi-fi as the source: HEOS (2026-12-14, branch `source-heos`)
+
+Spotify through its Web API was studied and set aside the same day (Spotify's Personal tier is 5
+Premium users per Client ID, its redirect rules refuse a LAN page, and its Developer Policy of
+2027-01-07 forbids integrating its content with lyrics from elsewhere: the product's pitch).
+The panel's documented blind spot (*Paused* while Spotify Connect plays into the Denon) has a
+cheaper door: the player itself. A HEOS player answers a CLI socket (port 1255) with what it
+plays, whoever sends it, pushes state, track and position as events, and takes play/pause/next/
+previous/volume. No account, token, quota or policy: the panel talks to a box on the LAN it
+already finds for the hi-fi power feature.
+- [x] `src/net/heos.h`: the protocol, pure, host-tested (`test/test_heos`, 6 cases).
+- [x] `src/net/source_heos.*` behind `Source`, built on the two P4 boards (`-DSOURCE_HEOS`);
+      `source heos` on the console, the page, the portal and the settings screen; covers over
+      HTTPS (the player hands over its service's CDN address); the companion token no longer
+      leaves the LAN with a cover request.
+- [x] Read from the Mac first (a read-only probe of the DNP-2000NE, `scripts` in the session):
+      `_heos-audio._tcp` announces port 10101, the CLI is on 1255 whatever it says; progress
+      events every 5 s in whole seconds; `type` says "station" for a Spotify song too; a track
+      change brings `player_now_playing_changed` and, in the same instant, the progress with
+      position 0 and the length; a player's own inputs come as sid 1027 with no artist.
+- [x] On the Waveshare, read-only (2026-12-14): follows the playing player, cover, synced
+      lyrics from the companion, the position within ~1.2 s. A track seen at start is held up to
+      6 s for its length (one progress period), so it is published once, not twice.
+- [x] Transport and volume from the panel, a Spotify Connect stream with its https cover:
+      Waveshare 2026-12-15.
+- [ ] Still a board's to prove: pause/resume from the phone, the VIEWE, a player in network
+      standby.
+- [x] `auto` follows the hi-fi while a player plays and the music source does not (5 s), back
+      to the server as soon as it plays, or a minute after the hi-fi stopped; a hi-fi alone on
+      the network is followed as it is (2026-12-15, 7 host tests). Behind another source the
+      HEOS socket is opened to a player the hi-fi power scan already knows (no mDNS query of its
+      own) and only its events are read. Waveshare 2026-12-15: the hand-over, the Spotify cover
+      (https, 640 px: the decoder's limit raised to 1024), next/pause/play and volume from the
+      panel; the way back still to see (docs/HARDWARE_TEST.md).
+- [ ] The CrowPanel: a text protocol with no TLS; measure with `tools/flashmap.py` before deciding.
+
 ## Other boards (not started)
 
 - **Guition JC1060P470C** (ESP32-P4, JD9165, 16 MB flash) — asked by a user 2026-11-11; about half a day

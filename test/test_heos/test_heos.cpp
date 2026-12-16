@@ -1,0 +1,120 @@
+#include <ArduinoJson.h>
+#include <net/heos.h>
+#include <unity.h>
+
+using namespace net::heos;
+
+void setUp() {}
+void tearDown() {}
+
+void test_commands_are_spelled_as_the_players_expect() {
+    TEST_ASSERT_EQUAL_STRING("heos://system/register_for_change_events?enable=on\r\n",
+                             command("system/register_for_change_events", "enable=on").c_str());
+    TEST_ASSERT_EQUAL_STRING("heos://player/get_players\r\n", command("player/get_players").c_str());
+    TEST_ASSERT_EQUAL_STRING("heos://player/get_play_state?pid=-1428708007\r\n",
+                             playerCommand("player/get_play_state", -1428708007LL).c_str());
+    TEST_ASSERT_EQUAL_STRING("heos://player/set_volume?pid=12&level=30\r\n",
+                             playerCommand("player/set_volume", 12, "level=30").c_str());
+}
+
+void test_message_values() {
+    String m = "pid=-1428708007&state=play";
+    TEST_ASSERT_EQUAL_STRING("-1428708007", messageValue(m, "pid").c_str());
+    TEST_ASSERT_EQUAL_STRING("play", messageValue(m, "state").c_str());
+    TEST_ASSERT_EQUAL_STRING("", messageValue(m, "level").c_str());
+    TEST_ASSERT_EQUAL_STRING("", messageValue("", "pid").c_str());
+    // A key that is the tail of another ("id" in "pid") is not it.
+    TEST_ASSERT_EQUAL_STRING("", messageValue(m, "id").c_str());
+    TEST_ASSERT_EQUAL(-1428708007LL, pidFrom(messageValue(m, "pid")));
+}
+
+// Answers as a Denon DNP-2000NE spells them.
+void test_reply_header_and_pending() {
+    JsonDocument doc;
+    deserializeJson(doc, "{\"heos\": {\"command\": \"player/get_play_state\", \"result\": \"success\", "
+                         "\"message\": \"pid=5&state=pause\"}}");
+    Reply r = reply(doc.as<JsonVariantConst>());
+    TEST_ASSERT_TRUE(r.success);
+    TEST_ASSERT_FALSE(r.pending);
+    TEST_ASSERT_FALSE(r.isEvent());
+    TEST_ASSERT_EQUAL_STRING("player/get_play_state", r.command.c_str());
+    TEST_ASSERT_EQUAL_STRING("pause", messageValue(r.message, "state").c_str());
+
+    deserializeJson(doc, "{\"heos\": {\"command\": \"player/play_next\", \"result\": \"success\", "
+                         "\"message\": \"command under process&pid=5\"}}");
+    TEST_ASSERT_TRUE(reply(doc.as<JsonVariantConst>()).pending);
+
+    deserializeJson(doc, "{\"heos\": {\"command\": \"player/play_next\", \"result\": \"fail\", "
+                         "\"message\": \"eid=13&text=Not Available\"}}");
+    r = reply(doc.as<JsonVariantConst>());
+    TEST_ASSERT_FALSE(r.success);
+    TEST_ASSERT_EQUAL_STRING("Not Available", failureText(r).c_str());
+
+    deserializeJson(doc, "{\"heos\": {\"command\": \"event/player_state_changed\", \"message\": \"pid=5&state=play\"}}");
+    TEST_ASSERT_TRUE(reply(doc.as<JsonVariantConst>()).isEvent());
+}
+
+void test_players_payload() {
+    JsonDocument doc;
+    deserializeJson(doc, "{\"heos\": {\"command\": \"player/get_players\", \"result\": \"success\", \"message\": \"\"},"
+                         "\"payload\": [{\"name\": \"Denon DNP-2000NE\", \"pid\": -1428708007, \"model\": \"Denon DNP-2000NE\","
+                         "\"version\": \"3.34.620\", \"ip\": \"192.168.2.50\", \"network\": \"wired\", \"lineout\": 0},"
+                         "{\"name\": \"Cuisine\", \"pid\": 77, \"model\": \"Denon Home 250\", \"ip\": \"192.168.2.51\"},"
+                         "{\"pid\": 78}]}");
+    std::vector<Player> p = players(doc["payload"]);
+    TEST_ASSERT_EQUAL(2, (int)p.size());   // the nameless one is dropped
+    TEST_ASSERT_EQUAL(-1428708007LL, p[0].pid);
+    TEST_ASSERT_EQUAL_STRING("Denon DNP-2000NE", p[0].name.c_str());
+    TEST_ASSERT_EQUAL_STRING("192.168.2.51", p[1].ip.c_str());
+}
+
+void test_media_song_and_station() {
+    JsonDocument doc;
+    deserializeJson(doc, "{\"payload\": {\"type\": \"song\", \"song\": \"Hallelujah\", \"album\": \"Various Positions\","
+                         "\"artist\": \"Leonard Cohen\", \"image_url\": \"https://i.scdn.co/image/abc\","
+                         "\"album_id\": \"x\", \"mid\": \"spotify:track:1\", \"qid\": 1, \"sid\": 4}}");
+    Media m = media(doc["payload"]);
+    TEST_ASSERT_TRUE(m.present());
+    TEST_ASSERT_EQUAL_STRING("Hallelujah", m.title.c_str());
+    TEST_ASSERT_EQUAL_STRING("Leonard Cohen", m.artist.c_str());
+    TEST_ASSERT_EQUAL_STRING("Various Positions", m.album.c_str());
+    TEST_ASSERT_EQUAL_STRING("https://i.scdn.co/image/abc", m.imageUrl.c_str());
+    TEST_ASSERT_EQUAL_STRING("Spotify", serviceName(m.sid));
+
+    deserializeJson(doc, "{\"payload\": {\"type\": \"station\", \"song\": \"\", \"station\": \"FIP\", \"album\": \"\","
+                         "\"artist\": \"\", \"image_url\": \"http://cdn/fip.png\", \"sid\": 3}}");
+    m = media(doc["payload"]);
+    TEST_ASSERT_TRUE(m.present());
+    TEST_ASSERT_EQUAL_STRING("FIP", m.title.c_str());
+    TEST_ASSERT_EQUAL_STRING("TuneIn", serviceName(m.sid));
+
+    deserializeJson(doc, "{\"payload\": {\"type\": \"\", \"song\": \"\", \"station\": \"\"}}");
+    TEST_ASSERT_FALSE(media(doc["payload"]).present());
+    TEST_ASSERT_EQUAL_STRING("", serviceName(999));
+}
+
+void test_states_and_progress() {
+    TEST_ASSERT_EQUAL_STRING("playing", panelState("play"));
+    TEST_ASSERT_EQUAL_STRING("paused", panelState("pause"));
+    TEST_ASSERT_EQUAL_STRING("stopped", panelState("stop"));
+    TEST_ASSERT_EQUAL_STRING("stopped", panelState(""));
+    Progress p;
+    TEST_ASSERT_TRUE(progress("pid=-5&cur_pos=12345&duration=240000", p));
+    TEST_ASSERT_EQUAL(-5LL, p.pid);
+    TEST_ASSERT_EQUAL_UINT32(12345, p.positionMs);
+    TEST_ASSERT_EQUAL_UINT32(240000, p.durationMs);
+    TEST_ASSERT_TRUE(progress("pid=5&cur_pos=0", p));   // a stream with no known length
+    TEST_ASSERT_EQUAL_UINT32(0, p.durationMs);
+    TEST_ASSERT_FALSE(progress("pid=5&state=play", p));
+}
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(test_commands_are_spelled_as_the_players_expect);
+    RUN_TEST(test_message_values);
+    RUN_TEST(test_reply_header_and_pending);
+    RUN_TEST(test_players_payload);
+    RUN_TEST(test_media_song_and_station);
+    RUN_TEST(test_states_and_progress);
+    return UNITY_END();
+}

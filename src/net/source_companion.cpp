@@ -137,9 +137,11 @@ bool CompanionSource::refreshZones() {
         return false;
     }
     auto list = std::make_shared<std::vector<ZoneInfo>>();
+    anyPlaying_ = false;
     for (JsonObjectConst z : doc["zones"].as<JsonArrayConst>()) {
         list->push_back({z["zone_id"] | "", z["display_name"] | "", z["state"] | "",
                          z["now_playing_title"] | "", z["now_playing_artist"] | ""});
+        if (list->back().state == "playing") anyPlaying_ = true;
 #if BOARD_HAS_GROUPING
         // can_group_with_output_ids is what the music server says; companions that do not pass it
         // on leave `groupableKnown` false, and the panel offers every zone (a refusal then shows).

@@ -25,6 +25,14 @@ const Seen BOTH_APPROVED = seen(true, true, true);
 const Seen SERVER_PENDING = seen(false, true, false, true);
 const Seen SERVER_APPROVED = seen(false, true, true);
 
+// The hi-fi beside them: `hifi(base, playerPlays, musicPlays)`.
+Seen hifi(Seen base, bool heosPlaying, bool playing) {
+    base.heos = true;
+    base.heosPlaying = heosPlaying;
+    base.playing = playing;
+    return base;
+}
+
 void test_a_panel_updated_with_wifi_keeps_its_companion_and_a_new_one_looks() {
     TEST_ASSERT_EQUAL(SourceKind::Companion, sourcechoice::fromStored(false, 0, true));
     TEST_ASSERT_EQUAL(SourceKind::Auto, sourcechoice::fromStored(false, 0, false));
@@ -34,6 +42,17 @@ void test_a_stored_source_reads_back_whatever_the_wifi() {
     TEST_ASSERT_EQUAL(SourceKind::Companion, sourcechoice::fromStored(true, 0, false));
     TEST_ASSERT_EQUAL(SourceKind::Direct, sourcechoice::fromStored(true, 1, false));
     TEST_ASSERT_EQUAL(SourceKind::Auto, sourcechoice::fromStored(true, 2, true));
+}
+
+void test_the_hifi_is_a_choice_that_can_be_made_by_hand() {
+    TEST_ASSERT_EQUAL(SourceKind::Heos, sourcechoice::fromStored(true, 3, false));
+    TEST_ASSERT_EQUAL(SourceKind::Heos, sourcechoice::parse("heos"));
+    TEST_ASSERT_EQUAL(SourceKind::Heos, sourcechoice::parse("hifi"));
+    TEST_ASSERT_EQUAL_STRING("heos", sourcechoice::name(SourceKind::Heos));
+    Chooser heos(SourceKind::Heos, false);
+    TEST_ASSERT_EQUAL(Active::Heos, heos.active());
+    TEST_ASSERT_EQUAL(Active::Heos, heos.step(BOTH_APPROVED, 1000));
+    TEST_ASSERT_EQUAL(Active::Heos, heos.step(NOTHING, 600000));
 }
 
 void test_a_choice_made_by_hand_never_moves() {
@@ -167,6 +186,88 @@ void test_the_status_line_says_what_was_found() {
     TEST_ASSERT_EQUAL_STRING("Found a TextFromTrack companion: music and lyrics come from it.", line);
 }
 
+void test_the_hifi_is_followed_while_it_plays_and_the_server_does_not() {
+    Chooser c(SourceKind::Auto, false);
+    TEST_ASSERT_EQUAL(Active::Direct, c.step(hifi(SERVER_APPROVED, true, true), 1000));   // both play: the server
+    TEST_ASSERT_EQUAL(Active::Direct, c.step(hifi(SERVER_APPROVED, true, false), 2000));  // server paused...
+    TEST_ASSERT_EQUAL(Active::Direct, c.step(hifi(SERVER_APPROVED, true, false), 2000 + 4999));
+    TEST_ASSERT_EQUAL(Active::Heos, c.step(hifi(SERVER_APPROVED, true, false), 2000 + 5000));   // ...the hi-fi plays on
+    TEST_ASSERT_EQUAL(Active::Direct, c.music());
+    TEST_ASSERT_EQUAL(Active::Direct, c.step(hifi(SERVER_APPROVED, true, true), 60000));   // the server plays: back at once
+    TEST_ASSERT_EQUAL(Active::Direct, c.step(hifi(SERVER_APPROVED, false, false), 61000)); // nothing plays: stays
+}
+
+void test_a_pause_on_the_hifi_takes_a_minute_to_hand_back() {
+    Chooser c(SourceKind::Auto, false);
+    c.step(hifi(COMPANION, true, false), 1000);
+    TEST_ASSERT_EQUAL(Active::Heos, c.step(hifi(COMPANION, true, false), 6000));
+    TEST_ASSERT_EQUAL(Active::Heos, c.step(hifi(COMPANION, false, false), 10000));          // paused between songs
+    TEST_ASSERT_EQUAL(Active::Heos, c.step(hifi(COMPANION, true, false), 40000));           // resumed: nothing moved
+    TEST_ASSERT_EQUAL(Active::Heos, c.step(hifi(COMPANION, false, false), 50000));
+    TEST_ASSERT_EQUAL(Active::Heos, c.step(hifi(COMPANION, false, false), 50000 + 59999));
+    TEST_ASSERT_EQUAL(Active::Companion, c.step(hifi(COMPANION, false, false), 50000 + 60000));
+    TEST_ASSERT_EQUAL(Active::Companion, c.step(hifi(COMPANION, false, false), 200000));   // and stays
+}
+
+void test_a_server_pause_the_player_reports_late_does_not_move_the_panel() {
+    Chooser c(SourceKind::Auto, false);
+    c.step(hifi(SERVER_APPROVED, true, true), 1000);
+    TEST_ASSERT_EQUAL(Active::Direct, c.step(hifi(SERVER_APPROVED, true, false), 2000));   // the server says paused
+    TEST_ASSERT_EQUAL(Active::Direct, c.step(hifi(SERVER_APPROVED, false, false), 4000));  // the player agrees 2 s later
+    TEST_ASSERT_EQUAL(Active::Direct, c.step(hifi(SERVER_APPROVED, false, false), 60000));
+}
+
+void test_a_hifi_alone_on_the_network_is_followed() {
+    Seen alone = hifi(NOTHING, false, false);
+    Chooser c(SourceKind::Auto, false);
+    TEST_ASSERT_EQUAL(Active::Looking, c.step(alone, 1000));
+    TEST_ASSERT_EQUAL(Active::Looking, c.step(alone, 1000 + 11999));
+    TEST_ASSERT_EQUAL(Active::Heos, c.step(alone, 1000 + 12000));   // nothing else came: the hi-fi, silent or not
+    TEST_ASSERT_EQUAL(Active::Heos, c.step(alone, 600000));
+    TEST_ASSERT_EQUAL(Active::Heos, c.step(hifi(NOTHING, true, false), 600100));
+
+    Chooser playing(SourceKind::Auto, false);
+    TEST_ASSERT_EQUAL(Active::Heos, playing.step(hifi(NOTHING, true, false), 1000));   // playing: at once
+
+    // A server turning up later, paused, takes the panel back after the hi-fi's minute of silence.
+    TEST_ASSERT_EQUAL(Active::Heos, c.step(hifi(SERVER_APPROVED, false, false), 700000));
+    TEST_ASSERT_EQUAL(Active::Direct, c.music());
+    TEST_ASSERT_EQUAL(Active::Direct, c.step(hifi(SERVER_APPROVED, false, false), 700000 + 60000));
+}
+
+void test_a_player_that_goes_away_hands_back() {
+    Chooser c(SourceKind::Auto, false);
+    c.step(hifi(SERVER_APPROVED, true, false), 1000);
+    TEST_ASSERT_EQUAL(Active::Heos, c.step(hifi(SERVER_APPROVED, true, false), 6000));
+    TEST_ASSERT_EQUAL(Active::Direct, c.step(SERVER_APPROVED, 7000));   // switched off: the server, paused as it is
+
+    Chooser nothing(SourceKind::Auto, false);
+    nothing.step(hifi(NOTHING, true, false), 1000);
+    TEST_ASSERT_EQUAL(Active::Heos, nothing.step(NOTHING, 2000));   // nothing to go back to: stays, looking for it
+}
+
+void test_a_choice_made_by_hand_ignores_the_hifi() {
+    Chooser direct(SourceKind::Direct, false);
+    TEST_ASSERT_EQUAL(Active::Direct, direct.step(hifi(SERVER_APPROVED, true, false), 60000));
+    Chooser companion(SourceKind::Companion, false);
+    TEST_ASSERT_EQUAL(Active::Companion, companion.step(hifi(COMPANION, true, false), 60000));
+}
+
+void test_the_status_line_says_the_hifi_is_followed() {
+    char line[200];
+    Chooser c(SourceKind::Auto, false);
+    c.step(hifi(SERVER_APPROVED, true, false), 1000);
+    c.step(hifi(SERVER_APPROVED, true, false), 6000);
+    sourcechoice::describe(c, hifi(SERVER_APPROVED, true, false), false, "TFT Panel A1B2", line, sizeof line);
+    TEST_ASSERT_EQUAL_STRING("Following the hi-fi while it plays and your music server does not. Back to the "
+                             "server when it plays again.",
+                             line);
+    Chooser alone(SourceKind::Auto, false);
+    alone.step(hifi(NOTHING, true, false), 1000);
+    sourcechoice::describe(alone, hifi(NOTHING, true, false), false, "TFT Panel A1B2", line, sizeof line);
+    TEST_ASSERT_EQUAL_STRING("Found a HEOS player (Denon, Marantz): following what the hi-fi plays.", line);
+}
+
 void test_every_word_reads_back_as_its_setting() {
     const SourceKind kinds[] = {SourceKind::Companion, SourceKind::Direct, SourceKind::Auto};
     for (SourceKind k : kinds) TEST_ASSERT_EQUAL(k, sourcechoice::parse(sourcechoice::name(k)));
@@ -177,6 +278,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_a_panel_updated_with_wifi_keeps_its_companion_and_a_new_one_looks);
     RUN_TEST(test_a_stored_source_reads_back_whatever_the_wifi);
+    RUN_TEST(test_the_hifi_is_a_choice_that_can_be_made_by_hand);
     RUN_TEST(test_a_choice_made_by_hand_never_moves);
     RUN_TEST(test_both_found_plays_through_the_companion_at_once_then_moves_on_approval);
     RUN_TEST(test_a_companion_alone_plays_at_once);
@@ -186,6 +288,13 @@ int main() {
     RUN_TEST(test_the_hint_shows_only_while_the_server_waits_for_its_approval);
     RUN_TEST(test_a_server_that_drops_hands_over_to_the_companion_after_a_grace_and_cannot_flap);
     RUN_TEST(test_a_panel_paired_before_falls_back_after_the_grace_too);
+    RUN_TEST(test_the_hifi_is_followed_while_it_plays_and_the_server_does_not);
+    RUN_TEST(test_a_pause_on_the_hifi_takes_a_minute_to_hand_back);
+    RUN_TEST(test_a_server_pause_the_player_reports_late_does_not_move_the_panel);
+    RUN_TEST(test_a_hifi_alone_on_the_network_is_followed);
+    RUN_TEST(test_a_player_that_goes_away_hands_back);
+    RUN_TEST(test_a_choice_made_by_hand_ignores_the_hifi);
+    RUN_TEST(test_the_status_line_says_the_hifi_is_followed);
     RUN_TEST(test_a_companion_that_drops_hands_over_to_the_server_after_the_same_grace);
     RUN_TEST(test_nothing_found_keeps_looking);
     RUN_TEST(test_the_status_line_says_what_was_found);

@@ -10,7 +10,10 @@
 
 namespace {
 
-constexpr int MAX_SRC = 512;
+// The server and the companion are asked for 480 px covers; a HEOS player hands over its
+// service's own picture, 640 px from Spotify (639x640 once, 2026-12-15). Above this it is
+// refused: the decoded RGB (3 bytes a pixel, 3 MB at 1024) must leave the PSRAM room to work.
+constexpr int MAX_SRC = 1024;
 constexpr int DARKEN = 90;        // /256 ≈ 35 % brightness
 constexpr int BLUR_PASSES = 2;    // 3x3 box blur on the small source before scaling
 

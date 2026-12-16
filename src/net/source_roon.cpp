@@ -178,6 +178,9 @@ void DirectSource::onZones(void *ctx, const tftcore::ZoneList &zones, const tftc
 }
 
 void DirectSource::publishEverything(const tftcore::ZoneList &zones, const tftcore::ZoneDelta &delta) {
+    anyPlaying_ = false;
+    for (const tftcore::Zone &z : zones.zones())
+        if (z.state == "playing") anyPlaying_ = true;
     if (delta.full || delta.listChanged) {
         auto list = std::make_shared<std::vector<ZoneInfo>>();
         for (const tftcore::Zone &z : zones.zones()) {

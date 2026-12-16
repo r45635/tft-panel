@@ -4,6 +4,7 @@
 #include <ESPmDNS.h>
 #include <mdns.h>
 #include <HTTPClient.h>
+#include <NetworkClientSecure.h>
 #include <WiFi.h>
 
 #include <algorithm>
@@ -29,6 +30,7 @@
 #include "source_choice.h"
 #include "lyrics_source.h"   // companionInfo(), for the auto line
 #include "source_companion.h"
+#include "source_heos.h"
 #include "source_roon.h"
 #include "news.h"
 #include "hifi.h"
@@ -164,16 +166,22 @@ HttpResult getBytes(const String &url, uint8_t *&buf, size_t &len, size_t maxLen
     buf = nullptr;
     len = 0;
     WiFiClient client;
+    NetworkClientSecure secure;
     HTTPClient http;
     http.setConnectTimeout(3000);
     http.setTimeout(timeoutMs);
     http.useHTTP10(true);
-    if (!http.begin(client, url)) {
+    // A HEOS player hands over the cover's address on its service's CDN, which is https: the
+    // same roots the update check trusts. The companion's token goes to plain LAN addresses only,
+    // never to a stranger.
+    bool https = url.startsWith("https://");
+    if (https) secure.useBuiltinCACertBundle();
+    if (!(https ? http.begin(secure, url) : http.begin(client, url))) {
         r.code = -100;
         r.message = "bad image URL";
         return r;
     }
-    String token = settings::get().accessToken;
+    String token = https ? String() : settings::get().accessToken;
     if (token.length()) http.addHeader("Authorization", "Bearer " + token);
     r.code = http.GET();
     if (r.code != 200) {
@@ -353,14 +361,17 @@ void coverTask(void *) {
         if (xQueueReceive(g_coverQueue, &rq, portMAX_DELAY) == pdTRUE) buildCover(rq);
 }
 
-// Net task: asks for the cover of `imageKey` (empty = no cover). The latest request wins.
+// Net task: asks for the cover of `imageKey` (empty = no cover). The latest request wins. A
+// different picture takes the old one down at once: a second of the previous album's cover
+// beside the new title reads as the wrong cover, a second of nothing reads as loading
+// (2026-12-15, a source hand-over whose 640 px cover took 1.3 s). The same picture asked again
+// (the next track of the album, the backdrop setting) stays up.
 void fetchCover(const String &imageKey) {
+    bool changed = imageKey != g_imageKey;
     g_imageKey = imageKey;
     uint32_t gen = ++g_coverGen;
-    if (!imageKey.length()) {
-        setCover({});
-        return;
-    }
+    if (!imageKey.length() || changed) setCover({});
+    if (!imageKey.length()) return;
     String big = source().imageUrl(imageKey, COVER_BIG_PX);
     String thumb = source().imageUrl(imageKey, COVER_THUMB_PX);
     if (!big.length() || !thumb.length()) {
@@ -1476,6 +1487,9 @@ CompanionSource g_companion;
 #if defined(SOURCE_ROON)
 DirectSource g_direct;
 #endif
+#if defined(SOURCE_HEOS)
+HeosSource g_heos;
+#endif
 Source *g_source = &g_companion;
 }  // namespace
 
@@ -1497,13 +1511,34 @@ void quietly(F &&fn) {
     g_quiet = false;
 }
 
-// Auto: asks both sources whether they answer, lets the chooser pick (source_choice.h) and hands
-// the snapshot to the one it picked. The one not in use is asked quietly, so the server's pairing
-// goes on behind the companion's music. false while nothing plays yet.
+// Auto: asks every source whether it answers, lets the chooser pick (source_choice.h) and hands
+// the snapshot to the one it picked. The ones not in use are asked quietly, so the server's
+// pairing goes on behind the companion's music, and the hi-fi's state is known while the server
+// plays. false while nothing plays yet.
+#if defined(SOURCE_HEOS)
+// Behind another source, the players are asked for their state on their own schedule; the
+// socket needs no more than its events read. A player is taken from the hi-fi power scan
+// (hifi_power.cpp), which already knows who is on the network: no mDNS query here, whose 3 s
+// would stall the net task every few seconds on a network with no HEOS player at all.
+void tendHeosQuietly(uint32_t now) {
+    quietly([&] {
+        if (!g_heos.ready()) {
+            String name, ip;
+            if (hifi::knownPlayer(name, ip)) g_heos.connectTo(ip, name, now);
+            if (!g_heos.ready() && g_heos.zonesDue(now)) g_heos.refreshZones();   // connected, players not listed yet
+            return;
+        }
+        g_heos.pump();
+        if (g_heos.zonesDue(now)) g_heos.refreshZones();
+    });
+}
+#endif
+
 bool chooseSource(uint32_t now) {
     using sourcechoice::Active;
     if (settings::source() != settings::SourceKind::Auto) return true;
     Active was = g_chooser.active();
+    Active music = g_chooser.music();
     sourcechoice::Seen seen;
 #if defined(SOURCE_ROON)
     if (was != Active::Direct) quietly([&] { g_direct.connect(now); });
@@ -1516,7 +1551,7 @@ bool chooseSource(uint32_t now) {
     // and answers /api/roon/zones with 503 - picking it would play nothing (2026-12-03).
     if (was == Active::Companion) {
         seen.companion = g_companion.ready();
-    } else if (was == Active::Direct && seen.approved) {
+    } else if (music == Active::Direct && seen.approved) {
         g_companionCheckedAt = 0;   // not needed while the server plays
         g_companionAnswers = false;
     } else {
@@ -1528,6 +1563,18 @@ bool chooseSource(uint32_t now) {
         }
         seen.companion = g_companionAnswers;
     }
+    // Whether the music source plays, from the side the chooser is at underneath the hi-fi. The
+    // server is pushed to (its zones stay current while it is asked quietly); the companion was
+    // just polled above when it is not the source in use.
+    if (music == Active::Companion) seen.playing = g_companion.anyZonePlaying();
+#if defined(SOURCE_ROON)
+    if (music == Active::Direct) seen.playing = g_direct.anyZonePlaying();
+#endif
+#if defined(SOURCE_HEOS)
+    if (was != Active::Heos) tendHeosQuietly(now);
+    seen.heos = g_heos.ready();
+    seen.heosPlaying = g_heos.anyZonePlaying();
+#endif
     Active active = g_chooser.step(seen, millis());
 
     settings::Settings st = settings::get();
@@ -1548,18 +1595,26 @@ bool chooseSource(uint32_t now) {
         });
     }
     if (active != was) {
-#if defined(SOURCE_ROON)
         if (board::HAS_QUEUE) g_source->queueClosed();   // the next one follows it if the screen is open
+#if defined(SOURCE_ROON)
         if (active == Active::Direct) {
             g_source = &g_direct;
             g_direct.bringForward();
-        } else if (active == Active::Companion) {
+        }
+#endif
+#if defined(SOURCE_HEOS)
+        if (active == Active::Heos) {
+            g_source = &g_heos;
+            g_heos.bringForward();
+        }
+#endif
+        if (active == Active::Companion) {
             g_source = &g_companion;
             internal::publishServer(g_companion.url());
             g_companion.zoneSelectionChanged();   // ask for what is playing at once
         }
-#endif
-        Serial.printf("[net] auto: playing through the %s\n", active == Active::Direct ? "server" : "companion");
+        Serial.printf("[net] auto: playing through the %s\n",
+                      active == Active::Direct ? "server" : active == Active::Heos ? "hi-fi" : "companion");
 #if BOARD_HAS_QUEUE || BOARD_HAS_GROUPING
         bool can = active != Active::Looking && g_source->caps().queueAndGrouping;
         update([&](Snapshot &s) { s.canQueueAndGroup = can; });
@@ -1582,6 +1637,9 @@ void begin() {
     g_probing = st.source == settings::SourceKind::Auto;
 #if defined(SOURCE_ROON)
     if (st.source == settings::SourceKind::Direct) g_source = &g_direct;
+#endif
+#if defined(SOURCE_HEOS)
+    if (st.source == settings::SourceKind::Heos) g_source = &g_heos;
 #endif
     Serial.printf("[net] source: %s\n", g_probing ? "auto, looking for both" : g_source->name());
 #if BOARD_HAS_QUEUE || BOARD_HAS_GROUPING
