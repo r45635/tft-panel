@@ -326,6 +326,10 @@ TV, optical or AUX input counts as music: off, the automatic choice stays on you
 while the TV is on (the player is still in the zone list, to pick by hand); on, it moves to the
 player like for Spotify. Bluetooth always counts.
 
+**Language** (Waveshare and VIEWE panels): *English* or *Français*. The panel asks, then restarts
+in that language; its setup screen and its own page follow. The CrowPanel stays in English: its
+flash has no room for a second language. On the serial console: `lang fr` or `lang en`.
+
 ![Settings](images/settings.png)
 
 **Colour warmth**: this panel's white is bluish. *Colour test* shows white, greys and colours

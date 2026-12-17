@@ -151,7 +151,7 @@ void openRoot(const String &hier, const String &query) {
     if (zone.length()) body["zone_or_output_id"] = zone;
     HttpResult r = post(false, body, resp);
     if (r.code != 200) {
-        setMessage(i18n::fmt(hier == "search" ? Str::LibSearchFailed : Str::LibOpenFailed, errorText(r).c_str()), true);
+        setMessage(i18n::format(hier == "search" ? tr(Str::LibSearchFailed) : tr(Str::LibOpenFailed), errorText(r).c_str()), true);
     } else {
         g_roon = resp["list"]["level"] | 0;
         String title = hier == "search" ? i18n::fmt(Str::LibResultsFor, query.c_str())
@@ -262,7 +262,7 @@ void find(bool album, const String &name, const String &artist) {
     }
     Serial.printf("[lib] find %s \"%s\": %d exact match(es)\n", album ? "album" : "artist", name.c_str(), hits);
     if (hits != 1) {
-        setMessage(i18n::fmt(hits ? Str::LibSeveral : Str::LibNoExact, name.c_str()), false);
+        setMessage(i18n::format(hits ? tr(Str::LibSeveral) : tr(Str::LibNoExact), name.c_str()), false);
         return publish();
     }
     drill(hit);

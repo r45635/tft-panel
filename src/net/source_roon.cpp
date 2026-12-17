@@ -384,7 +384,7 @@ void DirectSource::command(const Command &c) {
     } else if (c.type == CmdType::Mute) {
         for (const OutputInfo &o : outputs) {
             if (!forOutput(c, o) || !o.volumeType.length()) continue;
-            report(i18n::fmt(c.direction ? Str::CmdMuteOf : Str::CmdUnmuteOf, o.name.c_str()).c_str(),
+            report(i18n::format(c.direction ? tr(Str::CmdMuteOf) : tr(Str::CmdUnmuteOf), o.name.c_str()).c_str(),
                    g_client.mute(o.id.c_str(), c.direction != 0));
         }
     } else if (c.type == CmdType::Offset) {

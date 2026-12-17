@@ -1,4 +1,5 @@
 #include "showcase.h"
+#include "i18n.h"
 
 #include "../board/board_pins.h"
 #include "../layout.h"
@@ -162,8 +163,8 @@ net::Snapshot make(int32_t positionMs) {
         players->push_back({"-1002", "Bedroom Speaker", "playing", "Paper Harbour", "Low Tide Choir"});
         players->back().via = "Spotify";
         s.otherZones = players;
-        s.zonesHeading = "Music server";
-        s.otherHeading = "Other sources: Spotify, AirPlay, TV...";
+        s.zonesHeading = tr(Str::MusicServer);
+        s.otherHeading = tr(Str::OtherSources);
     }
     // Two HEOS players named like their zones (src/net/hifi.h guesses the match): the zone list
     // shows a power button on those rows, the sleep timer page its "turn the hi-fi off" row.
@@ -200,7 +201,7 @@ net::Snapshot make(int32_t positionMs) {
 void fakePortal(net::Snapshot &s) {
     s.portalActive = true;
     s.phase = net::Phase::Setup;
-    s.status = "Wi-Fi not set up: join the panel's network to configure it";
+    s.status = tr(Str::WifiNotSetUp);
     s.apSsid = "TFT-Panel-A1B2";
     s.apPass = "demo-setup-7";
     s.apIp = "192.168.4.1";
@@ -231,8 +232,7 @@ void fakeSearching(net::Snapshot &s, const String &screen) {
     s.status = line;
     if (screen == "pairing") {   // the direct source's line, with an invented server and panel
         s.phase = net::Phase::Pairing;
-        s.status = String("Found the music server \"Living Room\". One step left: in its Settings > Extensions, "
-                          "enable \"") + PANEL_NAME + "\"";
+        s.status = i18n::fmt(Str::RoonFoundNamed, "Living Room", PANEL_NAME);
     }
     s.state = "";
     s.title = s.artist = s.album = s.zoneName = "";

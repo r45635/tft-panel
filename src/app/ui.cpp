@@ -694,7 +694,7 @@ void openZoneSheet(const String &zoneId) {
     String line;
     if (host && (a.move || a.join)) {
         String music = host->title.length() ? i18n::fmt(Str::ZoneQuoted, host->title.c_str()) : String(tr(Str::ZoneTheMusic));
-        line = i18n::fmt(host->state == "paused" ? Str::ZoneIsPaused : Str::ZoneIsPlaying, music.c_str(),
+        line = i18n::format(host->state == "paused" ? tr(Str::ZoneIsPaused) : tr(Str::ZoneIsPlaying), music.c_str(),
                          stationsOf(*host).c_str());
     }
     setText(g_zoneSheetLine, line.c_str());
@@ -1407,7 +1407,7 @@ int32_t effectiveOffset() {
 void showOffset() {
     int32_t v = effectiveOffset();
     if (v == 0) setText(g_offValue, tr(Str::InSync));
-    else setText(g_offValue, i18n::fmt(v > 0 ? Str::OffsetLater : Str::OffsetEarlier, fabsf(v / 1000.0f)).c_str());
+    else setText(g_offValue, i18n::format(v > 0 ? tr(Str::OffsetLater) : tr(Str::OffsetEarlier), fabsf(v / 1000.0f)).c_str());
 }
 
 void stepOffset(int32_t delta) {
@@ -1671,9 +1671,12 @@ String wakeText() {
     return buf;
 }
 
+// A day of the month as a date writes it: "1er" in French.
+String dayOfMonth(int mday) { return mday == 1 ? String(tr(Str::DayOne)) : String(mday); }
+
 // "Saturday 7 November", in the panel's language.
 String clockDate(int wday, int mday, int mon) {
-    return i18n::item(Str::DayNames, wday) + " " + String(mday) + " " + i18n::item(Str::MonthNames, mon);
+    return i18n::item(Str::DayNames, wday) + " " + dayOfMonth(mday) + " " + i18n::item(Str::MonthNames, mon);
 }
 
 // The wake-up's next ring if it is within a day ("7:30"), for the clock face; "" otherwise.
@@ -1719,7 +1722,7 @@ void syncWakeNext() {
     } else if (lt.tm_year + 1900 < 2025) {
         line = tr(Str::WakeWaitTime);
     } else if (d < 0) {
-        line = tr(skip ? Str::WakeSkippedNoRing : Str::WakeNoDay);
+        line = skip ? tr(Str::WakeSkippedNoRing) : tr(Str::WakeNoDay);
     } else {
         String when;
         struct tm at = lt;
@@ -1729,7 +1732,7 @@ void syncWakeNext() {
         if (d == 0) when = tr(Str::Today);
         else if (d == 1) when = tr(Str::Tomorrow);
         else if (d < 7) when = i18n::item(Str::DayNamesInLine, at.tm_wday);
-        else when = i18n::item(Str::DayNamesInLine, at.tm_wday) + " " + String(at.tm_mday) + " " +
+        else when = i18n::item(Str::DayNamesInLine, at.tm_wday) + " " + dayOfMonth(at.tm_mday) + " " +
                     i18n::item(Str::MonthShort, at.tm_mon);
         if (skip) line = tr(Str::WakeNextSkippedPrefix);
         line += i18n::fmt(Str::WakeRingsAt, when.c_str(), (unsigned)(m / 60), (unsigned)(m % 60));
@@ -2283,7 +2286,8 @@ void applyOta() {
             showOnTop(g_otaProgress);
             setHidden(g_otaClose, true);
             setHidden(g_otaBar, false);
-            setText(g_otaProgressText, i18n::fmt(Str::OtaUpdating, g_ota.latest.c_str()).c_str());
+            setText(g_otaProgressText, (g_ota.sent ? String(tr(Str::OtaUpdatingSent))
+                                                   : i18n::fmt(Str::OtaUpdating, g_ota.latest.c_str())).c_str());
             lv_bar_set_value(g_otaBar, 0, LV_ANIM_OFF);
             lv_refr_now(nullptr);
             lv_area_t t, b;

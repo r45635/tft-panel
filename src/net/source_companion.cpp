@@ -320,7 +320,7 @@ void CompanionSource::command(const Command &c) {
             body["output_id"] = o.id;
             body["how"] = c.direction ? "mute" : "unmute";
             HttpResult r = request("/api/roon/mute", &body, resp, 4000);
-            if (r.code != 200) commandFailed(i18n::fmt(c.direction ? Str::CmdMuteOf : Str::CmdUnmuteOf, o.name.c_str()), r);
+            if (r.code != 200) commandFailed(i18n::format(c.direction ? tr(Str::CmdMuteOf) : tr(Str::CmdUnmuteOf), o.name.c_str()), r);
         }
     } else if (c.type == CmdType::Offset) {
         String title, artist, album;

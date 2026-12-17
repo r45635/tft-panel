@@ -211,7 +211,7 @@ const char *daysLabel(uint8_t days) {
 }
 
 String timerLabel(const net::Snapshot &s, uint32_t now) {
-    if (!s.sleepSet) return tr(Str::Off);
+    if (!s.sleepSet) return tr(Str::TimerNone);
     if (s.sleepWaitsSong) return tr(Str::TimerAfterSong);
     int32_t left = (int32_t)(s.sleepEndsAtMs - now);
     if (s.sleepPausing || !s.sleepEndsAtMs || left <= 0) return tr(Str::TimerPausing);
@@ -359,7 +359,7 @@ void buildRows() {
     // Sleep timer: its own page (also the header's ring and a hold on play/pause).
     lv_obj_t *sub = nullptr;
     r = row(tr(Str::SleepTimer), nullptr, &g_timerSub);
-    lv_label_set_text(g_timerSub, tr(Str::Off));
+    lv_label_set_text(g_timerSub, tr(Str::TimerNone));
     button(r, tr(Str::Open), [](lv_event_t *) { g_hooks.openSleepTimer(); });
     r = row(tr(Str::WakeUp), nullptr, &g_wakeSub);
     lv_label_set_text(g_wakeSub, tr(Str::Off));
@@ -539,10 +539,11 @@ void buildColourTest() {
     patch(g_colourTest, 400, 0, 134, 200, 0xC0C0C0, "75 %");
     patch(g_colourTest, 534, 0, 133, 200, 0x808080, "50 %");
     patch(g_colourTest, 667, 0, 133, 200, 0x404040, "25 %");
-    const struct { uint32_t c; Str n; } row2[] = {
-        {0xFF0000, Str::ColRed}, {0x00FF00, Str::ColGreen}, {0x0000FF, Str::ColBlue}, {0xFFFF00, Str::ColYellow},
-        {0x00FFFF, Str::ColCyan}, {0xFF00FF, Str::ColMagenta}, {0xE0AC8A, Str::ColSkin}, {0x8A9A5B, Str::ColOlive}};
-    for (int i = 0; i < 8; i++) patch(g_colourTest, i * 100, 200, 100, 120, row2[i].c, tr(row2[i].n));
+    const struct { uint32_t c; const char *n; } row2[] = {
+        {0xFF0000, tr(Str::ColRed)}, {0x00FF00, tr(Str::ColGreen)}, {0x0000FF, tr(Str::ColBlue)},
+        {0xFFFF00, tr(Str::ColYellow)}, {0x00FFFF, tr(Str::ColCyan)}, {0xFF00FF, tr(Str::ColMagenta)},
+        {0xE0AC8A, tr(Str::ColSkin)}, {0x8A9A5B, tr(Str::ColOlive)}};
+    for (int i = 0; i < 8; i++) patch(g_colourTest, i * 100, 200, 100, 120, row2[i].c, row2[i].n);
     lv_obj_t *grad = patch(g_colourTest, 0, 320, 800, 50, 0x000000, nullptr);
     lv_obj_set_style_bg_grad_color(grad, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_bg_grad_dir(grad, LV_GRAD_DIR_HOR, 0);
@@ -675,7 +676,10 @@ void refresh(const net::Snapshot &s, const ota::Status &o) {
             status = o.latest.length() ? i18n::fmt(Str::FwUpToDateLatest, o.latest.c_str()) : String(tr(Str::FwUpToDate));
             break;
         case ota::State::Available: status = i18n::fmt(Str::FwAvailable, o.latest.c_str()); break;
-        case ota::State::Downloading: status = i18n::fmt(Str::FwDownloading, o.latest.c_str(), (int)o.percent); break;
+        case ota::State::Downloading:
+            status = o.sent ? i18n::fmt(Str::FwReceiving, (int)o.percent)
+                            : i18n::fmt(Str::FwDownloading, o.latest.c_str(), (int)o.percent);
+            break;
         case ota::State::Installed: status = tr(Str::FwInstalled); break;
         case ota::State::Failed: status = i18n::fmt(Str::FwFailed, o.error.c_str()); break;
     }

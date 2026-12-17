@@ -550,7 +550,7 @@ void HeosSource::command(const Command &c) {
         if (!mine(out)) return;
         bool ok = request(heos::playerCommand("player/set_mute", pid, c.direction ? "state=on" : "state=off"), doc, r);
         if (ok) p->muted = c.direction != 0;
-        report(i18n::fmt(c.direction ? Str::CmdMuteOf : Str::CmdUnmuteOf, p->info.name.c_str()), ok);
+        report(i18n::format(c.direction ? tr(Str::CmdMuteOf) : tr(Str::CmdUnmuteOf), p->info.name.c_str()), ok);
     } else if (c.type == CmdType::Offset) {
         publishOffset((int32_t)c.value);   // nothing to persist here: holds for this track
         return;

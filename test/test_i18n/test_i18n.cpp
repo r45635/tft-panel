@@ -33,7 +33,7 @@ static int lines(const char *s) {
 
 // Identical in both languages on purpose.
 static const char *const SAME[] = {"Zone", "QR code", "Cyan", "Magenta", "Olive", "Wi-Fi  %s",
-                                   "English\nFrançais", "Volume  -  %s", "Instrumental", "Excellent"};
+                                   "English\nFrançais", "Volume  -  %s", "Instrumental", "Excellent", "Volume"};
 
 void test_every_string_has_french_with_the_same_arguments_and_items() {
     for (int id = 0; id < (int)i18n::S::Count; id++) {
@@ -71,10 +71,53 @@ void test_the_chosen_language_fills_screens() {
     TEST_ASSERT_EQUAL_STRING("Switch to English?", tr(i18n::S::LanguageTitle, Lang::En));
 }
 
+void test_a_page_template_is_filled_in_the_chosen_language() {
+    i18n::setLang(Lang::Fr);
+    String page = "<html lang=\"%PgLang%\"><button>%PgSave%</button><h1>%PgUpHeading%</h1>";
+    i18n::fillPage(page);
+    // Its own tokens (%NAME%) are left for the code that knows them.
+    TEST_ASSERT_EQUAL_STRING("<html lang=\"fr\"><button>Enregistrer</button><h1>Mettre à jour %NAME%</h1>", page.c_str());
+}
+
+// What the English-only build (I18N_PAGE) does to a template, at compile time.
+void test_the_english_only_build_fills_a_template_at_compile_time() {
+    static constexpr char tpl[] = "<html lang=\"%PgLang%\">%NAME%<p style=\"width:100%\"><button>%PgSave%</button>";
+    constexpr auto filled = i18n::detail::fillEnglish<i18n::detail::filledSize(tpl)>(tpl);
+    TEST_ASSERT_EQUAL_STRING("<html lang=\"en\">%NAME%<p style=\"width:100%\"><button>Save</button>", filled.data());
+    TEST_ASSERT_EQUAL(sizeof "<html lang=\"en\">%NAME%<p style=\"width:100%\"><button>Save</button>", filled.size());
+}
+
+// A firmware sent from the page has no version yet: its lines are whole sentences in each language.
+void test_a_firmware_sent_from_the_page_reads_whole_in_each_language() {
+    TEST_ASSERT_EQUAL_STRING("Receiving the firmware you sent... 42 %", i18n::fmt(i18n::S::FwReceiving, 42).c_str());
+    i18n::setLang(Lang::Fr);
+    TEST_ASSERT_EQUAL_STRING("Réception du logiciel envoyé… 42\u00a0%", i18n::fmt(i18n::S::FwReceiving, 42).c_str());
+    TEST_ASSERT_EQUAL_STRING("Installation du logiciel envoyé\nNe débranchez pas le panneau", tr(i18n::S::OtaUpdatingSent));
+}
+
+// Day and month names are lines of one string, picked by number.
+void test_a_list_string_gives_its_lines_by_number() {
+    TEST_ASSERT_EQUAL_STRING("Saturday", i18n::item(i18n::S::DayNames, 6).c_str());
+    TEST_ASSERT_EQUAL_STRING("January", i18n::item(i18n::S::MonthNames, 0).c_str());
+    TEST_ASSERT_EQUAL_STRING("", i18n::item(i18n::S::MonthNames, 12).c_str());
+    i18n::setLang(Lang::Fr);
+    TEST_ASSERT_EQUAL_STRING("samedi", i18n::item(i18n::S::DayNamesInLine, 6).c_str());
+    TEST_ASSERT_EQUAL_STRING("décembre", i18n::item(i18n::S::MonthNames, 11).c_str());
+    TEST_ASSERT_EQUAL_STRING("déc.", i18n::item(i18n::S::MonthShort, 11).c_str());
+    for (i18n::S list : {i18n::S::DayNames, i18n::S::DayNamesInLine})
+        TEST_ASSERT_EQUAL_INT(7, lines(i18n::raw((int)list, Lang::Fr)));
+    for (i18n::S list : {i18n::S::MonthNames, i18n::S::MonthShort})
+        TEST_ASSERT_EQUAL_INT(12, lines(i18n::raw((int)list, Lang::Fr)));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_every_string_has_french_with_the_same_arguments_and_items);
     RUN_TEST(test_every_time_zone_has_a_name);
     RUN_TEST(test_the_chosen_language_fills_screens);
+    RUN_TEST(test_a_page_template_is_filled_in_the_chosen_language);
+    RUN_TEST(test_the_english_only_build_fills_a_template_at_compile_time);
+    RUN_TEST(test_a_firmware_sent_from_the_page_reads_whole_in_each_language);
+    RUN_TEST(test_a_list_string_gives_its_lines_by_number);
     return UNITY_END();
 }

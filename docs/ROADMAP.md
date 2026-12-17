@@ -827,6 +827,25 @@ screen that never slept on a menu. Audited from the code; what the audit proved,
   +2.5 KB on each P4.
 - Flash: CrowPanel 1,850,768 B, 180,848 B left in its slot; about +4.3 KB on each P4.
 
+## French interface (2026-12-16, branch `ui-french`)
+
+Every screen, the setup portal and the panel's page in English or French: Settings → *Language*
+(the panel restarts), console `lang en|fr`. Taken from batch 4 of PR #2, which was set aside in
+December, and redone on today's screens: one table of 450 strings (`src/app/i18n_strings.inc`),
+French typography checked by a host test. Logs and the console stay English; names the music server
+gives (*Play Now*, *Albums*) stay as it gives them. The CrowPanel builds without French
+(`-DI18N_NO_FR`): its flash decides what the firmware can still grow, and the table folds away
+there.
+- [x] Host tests (`test/test_i18n`): both columns complete, same printf arguments, same line count,
+      French spacing and apostrophes; the page templates filled at compile and run time.
+- [x] Simulator: every screen in French at 1024 x 600, read through; days on the wake page and
+      the timer's *Aucune* shortened or reworded to fit.
+- [x] Flash against v0.1.42: CrowPanel **+1,296 B** (1,904,016 → 1,905,312 B, English only,
+      126,304 B left in its slot); a first build was +5,312 B because a few calls picked their
+      string at run time, which links the whole table. Waveshare +27,424 B (3,496,672 B), VIEWE
+      +27,600 B (2,274,288 B): the French column, the run-time page fill and the language row.
+- [ ] Waveshare and VIEWE on a real panel: the checklist in `docs/HARDWARE_TEST.md`.
+
 ## Other boards (not started)
 
 - **Guition JC1060P470C** (ESP32-P4, JD9165, 16 MB flash) — asked by a user 2026-11-11; about half a day
@@ -836,10 +855,10 @@ screen that never slept on a menu. Audited from the code; what the audit proved,
 
 ## To discuss (estimated 2026-11-07, not started)
 
-- **Multi-language UI** — ~120 strings, 3–6 KB of flash per language, about a day for English +
-  French (UI + setup portal), then mostly translation. Latin Extended-A already covers FR, DE, ES,
-  IT, PT, NL, PL, CS, SV… Greek / Cyrillic: +30–50 KB (two font weights), which would also make
-  lyrics in those scripts readable (boxes today). CJK: too big for flash, needs the microSD.
+- **More languages** — French is done (see above). Another Latin language (DE, ES, IT, PT, NL, PL,
+  CS, SV…) is one more column of 450 strings and ~25 KB on a P4 board; Latin Extended-A already
+  covers them. Greek / Cyrillic: +30–50 KB (two font weights), which would also make lyrics in those
+  scripts readable (boxes today). CJK: too big for flash, needs the microSD.
 - Smaller ideas: a quick small cover before the big one, a French user guide / site, release builds in CI.
 
 ## Phase 3 — polish

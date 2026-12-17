@@ -229,6 +229,8 @@ X(MonthNames, "January\nFebruary\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptemb
   "janvier\nfévrier\nmars\navril\nmai\njuin\njuillet\naoût\nseptembre\noctobre\nnovembre\ndécembre")
 X(MonthShort, "Jan\nFeb\nMar\nApr\nMay\nJun\nJul\nAug\nSep\nOct\nNov\nDec",
   "janv.\nfévr.\nmars\navr.\nmai\njuin\njuil.\naoût\nsept.\noct.\nnov.\ndéc.")
+// The first day of a month in a date ("1er novembre").
+X(DayOne, "1", "1er")
 
 // Sleep timer page
 X(SlpOffBig, "Off", "Arrêt")
@@ -272,12 +274,16 @@ X(WakeMusicEmpty, "Empty: what the zone had", "Vide : ce que la zone jouait")
 X(NotFoundSuffix, " (not found)", " (introuvable)")
 X(NoZone, "No zone", "Aucune zone")
 X(WakeOnce, "Once", "Une fois")
-X(WakeDaily, "Every day", "Tous les jours")
-X(WakeWeekdays, "Weekdays", "En semaine")
-X(WakeWeekends, "Weekends", "Le week-end")
+X(WakeDaily, "Every day", "Quotidien")
+X(WakeWeekdays, "Weekdays", "Semaine")
+X(WakeWeekends, "Weekends", "Week-end")
 X(GoodMorning, "Good morning", "Bonjour")
 X(WakePlaying, "The wake-up is playing, the volume rising.", "Le réveil joue, le volume monte.")
 X(LetItPlay, "Let it play", "Laisser jouer")
+// A firmware sent from the page has no version yet: whole sentences, not a frame around a name.
+X(OtaUpdatingSent, "Installing the firmware you sent\nDo not unplug the panel",
+  "Installation du logiciel envoyé\nNe débranchez pas le panneau")
+X(FwReceiving, "Receiving the firmware you sent... %d %%", "Réception du logiciel envoyé… %d %%")
 
 // Library and queue (what the music server calls its own items and actions stays as it says)
 X(Loading, "Loading...", "Chargement…")
@@ -342,6 +348,7 @@ X(WxNoPlace, "No place called \"%s\". Try the town on its own, as in Montreal.",
 X(CmdFailed, "%s failed: %s", "%s : échec (%s)")
 X(CmdControl, "Control %s", "Commande %s")
 X(CmdSeek, "Seek", "Déplacement dans le morceau")
+X(CmdVolume, "Volume", "Volume")
 X(CmdVolumeOf, "Volume %s", "Volume de %s")
 X(CmdMuteOf, "Mute %s", "Couper le son de %s")
 X(CmdUnmuteOf, "Unmute %s", "Remettre le son de %s")
@@ -488,3 +495,187 @@ X(LibNoActionOffered, "Roon offers no action for \"%s\"", "Roon ne propose aucun
 X(QueueLoadFailed, "Could not load the queue: %s", "Impossible de charger la file d’attente : %s")
 X(QueuePlaying, "Playing %s", "Lecture de %s")
 X(QueuePlayFailed, "Could not play from here: %s", "Impossible de lire à partir d’ici : %s")
+
+// Web pages: what the code builds (src/net/web_update.cpp, portal.cpp)
+X(WebTrusted, "This browser is remembered, so no code is needed.",
+  "Ce navigateur est mémorisé, aucun code n’est demandé.")
+X(WebCodeLabel, "Code shown on this panel's screen", "Code affiché sur l’écran de ce panneau")
+X(WebCodePlaceholder, "6 digits", "6 chiffres")
+X(WebForgetBrowser, "Forget this browser", "Oublier ce navigateur")
+X(WebHeosOption, "The hi-fi itself (a HEOS player: Denon, Marantz)", "La chaîne elle-même (un lecteur HEOS : Denon, Marantz)")
+X(WebSrcAuto, "Whatever the panel finds on the network", "Ce que le panneau trouve sur le réseau")
+X(WebSrcCompanion, "The TextFromTrack companion", "Le compagnon TextFromTrack")
+X(WebSrcDirect, "The music server, directly", "Le serveur de musique, en direct")
+X(WebSourceLabel, "Where the music information comes from", "D’où viennent les informations sur la musique")
+X(WebLnCompanionMode, "In companion mode the companion supplies the lyrics; this setting is used in direct mode.",
+  "En mode compagnon, c’est le compagnon qui fournit les paroles ; ce réglage sert en mode direct.")
+X(WebLnOff, "Lyrics are turned off.", "Les paroles sont désactivées.")
+X(WebLnAsking, "Asking the companion%s (%s)", "Le panneau interroge le compagnon%s (%s)")
+X(WebLnOnHost, " on %s", " sur %s")
+X(WebLnWithFallback, ", with %s as the fallback", ", avec %s en secours")
+X(WebLnOld, ". It is older than 0.7.1, so it answers without your files, corrections or timing offset.",
+  ". Il est antérieur à 0.7.1 : il répond sans vos fichiers, vos corrections ni votre décalage.")
+X(WebLnNoCompanionFallback,
+  "No companion found on your network &mdash; asking %s. A companion that starts here is used first, from the next song.",
+  "Aucun compagnon trouvé sur votre réseau &mdash; le panneau interroge %s. Un compagnon qui démarre ici passe "
+  "en premier, dès le morceau suivant.")
+X(WebLnNone,
+  "No companion is announcing itself on your network and no fallback server is set, so this panel has no lyrics "
+  "to show. Run the TextFromTrack companion on a computer here, or type the address of an LRCLIB-compatible "
+  "server above. The panel looks again every minute.",
+  "Aucun compagnon ne s’annonce sur votre réseau et aucun serveur de secours n’est défini : ce panneau n’a "
+  "donc pas de paroles à afficher. Lancez le compagnon TextFromTrack sur un ordinateur de la maison, ou "
+  "saisissez plus haut l’adresse d’un serveur compatible LRCLIB. Le panneau regarde de nouveau chaque minute.")
+X(WebLnLooks, "This panel looks for a companion on your network when a track starts.",
+  "Ce panneau cherche un compagnon sur votre réseau au début de chaque morceau.")
+X(WebLnLooksFallback, "This panel looks for a companion on your network when a track starts, and asks %s when there is none.",
+  "Ce panneau cherche un compagnon sur votre réseau au début de chaque morceau, et interroge %s quand il "
+  "n’y en a pas.")
+X(WebShowing, "Showing %s", "Affiché : %s")
+X(WebWakeRadio,
+  "Wake-up radio <small>(an internet radio address, played on a HEOS player at the wake-up, or when your music "
+  "server's zone stays silent; empty = none)</small>",
+  "Radio du réveil <small>(adresse d’une radio internet, jouée sur un lecteur HEOS au réveil, ou quand la "
+  "zone de votre serveur de musique reste muette ; vide = aucune)</small>")
+X(WebHifiIntro,
+  "Hi-fi power: the player that switches each zone's system (and the amplifier wired to it) on and off - with "
+  "the sleep timer, the wake-up and the power button in the zone list.",
+  "Alimentation de la chaîne : le lecteur qui allume et éteint le système de chaque zone (et l’ampli qui "
+  "y est relié) - avec la minuterie, le réveil et le bouton marche/arrêt de la liste des zones.")
+X(WebHifiAuto, "Automatic: %s", "Automatique : %s")
+X(WebNoneLower, "none", "aucun")
+X(WebNone, "None", "Aucun")
+X(WebWrongCode,
+  "That code is wrong or has expired. Nothing was saved. The panel's screen shows a new code; what you typed "
+  "is still here.",
+  "Ce code est faux ou a expiré. Rien n’a été enregistré. L’écran du panneau affiche un nouveau code ; ce "
+  "que vous avez saisi est toujours là.")
+X(WebBadCompanion, "Nothing was saved. The companion address starts with http://",
+  "Rien n’a été enregistré. L’adresse du compagnon commence par http://")
+X(WebBadLyrics, "Nothing was saved. The lyrics server starts with http:// or https://, or is the word none.",
+  "Rien n’a été enregistré. Le serveur de paroles commence par http:// ou https://, ou est le mot none.")
+X(WebBadNews, "Nothing was saved. The news feed starts with http:// or https://",
+  "Rien n’a été enregistré. Le flux d’actualités commence par http:// ou https://")
+X(WebBadRadio, "Nothing was saved. The wake-up radio starts with http:// or https://",
+  "Rien n’a été enregistré. La radio du réveil commence par http:// ou https://")
+X(WebChSource, "music source", "source de la musique")
+X(WebChCompanion, "companion address", "adresse du compagnon")
+X(WebChToken, "companion token", "jeton du compagnon")
+X(WebChLyrics, "lyrics", "paroles")
+X(WebChLyricsToken, "lyrics token", "jeton des paroles")
+X(WebChWeather, "weather town", "ville de la météo")
+X(WebChNews, "news feed", "flux d’actualités")
+X(WebChRadio, "wake-up radio", "radio du réveil")
+X(WebChHifi, "hi-fi", "chaîne")
+X(WebSaved, "Saved", "Enregistré")
+X(WebRestartsSource, "The panel restarts to use its new source.", "Le panneau redémarre pour utiliser sa nouvelle source.")
+X(WebSavedList, "Saved: %s.", "Enregistré : %s.")
+X(WebNothingToChange, "Nothing to change; all the fields already said that.",
+  "Rien à changer ; tous les champs disaient déjà cela.")
+X(WebNotForgotten, "Nothing was forgotten: this browser was not remembered.",
+  "Rien n’a été oublié : ce navigateur n’était pas mémorisé.")
+X(WebForgotten, "Forgotten. The next change asks for the code on the panel's screen.",
+  "Oublié. La prochaine modification demandera le code affiché sur l’écran du panneau.")
+X(WebUpWrongCode, "Wrong or expired code: open this page again to get a new one on the panel.",
+  "Code faux ou expiré : rouvrez cette page pour en obtenir un nouveau sur le panneau.")
+X(WebUpNoMemory, "Not enough memory to receive the firmware.", "Pas assez de mémoire pour recevoir le logiciel.")
+X(WebUpCannotStart, "Cannot start the update: %s", "Impossible de lancer la mise à jour : %s")
+X(WebUpTooLarge, "File too large for a firmware slot.", "Fichier trop gros pour un emplacement de logiciel.")
+X(WebUpWriteFailed, "Write failed: %s", "L’écriture a échoué : %s")
+X(WebUpShaMismatch, "Checksum does not match: nothing installed. The panel received sha256 %s, you asked for %s.",
+  "La somme de contrôle ne correspond pas : rien n’a été installé. Le panneau a reçu le sha256 %s, vous "
+  "avez demandé %s.")
+X(WebUpShaScreen, "That file is not the one you asked for: nothing installed.",
+  "Ce fichier n’est pas celui demandé : rien n’a été installé.")
+X(WebUpInvalid, "Not a valid firmware image: %s", "Ce n’est pas une image de logiciel valide : %s")
+X(WebUpInterrupted, "Upload interrupted, nothing installed.", "Envoi interrompu, rien n’a été installé.")
+X(WebUpInstalled,
+  "Installed (sha256 %s). The panel restarts now; it goes back to the previous version by itself if this one "
+  "does not start properly.",
+  "Installé (sha256 %s). Le panneau redémarre maintenant ; il revient tout seul à la version précédente si "
+  "celle-ci ne démarre pas correctement.")
+X(WebUpNone, "No firmware received.", "Aucun logiciel reçu.")
+
+// Setup portal (the panel's own Wi-Fi, before it has a network)
+X(PtTitle, "TFT Panel setup", "Installation de TFT Panel")
+X(PtLooking, "Looking for networks&hellip; <a href=/>refresh</a>", "Recherche des réseaux&hellip; <a href=/>actualiser</a>")
+X(PtTap, "Tap your network <small>(2.4 GHz only)</small>", "Touchez votre réseau <small>(2,4 GHz seulement)</small>")
+X(PtNotListed, "Not in the list? Type its name below, or <a href=/>refresh</a>.",
+  "Absent de la liste ? Saisissez son nom ci-dessous, ou <a href=/>actualisez</a>.")
+X(PtNetwork, "Wi-Fi network", "Réseau Wi-Fi")
+X(PtPassword, "Wi-Fi password", "Mot de passe Wi-Fi")
+X(PtUnchanged, "unchanged if left empty", "inchangé si laissé vide")
+X(PtSetUnchanged, "set — unchanged if left empty", "défini — inchangé si laissé vide")
+X(PtCompanion, "Companion address <small>(optional, found automatically on the LAN)</small>",
+  "Adresse du compagnon <small>(facultatif, trouvé tout seul sur le réseau local)</small>")
+X(PtToken, "Companion access token <small>(only if the companion has ACCESS_TOKEN)</small>",
+  "Jeton d’accès du compagnon <small>(seulement si le compagnon a un ACCESS_TOKEN)</small>")
+X(PtLyrics,
+  "Fallback lyrics server <small>(direct only; a companion found on the network always comes first; this is "
+  "asked when there is none. <code>none</code> = no lyrics)</small>",
+  "Serveur de paroles de secours <small>(direct seulement ; un compagnon trouvé sur le réseau passe toujours "
+  "en premier ; celui-ci sert quand il n’y en a pas. <code>none</code> = pas de paroles)</small>")
+X(PtLyricsToken, "Lyrics server token <small>(only if it asks for one)</small>",
+  "Jeton du serveur de paroles <small>(seulement s’il en demande un)</small>")
+X(PtSave, "Save and restart", "Enregistrer et redémarrer")
+X(PtBadName, "The network name must be 1 to 32 characters.", "Le nom du réseau fait de 1 à 32 caractères.")
+X(PtBadPass, "A WPA password is 8 to 63 characters (leave it empty for an open network).",
+  "Un mot de passe WPA fait de 8 à 63 caractères (laissez-le vide pour un réseau ouvert).")
+X(PtBadCompanion, "The companion address starts with http:// (for example http://192.168.1.20:3888).",
+  "L’adresse du compagnon commence par http:// (par exemple http://192.168.1.20:3888).")
+X(PtBadLyrics, "The lyrics server starts with http:// or https://, or is the word none.",
+  "Le serveur de paroles commence par http:// ou https://, ou est le mot none.")
+X(PtSaved, "The panel restarts and joins <b>%s</b>. Reconnect this phone to your usual Wi-Fi.",
+  "Le panneau redémarre et rejoint <b>%s</b>. Reconnectez ce téléphone à votre Wi-Fi habituel.")
+
+// Web pages: template text (`%Id%` in SETTINGS_PAGE and PAGE). HTML is allowed. PgUpPick to
+// PgUpNotSha sit inside JavaScript quotes: no ASCII ' there.
+P(PgLang, "en", "fr")
+P(PgCompanionAddr, "Companion address <small>(empty = found on the network)</small>",
+  "Adresse du compagnon <small>(vide = trouvé sur le réseau)</small>")
+P(PgCompanionToken, "Companion access token <small>(only if it has one; empty leaves it unchanged)</small>",
+  "Jeton d’accès du compagnon <small>(seulement s’il en a un ; vide = inchangé)</small>")
+P(PgLyricsServer,
+  "Fallback lyrics server <small>(a companion found on the network always comes first; this LRCLIB-compatible "
+  "address is asked when there is none. <code>none</code> = no lyrics)</small>",
+  "Serveur de paroles de secours <small>(un compagnon trouvé sur le réseau passe toujours en premier ; cette "
+  "adresse compatible LRCLIB sert quand il n’y en a pas. <code>none</code> = pas de paroles)</small>")
+P(PgLyricsToken, "Lyrics server token <small>(only if it asks for one)</small>",
+  "Jeton du serveur de paroles <small>(seulement s’il en demande un)</small>")
+P(PgWeather,
+  "Weather town <small>(add a region or country if the name is shared: <code>Montreal, Canada</code>, "
+  "<code>Paris, Texas</code>, <code>Lyon, France</code>)</small>",
+  "Ville pour la météo <small>(ajoutez une région ou un pays si le nom est partagé : <code>Montreal, Canada</code>, "
+  "<code>Paris, Texas</code>, <code>Lyon, France</code>)</small>")
+P(PgNews, "News feed <small>(RSS or Atom, slid under the clock; empty = none)</small>",
+  "Flux d’actualités <small>(RSS ou Atom, qui défile sous l’horloge ; vide = aucun)</small>")
+P(PgSave, "Save", "Enregistrer")
+P(PgFooter, "Firmware update: <a href=/update>/update</a> &middot; open source (MIT):",
+  "Mise à jour du logiciel : <a href=/update>/update</a> &middot; code ouvert (MIT) :")
+P(PgUpTitle, "%NAME% update", "Mise à jour de %NAME%")
+P(PgUpHeading, "Update %NAME%", "Mettre à jour %NAME%")
+P(PgUpRunning,
+  "Running <b>%VERSION%</b>. Choose a firmware file (<code>tft-panel-vX.Y.Z.bin</code>) and type the code shown on "
+  "the panel's screen.",
+  "Version en cours : <b>%VERSION%</b>. Choisissez un fichier de logiciel (<code>tft-panel-vX.Y.Z.bin</code>) et "
+  "saisissez le code affiché sur l’écran du panneau.")
+P(PgUpCode, "6-digit code", "Code à 6 chiffres")
+P(PgUpSha, "sha256 from the release (optional)", "sha256 de la version (facultatif)")
+P(PgUpShaNote,
+  "Paste the line from <code>%ASSET%-vX.Y.Z.sha256</code> and the panel refuses the file if it does not match. "
+  "The panel checks the image itself either way, and goes back to this version if the new one does not start.",
+  "Collez la ligne de <code>%ASSET%-vX.Y.Z.sha256</code> et le panneau refuse le fichier s’il ne correspond pas. "
+  "Le panneau vérifie l’image dans tous les cas, et revient à cette version si la nouvelle ne démarre pas.")
+P(PgUpGo, "Upload and install", "Envoyer et installer")
+P(PgUpReleases, "The firmware files and their sha256 are on the releases page,",
+  "Les fichiers du logiciel et leur sha256 sont sur la page des versions,")
+P(PgUpAsset,
+  "This panel takes <code>%ASSET%-vX.Y.Z.bin</code> &mdash; the name matters: two different screens can share "
+  "the same chip.",
+  "Ce panneau prend <code>%ASSET%-vX.Y.Z.bin</code> &mdash; le nom compte : deux écrans différents peuvent "
+  "avoir la même puce.")
+P(PgUpPick, "Pick a file and type the code.", "Choisissez un fichier et saisissez le code.")
+P(PgUpUploading, "Uploading # %", "Envoi # %")
+P(PgUpLost, "Upload failed (connection lost).", "L’envoi a échoué (connexion perdue).")
+P(PgUpNotSha, "That does not look like a sha256: 64 hex characters.",
+  "Ce n’est pas un sha256 : 64 caractères hexadécimaux.")

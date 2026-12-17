@@ -495,7 +495,7 @@ void showcase(const std::shared_ptr<const Picture> &thumb, bool actions) {
     g_tab = Tab::Search;
     g_shownId = 0;
     g_sheetFor = "";
-    lv_label_set_text(g_zone, "Plays on: Living Room");
+    lv_label_set_text(g_zone, i18n::fmt(Str::PlaysOn, "Living Room").c_str());
     lv_obj_set_hidden(g_root, false);
     lv_obj_move_foreground(g_root);
     showKeyboard(false);

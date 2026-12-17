@@ -68,8 +68,7 @@ bool parse(const char *c, Lang &out) {
     return true;
 }
 
-String item(S id, int i) {
-    const char *s = tr(id);
+String detail::line(const char *s, int i) {
     for (; i > 0 && *s; s++)
         if (*s == '\n') i--;
     if (i > 0) return String();

@@ -70,8 +70,12 @@ inline __attribute__((always_inline)) String fmt(S id, A... args) {
     return detail::format(tr(id), args...);
 }
 
-// The i-th line of a list string (day and month names), "" past its end.
-String item(S id, int i);
+// The i-th line of a list string (day and month names), "" past its end. Inline for the same
+// reason as fmt: the list is picked by a constant id.
+namespace detail {
+String line(const char *list, int i);
+}
+inline __attribute__((always_inline)) String item(S id, int i) { return detail::line(tr(id), i); }
 
 // For the host test: the raw table.
 const char *raw(int id, Lang l);
