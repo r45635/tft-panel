@@ -7,7 +7,11 @@ cover of `src/app/showcase.cpp`. No network, no copyrighted lyrics, so every pic
 ```bash
 sim/shoot.sh                                   # both sizes, five screens, into sim/out/
 sim/shoot.sh /tmp/shots lyrics,volume,zones    # another folder, other screens
+sim/shoot.sh /tmp/fr settings,wake fr          # in French (1024 x 600 only)
 ```
+
+The 800 x 480 build is the CrowPanel's, which has English only (`-DI18N_NO_FR`): `--lang fr` changes
+the 1024 x 600 pictures, and the program takes `--lang en|fr` directly too.
 
 A screen name is anything the console's `show` command takes: `lyrics`, `cover`, `clockview`,
 `controls`, `settings`, `colours`, `volume`, `volume-group`, `sleep`, `sleep-page`, `wake`, `wake-ring`, `offset`, `zones`, `zones-hifi`, `zones-actions`, `zones-confirm`, `clock`, `clock-controls`, `update`, `confirm`,

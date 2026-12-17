@@ -135,6 +135,7 @@ void check() {
                   newer ? "update available" : "up to date");
     update([&](Status &s) {
         s.latest = tag;
+        s.sent = false;
         s.state = newer ? State::Available : State::UpToDate;
     });
 }
@@ -403,7 +404,8 @@ void tick(bool wifiUp) {
 void uploadStarted() {
     update([](Status &s) {
         s.state = State::Downloading;
-        s.latest = "the firmware you sent";
+        s.latest = "the firmware you sent";   // the console's words; the screens say it whole
+        s.sent = true;
         s.percent = 0;
         s.error = "";
     });

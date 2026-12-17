@@ -7,6 +7,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../app/i18n.h"
+
 namespace settings {
 
 // Where the panel gets what it shows. The companion reads the lyrics in the listener's own
@@ -270,33 +272,29 @@ inline void describe(const Chooser &c, const Seen &seen, bool companionLyrics, c
     switch (c.active()) {
         case Active::Looking:
             if (seen.companion)
-                snprintf(out, size, "Found a TextFromTrack companion. Checking for a music server too...");
+                snprintf(out, size, "%s", tr(Str::AutoCheckingServer));
             else
-                snprintf(out, size, "Looking for your music server, or a TextFromTrack companion, on this Wi-Fi...");
+                snprintf(out, size, "%s", tr(Str::AutoLooking));
             break;
         case Active::Companion:
             if (c.awaitingApproval())
-                snprintf(out, size, "Playing through the TextFromTrack companion. To play straight from your "
-                                    "music server, enable \"%s\" in its Settings > Extensions.", panelName);
+                snprintf(out, size, tr(Str::AutoCompanionAwaiting), panelName);
             else
-                snprintf(out, size, "Found a TextFromTrack companion: music and lyrics come from it.");
+                snprintf(out, size, "%s", tr(Str::AutoCompanion));
             break;
         case Active::Direct:
             if (seen.waiting && !seen.approved)   // the server found, the panel not yet enabled in it
-                snprintf(out, size, "Found your music server. One step left: in its Settings > Extensions, "
-                                    "enable \"%s\".", panelName);
+                snprintf(out, size, tr(Str::AutoServerAwaiting), panelName);
             else if (companionLyrics)
-                snprintf(out, size, "Found your music server and a TextFromTrack companion: music from the "
-                                    "server, lyrics from the companion.");
+                snprintf(out, size, "%s", tr(Str::AutoServerAndCompanion));
             else
-                snprintf(out, size, "Found your music server: music comes from it directly.");
+                snprintf(out, size, "%s", tr(Str::AutoServer));
             break;
         case Active::Heos:
             if (seen.companion || seen.server)
-                snprintf(out, size, "Following another source on the hi-fi (Spotify, AirPlay...) while your "
-                                    "music server is quiet. Back to the server when it plays again.");
+                snprintf(out, size, "%s", tr(Str::AutoHeosWhileQuiet));
             else
-                snprintf(out, size, "Found a HEOS player (Denon, Marantz): following what the hi-fi plays.");
+                snprintf(out, size, "%s", tr(Str::AutoHeos));
             break;
     }
 }

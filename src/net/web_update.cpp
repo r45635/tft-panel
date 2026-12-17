@@ -1,4 +1,5 @@
 #include "web_update.h"
+#include "../app/i18n.h"
 
 #include "lyrics_source.h"
 #include <mbedtls/sha256.h>
@@ -32,10 +33,10 @@ WebServer *g_server = nullptr;
 volatile uint32_t g_code = 0;
 volatile bool g_shots = false;
 uint32_t g_codeAt = 0;
-bool g_uploadAllowed = false, g_uploadOk = false;
+bool g_uploadAllowed = false, g_uploadOk = false, g_uploadWrongCode = false;
 String g_uploadError;
 
-const char SETTINGS_PAGE[] PROGMEM = R"HTML(<!doctype html><html lang="en"><head><meta charset="utf-8">
+I18N_PAGE(SETTINGS_PAGE, R"HTML(<!doctype html><html lang="%PgLang%"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>%NAME%</title>
 <style>body{font:17px/1.5 system-ui,sans-serif;max-width:560px;margin:32px auto;padding:0 16px;background:#15161a;color:#f6f4ee}
 h1{margin-bottom:2px}.who{color:#8a8b87;font-size:14px;margin-top:0}
@@ -53,57 +54,52 @@ a{color:#6db56d}</style></head><body>
 %MSG%
 <form method=post action=/settings>
 %CODEROW%
-<label>Where the music information comes from
-<select name=source><option value=auto%ASEL%>Whatever the panel finds on the network</option>
-<option value=companion%CSEL%>The TextFromTrack companion</option>
-<option value=direct%DSEL%>The music server, directly</option>%HOPT%</select></label>%SNOTE%
-<label>Companion address <small>(empty = found on the network)</small>
+<label>%SRCLABEL%
+<select name=source><option value=auto%ASEL%>%SRCA%</option>
+<option value=companion%CSEL%>%SRCC%</option>
+<option value=direct%DSEL%>%SRCD%</option>%HOPT%</select></label>%SNOTE%
+<label>%PgCompanionAddr%
 <input name=companion placeholder="http://192.168.1.20:3888" value="%COMPANION%"></label>
-<label>Companion access token <small>(only if it has one; empty leaves it unchanged)</small>
+<label>%PgCompanionToken%
 <input name=token type=password autocomplete=off></label>
-<label>Fallback lyrics server <small>(a companion found on the network always comes first;
- this LRCLIB-compatible address is asked when there is none. <code>none</code> = no lyrics)</small>
+<label>%PgLyricsServer%
 <input name=lyrics placeholder="http://192.168.1.30:3300" value="%LYRICS%"></label>
-<label>Lyrics server token <small>(only if it asks for one)</small>
+<label>%PgLyricsToken%
 <input name=lyricstoken type=password autocomplete=off></label>%LNOTE%
-<label>Weather town <small>(add a region or country if the name is shared:
- <code>Montreal, Canada</code>, <code>Paris, Texas</code>, <code>Lyon, France</code>)</small>
+<label>%PgWeather%
 <input name=weather placeholder="Montreal" value="%WEATHER%"></label>%WNOTE%
-<label>News feed <small>(RSS or Atom, slid under the clock; empty = none)</small>
+<label>%PgNews%
 <input name=news placeholder="https://example.com/rss" value="%NEWS%"></label>%NNOTE%
-%WRADIO%%HIFI%%BMSG%<button>Save</button></form>
+%WRADIO%%HIFI%%BMSG%<button>%PgSave%</button></form>
 %FORGET%
-<p><small>Firmware update: <a href=/update>/update</a> &middot; open source (MIT):
+<p><small>%PgFooter%
 <a href="https://github.com/r45635/tft-panel">github.com/r45635/tft-panel</a></small></p>
-</body></html>)HTML";
+</body></html>)HTML");
 
-const char PAGE[] PROGMEM = R"HTML(<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>%NAME% update</title>
+I18N_PAGE(PAGE, R"HTML(<!doctype html><html lang="%PgLang%"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>%PgUpTitle%</title>
 <style>body{font:17px/1.5 system-ui,sans-serif;max-width:560px;margin:32px auto;padding:0 16px;background:#15161a;color:#f6f4ee}
 input,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #2f3037;background:#202127;color:#f6f4ee}
 button{background:#6db56d;color:#15161a;border:0;padding:10px 24px}#msg{margin-top:16px;color:#a9aaa6}
 a{color:#6db56d}h1{margin-bottom:2px}.who{color:#8a8b87;font-size:14px;margin-top:0}</style></head><body>
-<h1>Update %NAME%</h1><p class=who>%WHO%</p><p>Running <b>%VERSION%</b>. Choose a firmware file (<code>tft-panel-vX.Y.Z.bin</code>)
-and type the code shown on the panel's screen.</p>
-<p><input id="code" inputmode="numeric" maxlength="6" placeholder="6-digit code" autocomplete="off"></p>
+<h1>%PgUpHeading%</h1><p class=who>%WHO%</p><p>%PgUpRunning%</p>
+<p><input id="code" inputmode="numeric" maxlength="6" placeholder="%PgUpCode%" autocomplete="off"></p>
 <p><input id="file" type="file" accept=".bin"></p>
-<p><input id="sha" maxlength="64" autocomplete="off" placeholder="sha256 from the release (optional)" style="width:100%;max-width:34em">
-<br><small>Paste the line from <code>%ASSET%-vX.Y.Z.sha256</code> and the panel refuses the file if it does not match.
-The panel checks the image itself either way, and goes back to this version if the new one does not start.</small></p>
-<p><button id="go">Upload and install</button></p><div id="msg"></div>
-<p><small>The firmware files and their sha256 are on the releases page,
+<p><input id="sha" maxlength="64" autocomplete="off" placeholder="%PgUpSha%" style="width:100%;max-width:34em">
+<br><small>%PgUpShaNote%</small></p>
+<p><button id="go">%PgUpGo%</button></p><div id="msg"></div>
+<p><small>%PgUpReleases%
 <a href="https://github.com/r45635/tft-panel/releases">github.com/r45635/tft-panel/releases</a>.
-This panel takes <code>%ASSET%-vX.Y.Z.bin</code> &mdash; the name matters: two different screens
-can share the same chip.</small></p>
+%PgUpAsset%</small></p>
 <script>
-go.onclick=()=>{const f=file.files[0];if(!f||code.value.length!=6){msg.textContent='Pick a file and type the code.';return}
+go.onclick=()=>{const f=file.files[0];if(!f||code.value.length!=6){msg.textContent='%PgUpPick%';return}
 const fd=new FormData();fd.append('firmware',f);const x=new XMLHttpRequest();
-x.upload.onprogress=e=>{msg.textContent='Uploading '+Math.round(100*e.loaded/e.total)+' %'};
-x.onload=()=>{msg.textContent=x.responseText};x.onerror=()=>{msg.textContent='Upload failed (connection lost).'};
+x.upload.onprogress=e=>{msg.textContent='%PgUpUploading%'.replace('#',Math.round(100*e.loaded/e.total))};
+x.onload=()=>{msg.textContent=x.responseText};x.onerror=()=>{msg.textContent='%PgUpLost%'};
 const s=(sha.value.trim().split(/\s+/)[0]||'').toLowerCase();
-if(s&&!/^[0-9a-f]{64}$/.test(s)){msg.textContent='That does not look like a sha256: 64 hex characters.';return}
+if(s&&!/^[0-9a-f]{64}$/.test(s)){msg.textContent='%PgUpNotSha%';return}
 x.open('POST','/update?code='+encodeURIComponent(code.value)+(s?'&sha='+s:''));x.send(fd);go.disabled=true}
-</script></body></html>)HTML";
+</script></body></html>)HTML");
 
 // The code lives on the panel's screen; it is also printed here, because a USB cable already
 // gives this console `token` and `erase-all` — and it is how you read the code screen-off.
@@ -204,6 +200,7 @@ void handleUpload() {
     if (up.status == UPLOAD_FILE_START) {
         g_uploadOk = false;
         g_uploadError = "";
+        g_uploadWrongCode = false;
         dropImage();
         g_uploadAllowed = codeValid(g_server->arg("code"));
         if (!g_uploadAllowed) {
@@ -212,7 +209,8 @@ void handleUpload() {
             // the same six digits for the whole five minutes. The message already says to reopen
             // the page, which is what now gets a fresh code.
             g_code = 0;
-            g_uploadError = "Wrong or expired code: open this page again to get a new one on the panel.";
+            g_uploadError = tr(Str::WebUpWrongCode);
+            g_uploadWrongCode = true;
             return;
         }
         Serial.printf("[web] firmware upload started: %s\n", up.filename.c_str());
@@ -231,9 +229,9 @@ void handleUpload() {
             const esp_partition_t *slot = esp_ota_get_next_update_partition(nullptr);
             g_imageCap = slot ? slot->size : 0;
             g_image = g_imageCap ? (uint8_t *)heap_caps_malloc(g_imageCap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) : nullptr;
-            if (!g_image) refuse("Not enough memory to receive the firmware.");
+            if (!g_image) refuse(tr(Str::WebUpNoMemory));
         } else if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) {
-            refuse(String("Cannot start the update: ") + Update.errorString());
+            refuse(i18n::fmt(Str::WebUpCannotStart, Update.errorString()));
         }
     } else if (up.status == UPLOAD_FILE_WRITE && g_uploadAllowed) {
         if (g_upShaOn) {
@@ -243,14 +241,14 @@ void handleUpload() {
         }
         if (g_image) {
             if (g_imageLen + up.currentSize > g_imageCap) {
-                refuse("File too large for a firmware slot.");
+                refuse(tr(Str::WebUpTooLarge));
                 dropImage();
             } else {
                 memcpy(g_image + g_imageLen, up.buf, up.currentSize);
                 g_imageLen += up.currentSize;
             }
         } else if (Update.write(up.buf, up.currentSize) != up.currentSize) {
-            refuse(String("Write failed: ") + Update.errorString());
+            refuse(i18n::fmt(Str::WebUpWriteFailed, Update.errorString()));
             Update.abort();
         }
     } else if (up.status == UPLOAD_FILE_END && g_uploadAllowed) {
@@ -259,9 +257,7 @@ void handleUpload() {
         if (g_upWant.length() && g_upWant != g_upGot) {
             // Refused before a single byte is committed: a digest that does not match is either
             // the wrong file or a damaged transfer, and neither should reach the flash.
-            refuse("Checksum does not match: nothing installed. The panel received sha256 " +
-                       g_upGot + ", you asked for " + g_upWant + ".",
-                   "That file is not the one you asked for: nothing installed.");
+            refuse(i18n::fmt(Str::WebUpShaMismatch, g_upGot.c_str(), g_upWant.c_str()), tr(Str::WebUpShaScreen));
             if (g_image) dropImage();
             else Update.abort();
             return;
@@ -270,33 +266,31 @@ void handleUpload() {
         if (g_image) {
             String err;
             if (ota::writeImage(g_image, g_imageLen, err, ota::uploadWriting)) g_uploadOk = true;
-            else refuse("Not a valid firmware image: " + err);
+            else refuse(i18n::fmt(Str::WebUpInvalid, err.c_str()));
             dropImage();
         } else if (Update.end(true)) {
             g_uploadOk = true;
         } else {
-            refuse(String("Not a valid firmware image: ") + Update.errorString());
+            refuse(i18n::fmt(Str::WebUpInvalid, Update.errorString()));
         }
     } else if (up.status == UPLOAD_FILE_ABORTED && g_uploadAllowed) {
         shaFinish();
         if (g_image) dropImage();
         else Update.abort();
-        refuse("Upload interrupted, nothing installed.");
+        refuse(tr(Str::WebUpInterrupted));
     }
 }
 
 void handleUploadDone() {
     if (g_uploadOk) {
         g_code = 0;
-        g_server->send(200, "text/plain",
-                       "Installed (sha256 " + g_upGot + "). The panel restarts now; it goes back "
-                       "to the previous version by itself if this one does not start properly.");
+        g_server->send(200, "text/plain; charset=utf-8", i18n::fmt(Str::WebUpInstalled, g_upGot.c_str()));
         Serial.println("[web] firmware uploaded and verified, restarting");
         delay(1000);
         board::restart();
     }
-    g_server->send(g_uploadError.startsWith("Wrong") ? 403 : 400, "text/plain",
-                   g_uploadError.length() ? g_uploadError : String("No firmware received."));
+    g_server->send(g_uploadWrongCode ? 403 : 400, "text/plain; charset=utf-8",
+                   g_uploadError.length() ? g_uploadError : String(tr(Str::WebUpNone)));
     Serial.printf("[web] upload refused: %s\n", g_uploadError.c_str());
 }
 
@@ -320,9 +314,7 @@ String esc(const String &in) {
 String hifiRows(const net::Snapshot &snap) {
     if (snap.hifi.empty() || !snap.zones || snap.zones->empty()) return String();
     std::vector<net::hifi::Link> links = net::hifi::parseLinks(settings::hifiLinks());
-    String out = "<p class=found style=\"margin-top:26px\">Hi-fi power: the player that switches each "
-                 "zone's system (and the amplifier wired to it) on and off - with the sleep timer, the "
-                 "wake-up and the power button in the zone list.</p>";
+    String out = String("<p class=found style=\"margin-top:26px\">") + tr(Str::WebHifiIntro) + "</p>";
     int n = 0;
     for (const net::ZoneInfo &z : *snap.zones) {
         if (z.outputIds.empty()) continue;
@@ -330,9 +322,10 @@ String hifiRows(const net::Snapshot &snap) {
         String guessed = net::hifi::guess(z.name, snap.hifi);
         String i = String(n++);
         out += "<label>" + esc(z.name) + "<select name=hifi" + i + ">";
-        out += "<option value=\"\"" + String(linked.length() ? "" : " selected") + ">Automatic: " +
-               (guessed.length() ? esc(guessed) : String("none")) + "</option>";
-        out += "<option value=\"-\"" + String(linked == net::hifi::NO_DEVICE ? " selected" : "") + ">None</option>";
+        out += "<option value=\"\"" + String(linked.length() ? "" : " selected") + ">" +
+               i18n::fmt(Str::WebHifiAuto, guessed.length() ? esc(guessed).c_str() : tr(Str::WebNoneLower)) + "</option>";
+        out += "<option value=\"-\"" + String(linked == net::hifi::NO_DEVICE ? " selected" : "") + ">" +
+               tr(Str::WebNone) + "</option>";
         for (const net::HifiDevice &d : snap.hifi)
             out += "<option value=\"" + esc(d.name) + "\"" + String(linked == d.name ? " selected" : "") + ">" +
                    esc(d.name) + "</option>";
@@ -355,6 +348,7 @@ void sendSettings(const String &message, bool error = false, bool keepTyped = fa
         return keepTyped ? g_server->arg(name) : stored;
     };
     String h = FPSTR(SETTINGS_PAGE);
+    i18n::fillPage(h);              // first: some of its words carry %NAME% and the like
     h.replace("%NAME%", esc(net::displayName()));
     // Escaped part by part: the separator is markup, not text.
     h.replace("%WHO%", esc(board::BOARD_NAME) + " &middot; " + esc(net::macAddress()) + " &middot; " +
@@ -366,13 +360,17 @@ void sendSettings(const String &message, bool error = false, bool keepTyped = fa
     // A refusal is repeated beside the button: the top of the form is scrolled away by then.
     h.replace("%BMSG%", error ? box : String());
     h.replace("%CODEROW%",
-              trusted ? String("<p class=found>This browser is remembered, so no code is needed.</p>")
-                      : String("<label>Code shown on this panel's screen<input name=code "
-                               "inputmode=numeric maxlength=6 required autocomplete=off "
-                               "placeholder=\"6 digits\"></label>"));
-    h.replace("%FORGET%", trusted ? String("<form class=forget method=post action=/forget>"
-                                           "<button>Forget this browser</button></form>")
+              trusted ? String("<p class=found>") + tr(Str::WebTrusted) + "</p>"
+                      : String("<label>") + tr(Str::WebCodeLabel) +
+                            "<input name=code inputmode=numeric maxlength=6 required autocomplete=off "
+                            "placeholder=\"" + tr(Str::WebCodePlaceholder) + "\"></label>");
+    h.replace("%FORGET%", trusted ? String("<form class=forget method=post action=/forget><button>") +
+                                        tr(Str::WebForgetBrowser) + "</button></form>"
                                   : String());
+    h.replace("%SRCLABEL%", tr(Str::WebSourceLabel));
+    h.replace("%SRCA%", tr(Str::WebSrcAuto));
+    h.replace("%SRCC%", tr(Str::WebSrcCompanion));
+    h.replace("%SRCD%", tr(Str::WebSrcDirect));
     settings::SourceKind shown = keepTyped ? sourcechoice::parse(g_server->arg("source").c_str()) : st.source;
     h.replace("%COMPANION%", esc(val("companion", st.companionUrl)));
     h.replace("%ASEL%", shown == settings::SourceKind::Auto ? " selected" : "");
@@ -380,7 +378,7 @@ void sendSettings(const String &message, bool error = false, bool keepTyped = fa
     h.replace("%DSEL%", shown == settings::SourceKind::Direct ? " selected" : "");
 #if defined(SOURCE_HEOS)
     h.replace("%HOPT%", String("<option value=heos") + (shown == settings::SourceKind::Heos ? " selected" : "") +
-                          ">The hi-fi itself (a HEOS player: Denon, Marantz)</option>");
+                          ">" + tr(Str::WebHeosOption) + "</option>");
 #else
     h.replace("%HOPT%", "");
 #endif
@@ -392,29 +390,24 @@ void sendSettings(const String &message, bool error = false, bool keepTyped = fa
     String lnote;
     const bool fallback = st.lyricsUrl.length() && st.lyricsUrl != "none";
     if (st.source == settings::SourceKind::Companion)
-        lnote = "<p class=found>In companion mode the companion supplies the lyrics; "
-                "this setting is used in direct mode.</p>";
-    else if (st.lyricsUrl == "none") lnote = "<p class=found>Lyrics are turned off.</p>";
+        lnote = String("<p class=found>") + tr(Str::WebLnCompanionMode) + "</p>";
+    else if (st.lyricsUrl == "none") lnote = String("<p class=found>") + tr(Str::WebLnOff) + "</p>";
     else {
         using State = net::lyricsrc::CompanionInfo::State;
         net::lyricsrc::CompanionInfo ci = net::lyricsrc::companionInfo();
         if (ci.state == State::Found) {
-            lnote = "<p class=found>Asking the companion" + String(ci.version.length() ? " v" + esc(ci.version) : "") +
-                    (ci.host.length() ? " on " + esc(ci.host) : "") + " (" + esc(ci.url) + ")" +
-                    (fallback ? ", with " + esc(st.lyricsUrl) + " as the fallback" : "") +
-                    (ci.api == "get" ? "." : ". It is older than 0.7.1, so it answers without your files, "
-                                             "corrections or timing offset.") + "</p>";
+            String who = (ci.version.length() ? " v" + esc(ci.version) : String()) +
+                         (ci.host.length() ? i18n::fmt(Str::WebLnOnHost, esc(ci.host).c_str()) : String());
+            lnote = "<p class=found>" + i18n::fmt(Str::WebLnAsking, who.c_str(), esc(ci.url).c_str()) +
+                    (fallback ? i18n::fmt(Str::WebLnWithFallback, esc(st.lyricsUrl).c_str()) : String()) +
+                    (ci.api == "get" ? String(".") : String(tr(Str::WebLnOld))) + "</p>";
         } else if (ci.state == State::NotFound && fallback) {
-            lnote = "<p class=found>No companion found on your network &mdash; asking " + esc(st.lyricsUrl) +
-                    ". A companion that starts here is used first, from the next song.</p>";
+            lnote = "<p class=found>" + i18n::fmt(Str::WebLnNoCompanionFallback, esc(st.lyricsUrl).c_str()) + "</p>";
         } else if (ci.state == State::NotFound) {
-            lnote = "<p class=warn>No companion is announcing itself on your network and no fallback "
-                    "server is set, so this panel has no lyrics to show. Run the TextFromTrack companion "
-                    "on a computer here, or type the address of an LRCLIB-compatible server above. The "
-                    "panel looks again every minute.</p>";
+            lnote = String("<p class=warn>") + tr(Str::WebLnNone) + "</p>";
         } else {
-            lnote = "<p class=found>This panel looks for a companion on your network when a track "
-                    "starts" + String(fallback ? ", and asks " + esc(st.lyricsUrl) + " when there is none." : ".") +
+            lnote = "<p class=found>" +
+                    (fallback ? i18n::fmt(Str::WebLnLooksFallback, esc(st.lyricsUrl).c_str()) : String(tr(Str::WebLnLooks))) +
                     "</p>";
         }
     }
@@ -423,18 +416,18 @@ void sendSettings(const String &message, bool error = false, bool keepTyped = fa
     net::weather::Now w = net::snapshot().weather;
     String note;
     if (w.problem.length()) note = "<p class=warn>" + esc(w.problem) + "</p>";
-    else if (w.located.length()) note = "<p class=found>Showing " + esc(w.located) + "</p>";
+    else if (w.located.length()) note = "<p class=found>" + i18n::fmt(Str::WebShowing, esc(w.located).c_str()) + "</p>";
     h.replace("%WNOTE%", note);
     h.replace("%NEWS%", esc(val("news", st.newsUrl)));
     String nnote;
     net::Snapshot snap = net::snapshot();   // a copy, like the weather note above
     if (snap.newsProblem.length()) nnote = "<p class=warn>" + esc(snap.newsProblem) + "</p>";
-    else if (snap.news.length()) nnote = "<p class=found>Showing " + esc(snap.news.substring(0, 60)) + "...</p>";
+    else if (snap.news.length())
+        nnote = "<p class=found>" + i18n::fmt(Str::WebShowing, (esc(snap.news.substring(0, 60)) + "&hellip;").c_str()) + "</p>";
     h.replace("%NNOTE%", nnote);
 #if defined(SOURCE_HEOS)
     // The wake-up's radio: played on a HEOS player, and the backup of a silent server zone.
-    h.replace("%WRADIO%", "<label>Wake-up radio <small>(an internet radio address, played on a HEOS "
-                          "player at the wake-up, or when your music server's zone stays silent; empty = none)</small>"
+    h.replace("%WRADIO%", String("<label>") + tr(Str::WebWakeRadio) +
                           "<input name=wakeradio placeholder=\"http://stream.example/radio.mp3\" value=\"" +
                               esc(val("wakeradio", st.wakeRadio)) + "\"></label>");
 #else
@@ -449,9 +442,7 @@ void handleSettingsSave() {
     bool trusted = trustedBrowser();
     if (!trusted) {
         if (!codeValid(g_server->arg("code"))) {
-            sendSettings("That code is wrong or has expired. Nothing was saved. The panel's screen "
-                         "shows a new code; what you typed is still here.",
-                         true, true);
+            sendSettings(tr(Str::WebWrongCode), true, true);
             return;
         }
         trustThisBrowser();         // typed once, not asked again on this browser
@@ -468,19 +459,19 @@ void handleSettingsSave() {
            weather = arg("weather", was.weatherPlace), news = arg("news", was.newsUrl),
            wakeRadio = arg("wakeradio", was.wakeRadio);
     if (companion.length() && !companion.startsWith("http://")) {
-        sendSettings("Nothing was saved. The companion address starts with http://", true, true);
+        sendSettings(tr(Str::WebBadCompanion), true, true);
         return;
     }
     if (lyrics.length() && lyrics != "none" && !lyrics.startsWith("http")) {
-        sendSettings("Nothing was saved. The lyrics server starts with http:// or https://, or is the word none.", true, true);
+        sendSettings(tr(Str::WebBadLyrics), true, true);
         return;
     }
     if (news.length() && !news.startsWith("http")) {
-        sendSettings("Nothing was saved. The news feed starts with http:// or https://", true, true);
+        sendSettings(tr(Str::WebBadNews), true, true);
         return;
     }
     if (wakeRadio.length() && !wakeRadio.startsWith("http")) {
-        sendSettings("Nothing was saved. The wake-up radio starts with http:// or https://", true, true);
+        sendSettings(tr(Str::WebBadRadio), true, true);
         return;
     }
     while (companion.endsWith("/")) companion.remove(companion.length() - 1);
@@ -494,14 +485,14 @@ void handleSettingsSave() {
         if (changed.length()) changed += ", ";
         changed += what;
     };
-    if (wanted != was.source) note("music source");
-    if (companion != was.companionUrl) note("companion address");
-    if (arg("token").length()) note("companion token");
-    if (lyrics != was.lyricsUrl) note("lyrics");
-    if (arg("lyricstoken").length()) note("lyrics token");
-    if (weather != was.weatherPlace) note("weather town");
-    if (news != was.newsUrl) note("news feed");
-    if (wakeRadio != was.wakeRadio) note("wake-up radio");
+    if (wanted != was.source) note(tr(Str::WebChSource));
+    if (companion != was.companionUrl) note(tr(Str::WebChCompanion));
+    if (arg("token").length()) note(tr(Str::WebChToken));
+    if (lyrics != was.lyricsUrl) note(tr(Str::WebChLyrics));
+    if (arg("lyricstoken").length()) note(tr(Str::WebChLyricsToken));
+    if (weather != was.weatherPlace) note(tr(Str::WebChWeather));
+    if (news != was.newsUrl) note(tr(Str::WebChNews));
+    if (wakeRadio != was.wakeRadio) note(tr(Str::WebChRadio));
     // Hi-fi links: one select per zone, sent only when the page listed players.
     if (g_server->hasArg("hifin")) {
         std::vector<net::hifi::Link> links = net::hifi::parseLinks(was.hifiLinks);
@@ -512,7 +503,7 @@ void handleSettingsSave() {
         }
         String text = net::hifi::formatLinks(links);
         if (text != was.hifiLinks) {
-            note("hi-fi");
+            note(tr(Str::WebChHifi));
             settings::setHifiLinks(text);
         }
     }
@@ -535,27 +526,26 @@ void handleSettingsSave() {
         g_server->send(200, "text/html; charset=utf-8",
                        String("<!doctype html><meta charset=utf-8><body style=\"font:17px system-ui;background:#15161a;"
                               "color:#f6f4ee;max-width:560px;margin:32px auto;padding:0 16px\">") +
-                           "<h1>Saved</h1><p>" + esc(changed) +
-                           ".</p><p>The panel restarts to use its new source.</p>");
+                           "<h1>" + tr(Str::WebSaved) + "</h1><p>" + esc(changed) + ".</p><p>" +
+                           tr(Str::WebRestartsSource) + "</p>");
         delay(300);
         board::restart();
         return;
     }
-    sendSettings(changed.length() ? "Saved: " + changed + "." : "Nothing to change; all the fields "
-                                                                 "already said that.");
+    sendSettings(changed.length() ? i18n::fmt(Str::WebSavedList, changed.c_str()) : String(tr(Str::WebNothingToChange)));
 }
 
 void handleForget() {
     g_trustedNow = false;
     if (!trustedBrowser() && !codeValid(g_server->arg("code"))) {
-        sendSettings("Nothing was forgotten: this browser was not remembered.", true, false);
+        sendSettings(tr(Str::WebNotForgotten), true, false);
         return;
     }
     settings::forgetWebTokens();    // every remembered browser, not only this one
     g_trustedNow = false;
     g_server->sendHeader("Set-Cookie", "tftpanel=; Max-Age=0; Path=/");
     Serial.println("[web] remembered browsers forgotten");
-    sendSettings("Forgotten. The next change asks for the code on the panel's screen.");
+    sendSettings(tr(Str::WebForgotten));
 }
 
 void start() {
@@ -568,13 +558,14 @@ void start() {
     g_server->on("/update", HTTP_GET, []() {
         newCode();                                 // shown on the panel, typed in the browser
         String page = FPSTR(PAGE);
+        i18n::fillPage(page);
         // The same name the panel now prints under its code, so the right six digits go to the
         // right page; the board and MAC say which image this one takes.
         page.replace("%NAME%", esc(net::displayName()));
         page.replace("%WHO%", esc(board::BOARD_NAME) + " &middot; " + esc(net::macAddress()));
         page.replace("%VERSION%", FW_VERSION);
         page.replace("%ASSET%", board::BOARD_ASSET);
-        g_server->send(200, "text/html", page);
+        g_server->send(200, "text/html; charset=utf-8", page);
     });
     g_server->on("/update", HTTP_POST, handleUploadDone, handleUpload);
     g_server->on("/screenshot", HTTP_GET, []() {

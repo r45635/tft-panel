@@ -23,6 +23,7 @@ struct Status {
     String latest;        // newest release tag seen ("v0.2.0")
     int percent = 0;      // while Downloading
     String error;         // when Failed
+    bool sent = false;    // the image came from the panel's web page: no version to name yet
 };
 
 void begin();              // at boot: arms the rollback deadline if this image is unverified

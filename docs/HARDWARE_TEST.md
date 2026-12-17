@@ -459,6 +459,32 @@ Again on the Waveshare, `auto`, v0.1.41, 2026-12-16: `transfer DNP-2000NE` then 
 R`, the pin following both ways (`the pin follows the music: now ...`), the track and its position
 kept.
 
+### French interface (2026-12-16)
+
+Waveshare and VIEWE. The CrowPanel's firmware is English only (`-DI18N_NO_FR`, flash). The
+simulator shows every screen in French at both sizes (`sim/shoot.sh` with `fr` as its third argument); what is left is the
+restart, NVS, the pages on a phone and the texts only real Wi-Fi, a real server and a real update
+produce. Nothing here plays sound.
+
+1. Flash this build over a panel in use. It comes back in English, as before.
+2. Settings → *Language* → *Français*. A box titled `Passer en français ?` with *Redémarrer* and
+   *Annuler*. *Annuler*: the list shows *English* again and nothing restarts.
+3. Again, *Redémarrer*. The panel comes back in French: settings rows, the clock's date
+   (`Mardi 16 décembre`, and `1er` on the first of a month), the weather words.
+4. `restart` on the console: still French (NVS). The console stays English, except the screen's
+   status line that `status` quotes (`En pause`).
+5. From a phone, the panel's page: in French. Save a field; the answer is in French. `/update`
+   from a browser: the upload messages and the progress are in French.
+6. `lang en`: `[cmd] language en, restarting`, and the panel back in English; then `lang fr`.
+7. With an update available: badge, confirm box and progress screen in French.
+8. `portal`: join the panel's network from a phone; the setup page is in French. Save the same
+   network to reconnect.
+9. CrowPanel: Settings has no *Language* row, and `lang fr` answers
+   `[cmd] this board's firmware is English only`.
+
+Report anything cut off, overlapping or left in English with a `screenshot` (`backdrop off`
+first). Error details from a server (lyrics, update, images) may stay English: note which.
+
 ### Flash headroom
 
 **LVGL cut to what the panel draws** — any board; the simulator already proved every screen

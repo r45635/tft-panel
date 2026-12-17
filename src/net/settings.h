@@ -52,6 +52,7 @@ struct Settings {
                                // player, and its backup when the music server's zone stays silent
     uint8_t warmth = board::DEFAULT_WARMTH;   // colour warmth 0..100 %, against a bluish panel white
     String tz;             // POSIX TZ string; empty = DEFAULT_TZ
+    uint8_t lang = 0;      // i18n::Lang: 0 = English, 1 = French (read once at boot)
 };
 
 // US Eastern by default; changed on the settings screen (console: tz <POSIX TZ>).
@@ -126,6 +127,8 @@ String wakeLevels();
 String sleepLevels();
 void setWarmth(uint8_t percent);
 uint8_t warmth();
+void setLang(uint8_t lang);   // takes effect at the next boot
+uint8_t lang();
 void setTz(const String &tz);
 String tz();                   // never empty: DEFAULT_TZ when unset
 void forgetWifi();

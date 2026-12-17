@@ -17,6 +17,7 @@
 #include "../board/board_pins.h"
 #include "../layout.h"
 #include "fonts.h"
+#include "i18n.h"
 #include "keyboard.h"
 #include "settings_screen.h"
 #include "library_screen.h"
@@ -434,7 +435,7 @@ void buildSetup() {
     lv_obj_set_scrollable(g_setup, false);
 
     lv_obj_t *h = label(g_setup, fonts::lyricsOther, COL_TEXT);
-    setText(h, "Set up TFT Panel");
+    setText(h, tr(Str::SetupTitle));
     lv_obj_set_pos(h, X(40), Y(24));
 
     auto qrBlock = [](int x, const char *step) {
@@ -452,8 +453,8 @@ void buildSetup() {
         lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
         return qr;
     };
-    g_qrWifi = qrBlock(80, "1. Scan to join the panel's Wi-Fi");
-    g_qrUrl = qrBlock(330, "2. Scan to open the setup page");
+    g_qrWifi = qrBlock(80, tr(Str::SetupStep1));
+    g_qrUrl = qrBlock(330, tr(Str::SetupStep2));
 
     g_setupText = label(g_setup, fonts::ui20, COL_TEXT);
     lv_obj_set_pos(g_setupText, X(580), Y(100));
@@ -461,7 +462,7 @@ void buildSetup() {
     lv_label_set_long_mode(g_setupText, LV_LABEL_LONG_MODE_WRAP);
 
     // Or without a phone: the networks on screen and a touch keyboard.
-    lv_obj_t *here = textButton(g_setup, "Set up on this screen", COL_PRIMARY, [](lv_event_t *) { wifiui::open(); });
+    lv_obj_t *here = textButton(g_setup, tr(Str::SetupHere), COL_PRIMARY, [](lv_event_t *) { wifiui::open(); });
     lv_obj_align(here, LV_ALIGN_BOTTOM_MID, 0, -Y(28));
     setHidden(g_setup, true);
 }
@@ -652,20 +653,22 @@ void askZone(int what) {
     const net::ZoneInfo *z = zoneById(g_actZone), *host = zoneById(g_actHost);
     if (!z) return;
     g_actWhat = what;
-    String music = host && host->title.length() ? String("\u201C") + host->title + "\u201D" : String("The music");
+    bool titled = host && host->title.length();
+    String music = titled ? i18n::fmt(Str::ZoneQuoted, host->title.c_str()) : String(tr(Str::ZoneTheMusic));
+    String here = host ? stationsOf(*host) : String(tr(Str::ZoneThisZone)), there = stationsOf(*z);
     String title, line, yes;
     if (what == 0) {
-        title = "Move the music to " + stationsOf(*z) + "?";
-        line = music + " goes on there at the same point, and is paused in " + (host ? stationsOf(*host) : String("this zone")) + ".";
-        yes = LV_SYMBOL_PLAY "  Move it";
+        title = i18n::fmt(Str::ZoneMoveTitle, there.c_str());
+        line = i18n::fmt(Str::ZoneMoveLine, music.c_str(), here.c_str());
+        yes = String(LV_SYMBOL_PLAY) + tr(Str::ZoneMoveYes);
     } else if (what == 1) {
-        title = "Play in " + stationsOf(*z) + " too?";
-        line = stationsOf(*z) + " joins " + (host ? stationsOf(*host) : String("this zone")) + ": both play " + (music == "The music" ? String("the same music") : music) + ".";
-        yes = LV_SYMBOL_PLUS "  Group them";
+        title = i18n::fmt(Str::ZoneJoinTitle, there.c_str());
+        line = i18n::fmt(Str::ZoneJoinLine, there.c_str(), here.c_str(), titled ? music.c_str() : tr(Str::ZoneSameMusic));
+        yes = String(LV_SYMBOL_PLUS) + tr(Str::ZoneJoinYes);
     } else {
-        title = "Ungroup these speakers?";
-        line = stationsOf(*z) + " go back to a zone each.";
-        yes = "Ungroup";
+        title = tr(Str::ZoneSplitTitle);
+        line = i18n::fmt(Str::ZoneSplitLine, there.c_str());
+        yes = tr(Str::Ungroup);
     }
     setText(g_zoneSheetTitle, title.c_str());
     setText(g_zoneSheetLine, line.c_str());
@@ -690,8 +693,9 @@ void openZoneSheet(const String &zoneId) {
     setText(g_zoneSheetTitle, stationsOf(*z).c_str());
     String line;
     if (host && (a.move || a.join)) {
-        line = host->title.length() ? String("\u201C") + host->title + "\u201D" : String("The music");
-        line += String(host->state == "paused" ? " is paused in " : " is playing in ") + stationsOf(*host) + ".";
+        String music = host->title.length() ? i18n::fmt(Str::ZoneQuoted, host->title.c_str()) : String(tr(Str::ZoneTheMusic));
+        line = i18n::format(host->state == "paused" ? tr(Str::ZoneIsPaused) : tr(Str::ZoneIsPlaying), music.c_str(),
+                         stationsOf(*host).c_str());
     }
     setText(g_zoneSheetLine, line.c_str());
     showSheetButtons(a.move, a.join, a.split, false);
@@ -782,7 +786,7 @@ void fillPicker() {
     lv_obj_t *autoRow = add("", !g_s.zonePinned);
     lv_obj_t *autoText = label(autoRow, fonts::ui20, !g_s.zonePinned ? COL_ACCENT : COL_TEXT);
     lv_obj_set_flex_grow(autoText, 1);
-    setText(autoText, "Follow the playing zone (auto)");
+    setText(autoText, tr(Str::ZoneFollowAuto));
     // A box that lays out its children but lets a tap through to the row.
     auto box = [](lv_obj_t *parent, lv_flex_flow_t flow) {
         lv_obj_t *o = lv_obj_create(parent);
@@ -1337,7 +1341,7 @@ void syncVolumePopup() {
     if (volumeRowsStale()) buildVolumeRows();
     bool one = g_volRows.size() == 1;
     const net::OutputInfo *first = one ? outputById(g_volRows[0].id) : nullptr;
-    setText(g_volTitle, one && first ? ("Volume  -  " + first->name).c_str() : ("Volume  -  " + g_s.zoneName).c_str());
+    setText(g_volTitle, i18n::fmt(Str::VolumeTitle, one && first ? first->name.c_str() : g_s.zoneName.c_str()).c_str());
     for (VolRow &r : g_volRows) {
         const net::OutputInfo *o = outputById(r.id);
         if (!o) continue;
@@ -1346,11 +1350,12 @@ void syncVolumePopup() {
         bool touching = r.slider && (lv_obj_has_state(r.slider, LV_STATE_PRESSED) || millis() - r.touchedAt < 1500);
         if (touching) continue;
         if (r.slider) lv_slider_set_value(r.slider, volview::sliderPos(*o), LV_ANIM_OFF);
-        setText(r.value, o->muted ? "muted" : volview::hasAbsolute(*o) ? volview::text(o->value, *o).c_str() : "");
+        setText(r.value, o->muted ? tr(Str::Muted) : volview::hasAbsolute(*o) ? volview::text(o->value, *o).c_str() : "");
     }
     if (one && first) {   // the text Mute button of the single-output popup
         lv_obj_t *mute = lv_obj_get_child(g_volBox, 2);
-        setText(lv_obj_get_child(mute, 0), first->muted ? LV_SYMBOL_VOLUME_MAX "  Unmute" : LV_SYMBOL_MUTE "  Mute");
+        setText(lv_obj_get_child(mute, 0), first->muted ? (String(LV_SYMBOL_VOLUME_MAX) + tr(Str::UnmuteButton)).c_str()
+                                                        : (String(LV_SYMBOL_MUTE) + tr(Str::MuteButton)).c_str());
     }
 }
 
@@ -1383,13 +1388,13 @@ void buildVolumePopup() {
     lv_obj_set_scroll_dir(g_volList, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(g_volList, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_set_flex_flow(g_volList, LV_FLEX_FLOW_COLUMN);
-    lv_obj_t *mute = textButton(g_volBox, "Mute", 0x232326, [](lv_event_t *) {   // child 2
+    lv_obj_t *mute = textButton(g_volBox, tr(Str::Mute), 0x232326, [](lv_event_t *) {   // child 2
         if (g_volRows.size() != 1) return;
         const net::OutputInfo *o = outputById(g_volRows[0].id);
         if (o && live()) net::mute(!o->muted, o->id.c_str());
     });
     lv_obj_align(mute, LV_ALIGN_BOTTOM_LEFT, X(28), -Y(20));
-    g_volDone = textButton(g_volBox, "Done", COL_PRIMARY, [](lv_event_t *) { setHidden(g_volPopup, true); });
+    g_volDone = textButton(g_volBox, tr(Str::Done), COL_PRIMARY, [](lv_event_t *) { setHidden(g_volPopup, true); });
     lv_obj_align(g_volDone, LV_ALIGN_BOTTOM_RIGHT, -X(28), -Y(20));
 }
 
@@ -1401,10 +1406,8 @@ int32_t effectiveOffset() {
 
 void showOffset() {
     int32_t v = effectiveOffset();
-    char buf[40];
-    if (v == 0) snprintf(buf, sizeof buf, "In sync");
-    else snprintf(buf, sizeof buf, "%.2f s %s", fabsf(v / 1000.0f), v > 0 ? "later" : "earlier");
-    setText(g_offValue, buf);
+    if (v == 0) setText(g_offValue, tr(Str::InSync));
+    else setText(g_offValue, i18n::format(v > 0 ? tr(Str::OffsetLater) : tr(Str::OffsetEarlier), fabsf(v / 1000.0f)).c_str());
 }
 
 void stepOffset(int32_t delta) {
@@ -1423,7 +1426,7 @@ void buildOffsetPopup() {
     lv_obj_t *box = popupBox(200);
     g_offPopup = lv_obj_get_parent(box);
     lv_obj_t *t = label(box, fonts::ui20, COL_MID);
-    setText(t, "Lyrics timing for this track");
+    setText(t, tr(Str::OffsetTitle));
     lv_obj_set_pos(t, X(28), Y(22));
     g_offValue = label(box, fonts::lyricsOther, COL_TEXT);
     lv_obj_align(g_offValue, LV_ALIGN_TOP_RIGHT, -X(28), Y(14));
@@ -1434,10 +1437,10 @@ void buildOffsetPopup() {
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_scrollable(row, false);
-    textButton(row, "Earlier", 0x232326, [](lv_event_t *) { stepOffset(-250); });
-    textButton(row, "Later", 0x232326, [](lv_event_t *) { stepOffset(+250); });
-    textButton(row, "Reset", 0x232326, [](lv_event_t *) { stepOffset(0); });
-    textButton(row, "Done", COL_PRIMARY, [](lv_event_t *) { setHidden(g_offPopup, true); });
+    textButton(row, tr(Str::Earlier), 0x232326, [](lv_event_t *) { stepOffset(-250); });
+    textButton(row, tr(Str::Later), 0x232326, [](lv_event_t *) { stepOffset(+250); });
+    textButton(row, tr(Str::Reset), 0x232326, [](lv_event_t *) { stepOffset(0); });
+    textButton(row, tr(Str::Done), COL_PRIMARY, [](lv_event_t *) { setHidden(g_offPopup, true); });
 }
 
 // ---- Sleep timer: the header's ring and its page ----
@@ -1500,7 +1503,7 @@ void buildSleepPage() {
     g_slpBox = box;
     g_slpPopup = lv_obj_get_parent(box);
     lv_obj_t *t = label(box, fonts::ui20, COL_MID);
-    setText(t, "Sleep timer");
+    setText(t, tr(Str::SleepTimer));
     lv_obj_set_pos(t, X(28), Y(22));
     // Bedtime in one place: the morning's wake-up, one tap away.
     lv_obj_t *wake = textButton(box, "", 0x232326, [](lv_event_t *) { openWakePage(); });
@@ -1532,9 +1535,9 @@ void buildSleepPage() {
     lv_obj_add_event_cb(g_slpArc, [](lv_event_t *) {
         g_slpDialMoved = true;
         int32_t m = dialMinutes(lv_arc_get_value(g_slpArc));
-        setText(g_slpBig, m ? String(m).c_str() : "Off");
+        setText(g_slpBig, m ? String(m).c_str() : tr(Str::SlpOffBig));
         setText(g_slpUnit, m ? "min" : "");
-        setText(g_slpState, m ? ("Pause in " + String(m) + " min.").c_str() : "Off.");
+        setText(g_slpState, m ? i18n::fmt(Str::SlpPauseIn, (int)m).c_str() : tr(Str::SlpOffDot));
     }, LV_EVENT_VALUE_CHANGED, nullptr);
     auto dialDone = [](lv_event_t *) {
         if (!g_slpDialing) return;
@@ -1605,7 +1608,7 @@ void buildSleepPage() {
         lv_obj_set_user_data(c, (void *)(intptr_t)m);
     }
     lv_obj_t *songText = label(box, fonts::ui16, COL_MID);
-    setText(songText, "Let the song finish first");
+    setText(songText, tr(Str::SlpSong));
     lv_obj_set_pos(songText, rx, Y(186));
     auto sw = [](lv_obj_t *box, int y) {
         lv_obj_t *w = lv_switch_create(box);
@@ -1615,7 +1618,7 @@ void buildSleepPage() {
         return w;
     };
     lv_obj_t *darkText = label(box, fonts::ui16, COL_MID);
-    setText(darkText, "No light: black 10 s after a touch");
+    setText(darkText, tr(Str::SlpDark));
     lv_obj_set_pos(darkText, rx, Y(232));
     g_slpDark = sw(box, 226);
     lv_obj_set_state(g_slpDark, LV_STATE_CHECKED, settings::timerDark());
@@ -1623,7 +1626,7 @@ void buildSleepPage() {
         settings::setTimerDark(lv_obj_has_state((lv_obj_t *)lv_event_get_target(e), LV_STATE_CHECKED));
     }, LV_EVENT_VALUE_CHANGED, nullptr);
     g_slpHifiText = label(box, fonts::ui16, COL_MID);
-    setText(g_slpHifiText, "Then turn the hi-fi off");
+    setText(g_slpHifiText, tr(Str::SlpHifiOff));
     lv_obj_set_pos(g_slpHifiText, rx, Y(278));
     g_slpHifi = sw(box, 272);
     lv_obj_set_state(g_slpHifi, LV_STATE_CHECKED, settings::timerHifiOff());
@@ -1639,19 +1642,27 @@ void buildSleepPage() {
         if (g_s.sleepSet) net::sleepFinishSong(on);   // and this one
     }, LV_EVENT_VALUE_CHANGED, nullptr);
     // Bottom: more time, stop, done.
-    g_slpMore = textButton(box, "+15 min", 0x232326, [](lv_event_t *) {
+    g_slpMore = textButton(box, tr(Str::SlpMore), 0x232326, [](lv_event_t *) {
         if (live()) net::sleepExtend(SLEEP_EXTEND_MIN);
     });
     lv_obj_align(g_slpMore, LV_ALIGN_BOTTOM_LEFT, rx, -Y(20));
-    g_slpStop = textButton(box, "Stop", 0x232326, [](lv_event_t *) {
+    g_slpStop = textButton(box, tr(Str::Stop), 0x232326, [](lv_event_t *) {
         if (live()) net::sleepTimer(0, false);
     });
     lv_obj_align_to(g_slpStop, g_slpMore, LV_ALIGN_OUT_RIGHT_MID, X(12), 0);
-    lv_obj_t *done = textButton(box, "Done", COL_PRIMARY, [](lv_event_t *) { setHidden(g_slpPopup, true); });
+    lv_obj_t *done = textButton(box, tr(Str::Done), COL_PRIMARY, [](lv_event_t *) { setHidden(g_slpPopup, true); });
     lv_obj_align(done, LV_ALIGN_BOTTOM_RIGHT, -X(28), -Y(20));
 }
 
-// "7:30" or "off".
+// "7:30" or "off", in the panel's language; wakeText() is the log's.
+String wakeLabel() {
+    if (!settings::wakeOn()) return tr(Str::WakeOffLower);
+    char buf[48];
+    snprintf(buf, sizeof buf, "%u:%02u%s", (unsigned)(settings::wakeMinute() / 60),
+             (unsigned)(settings::wakeMinute() % 60), settings::wakeSkip() ? tr(Str::WakeSkippedSuffix) : "");
+    return buf;
+}
+
 String wakeText() {
     if (!settings::wakeOn()) return "off";
     char buf[32];
@@ -1660,12 +1671,20 @@ String wakeText() {
     return buf;
 }
 
+// A day of the month as a date writes it: "1er" in French.
+String dayOfMonth(int mday) { return mday == 1 ? String(tr(Str::DayOne)) : String(mday); }
+
+// "Saturday 7 November", in the panel's language.
+String clockDate(int wday, int mday, int mon) {
+    return i18n::item(Str::DayNames, wday) + " " + dayOfMonth(mday) + " " + i18n::item(Str::MonthNames, mon);
+}
+
 // The wake-up's next ring if it is within a day ("7:30"), for the clock face; "" otherwise.
 String wakeSoon(const struct tm &lt) {
     uint16_t m = settings::wakeMinute();
     if (net::wake::msToRing(lt, settings::wakeOn(), m, settings::wakeDays()) < 0) return "";
     char buf[24];
-    snprintf(buf, sizeof buf, "%u:%02u%s", (unsigned)(m / 60), (unsigned)(m % 60), settings::wakeSkip() ? " (skipped)" : "");
+    snprintf(buf, sizeof buf, "%u:%02u%s", (unsigned)(m / 60), (unsigned)(m % 60), settings::wakeSkip() ? tr(Str::WakeSoonSkipped) : "");
     return buf;
 }
 
@@ -1690,8 +1709,6 @@ void saveWake(bool turnOn = false) {
 
 // The page's top line, in words: when it rings next, or why it will not.
 void syncWakeNext() {
-    static const char *const weekdays[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
-    static const char *const months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
     time_t t = time(nullptr);
     struct tm lt;
     localtime_r(&t, &lt);
@@ -1699,27 +1716,29 @@ void syncWakeNext() {
     uint8_t days = settings::wakeDays();
     bool skip = settings::wakeSkip();
     int d = net::wake::daysToRing(lt, settings::wakeOn(), m, days, skip);
-    char buf[96];
+    String line;
     if (!settings::wakeOn()) {
-        snprintf(buf, sizeof buf, "Off: turn it on with the switch");
+        line = tr(Str::WakeOffSwitch);
     } else if (lt.tm_year + 1900 < 2025) {
-        snprintf(buf, sizeof buf, "Waiting for the time from the network");
+        line = tr(Str::WakeWaitTime);
     } else if (d < 0) {
-        snprintf(buf, sizeof buf, skip ? "Skipped: it will not ring" : "No day chosen: it will not ring");
+        line = skip ? tr(Str::WakeSkippedNoRing) : tr(Str::WakeNoDay);
     } else {
-        char when[40];
+        String when;
         struct tm at = lt;
         at.tm_mday += d;
         at.tm_isdst = -1;
         mktime(&at);   // normalises the day, the month and the weekday
-        if (d == 0) snprintf(when, sizeof when, "today");
-        else if (d == 1) snprintf(when, sizeof when, "tomorrow");
-        else if (d < 7) snprintf(when, sizeof when, "%s", weekdays[at.tm_wday]);
-        else snprintf(when, sizeof when, "%s %d %s", weekdays[at.tm_wday], at.tm_mday, months[at.tm_mon]);
-        snprintf(buf, sizeof buf, "%sRings %s at %u:%02u%s", skip ? "Next one skipped. " : "", when,
-                 (unsigned)(m / 60), (unsigned)(m % 60), (days & net::wake::ONCE) ? ", then off" : "");
+        if (d == 0) when = tr(Str::Today);
+        else if (d == 1) when = tr(Str::Tomorrow);
+        else if (d < 7) when = i18n::item(Str::DayNamesInLine, at.tm_wday);
+        else when = i18n::item(Str::DayNamesInLine, at.tm_wday) + " " + dayOfMonth(at.tm_mday) + " " +
+                    i18n::item(Str::MonthShort, at.tm_mon);
+        if (skip) line = tr(Str::WakeNextSkippedPrefix);
+        line += i18n::fmt(Str::WakeRingsAt, when.c_str(), (unsigned)(m / 60), (unsigned)(m % 60));
+        if (days & net::wake::ONCE) line += tr(Str::WakeThenOff);
     }
-    setText(g_wakeNext, buf);
+    setText(g_wakeNext, line.c_str());
 }
 
 // The wake level of the wake-up's zone (src/net/wake_alarm.h): "Volume up to 4: forget", or the
@@ -1732,19 +1751,19 @@ void syncWakeVolume() {
             if (z.id == zoneId) ids = z.outputIds;
     String level = net::wake::levelText(net::wake::parseLevels(settings::wakeLevels()), ids);
     setText(g_wakeVolLabel, (String(LV_SYMBOL_VOLUME_MAX "  ") +
-                             (level.length() ? "Up to " + level + ": forget" : String("Up to the volume it finds"))).c_str());
+                             (level.length() ? i18n::fmt(Str::WakeUpTo, level.c_str()) : String(tr(Str::WakeUpToFound)))).c_str());
     lv_obj_t *skip = lv_obj_get_parent(g_wakeSkipLabel);   // beside "Skip", whose text changes
     lv_obj_update_layout(skip);
     lv_obj_align_to(lv_obj_get_parent(g_wakeVolLabel), skip, LV_ALIGN_OUT_RIGHT_MID, X(12), 0);
 }
 
 void syncWakeSkip() {
-    setText(g_wakeSkipLabel, settings::wakeSkip() ? "Next one skipped: undo" : "Skip the next one");
+    setText(g_wakeSkipLabel, settings::wakeSkip() ? tr(Str::WakeSkipUndo) : tr(Str::WakeSkipNext));
     syncWakeVolume();
     syncWakeNext();
     String m = settings::wakeMusic();
-    String label = m.length() ? LV_SYMBOL_AUDIO "  " + m : String(LV_SYMBOL_AUDIO "  What the zone had");
-    if (settings::wakeRadio().length()) label += ", radio backup";   // set on the page or the console
+    String label = String(LV_SYMBOL_AUDIO "  ") + (m.length() ? m : String(tr(Str::WakeZoneHad)));
+    if (settings::wakeRadio().length()) label += tr(Str::WakeRadioBackup);   // set on the page or the console
     setText(g_wakeMusicLabel, label.c_str());
 }
 
@@ -1763,11 +1782,11 @@ void closeMusicEdit(bool save) {
 void buildMusicEdit() {
     g_musicEdit = fullScreen(LV_OPA_COVER);
     lv_obj_t *t = label(g_musicEdit, fonts::ui20, COL_MID);
-    setText(t, "Music to wake up to: a playlist, an album, an artist or a track");
+    setText(t, tr(Str::WakeMusicPrompt));
     lv_obj_set_pos(t, X(28), Y(22));
     g_musicTa = lv_textarea_create(g_musicEdit);
     lv_textarea_set_one_line(g_musicTa, true);
-    lv_textarea_set_placeholder_text(g_musicTa, "Empty: what the zone had");
+    lv_textarea_set_placeholder_text(g_musicTa, tr(Str::WakeMusicEmpty));
     lv_obj_set_width(g_musicTa, SCREEN_W - 2 * X(28));
     lv_obj_set_pos(g_musicTa, X(28), Y(64));
     lv_obj_set_style_text_font(g_musicTa, fonts::ui20, 0);
@@ -1807,11 +1826,11 @@ void fillWakeZones() {
         }
     }
     if (sel < 0 && name.length()) {   // gone for now (offline): still shown, still chosen
-        opts += (opts.length() ? "\n" : "") + name + " (not found)";
+        opts += (opts.length() ? "\n" : "") + name + tr(Str::NotFoundSuffix);
         g_wakeZoneIds.push_back(id);
         sel = (int)g_wakeZoneIds.size() - 1;
     }
-    if (!opts.length()) opts = "No zone";
+    if (!opts.length()) opts = tr(Str::NoZone);
     lv_dropdown_set_options(g_wakeZone, opts.c_str());
     if (sel >= 0) lv_dropdown_set_selected(g_wakeZone, sel);
 }
@@ -1854,7 +1873,7 @@ void buildWakePage() {
     lv_obj_t *box = popupBox(340);
     g_wakePopup = lv_obj_get_parent(box);
     lv_obj_t *t = label(box, fonts::ui20, COL_MID);
-    setText(t, "Wake-up");
+    setText(t, tr(Str::WakeUp));
     lv_obj_set_pos(t, X(28), Y(22));
     g_wakeOn = lv_switch_create(box);
     lv_obj_set_size(g_wakeOn, S(56), S(30));
@@ -1884,7 +1903,7 @@ void buildWakePage() {
     lv_obj_set_scrollable(row, false);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    const char *names[] = {"Once", "Every day", "Weekdays", "Weekends"};
+    const char *names[] = {tr(Str::WakeOnce), tr(Str::WakeDaily), tr(Str::WakeWeekdays), tr(Str::WakeWeekends)};
     for (int i = 0; i < 4; i++) {
         lv_obj_t *b = textButton(row, names[i], 0x232326, [](lv_event_t *e) {
             lv_obj_t *me = (lv_obj_t *)lv_event_get_current_target(e);
@@ -1946,7 +1965,7 @@ void buildWakePage() {
     });
     g_wakeVolLabel = lv_obj_get_child(vol, 0);
     lv_obj_set_style_text_font(g_wakeVolLabel, fonts::ui16, 0);
-    lv_obj_t *done = textButton(box, "Done", COL_PRIMARY, [](lv_event_t *) {
+    lv_obj_t *done = textButton(box, tr(Str::Done), COL_PRIMARY, [](lv_event_t *) {
         setHidden(g_wakePopup, true);
         syncSleepTimer();
     });
@@ -1957,17 +1976,17 @@ void buildRingPopup() {
     lv_obj_t *box = popupBox(200);
     g_ringPopup = lv_obj_get_parent(box);
     lv_obj_t *t = label(box, fonts::lyricsCurrent, COL_TEXT);
-    setText(t, "Good morning");
+    setText(t, tr(Str::GoodMorning));
     lv_obj_set_pos(t, X(28), Y(22));
     lv_obj_t *sub = label(box, fonts::ui16, COL_MID);
-    setText(sub, "The wake-up is playing, the volume rising.");
+    setText(sub, tr(Str::WakePlaying));
     lv_obj_set_pos(sub, X(30), Y(84));
-    lv_obj_t *stop = textButton(box, "Stop", COL_PRIMARY, [](lv_event_t *) {
+    lv_obj_t *stop = textButton(box, tr(Str::Stop), COL_PRIMARY, [](lv_event_t *) {
         net::wakeStop();
         setHidden(g_ringPopup, true);
     });
     lv_obj_align(stop, LV_ALIGN_BOTTOM_RIGHT, -X(28), -Y(20));
-    lv_obj_t *keep = textButton(box, "Let it play", 0x232326, [](lv_event_t *) { setHidden(g_ringPopup, true); });
+    lv_obj_t *keep = textButton(box, tr(Str::LetItPlay), 0x232326, [](lv_event_t *) { setHidden(g_ringPopup, true); });
     lv_obj_align_to(keep, stop, LV_ALIGN_OUT_LEFT_MID, -X(12), 0);
 }
 
@@ -1993,16 +2012,18 @@ void buildZoneSheet() {
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(row, X(12), 0);
     // The choice (when more than one action applies): each button asks its own question.
-    g_zoneMove = textButton(row, LV_SYMBOL_PLAY "  Move it here", 0x232326, [](lv_event_t *) { askZone(0); });
-    g_zoneJoin = textButton(row, LV_SYMBOL_PLUS "  Play here too", 0x232326, [](lv_event_t *) { askZone(1); });
-    g_zoneSplit = textButton(row, "Ungroup", 0x232326, [](lv_event_t *) { askZone(2); });
+    g_zoneMove = textButton(row, (String(LV_SYMBOL_PLAY) + tr(Str::ZoneMoveHere)).c_str(), 0x232326,
+                            [](lv_event_t *) { askZone(0); });
+    g_zoneJoin = textButton(row, (String(LV_SYMBOL_PLUS) + tr(Str::ZonePlayHereToo)).c_str(), 0x232326,
+                            [](lv_event_t *) { askZone(1); });
+    g_zoneSplit = textButton(row, tr(Str::Ungroup), 0x232326, [](lv_event_t *) { askZone(2); });
     // The question's "yes": the only button that sends anything.
     g_zoneConfirm = textButton(row, "", COL_PRIMARY, [](lv_event_t *) { zoneAction(); });
     lv_obj_t *gap = lv_obj_create(row);   // pushes Cancel to the right
     lv_obj_remove_style_all(gap);
     lv_obj_set_height(gap, 1);
     lv_obj_set_flex_grow(gap, 1);
-    textButton(row, "Cancel", 0x232326, [](lv_event_t *) { setHidden(g_zoneSheet, true); });
+    textButton(row, tr(Str::Cancel), 0x232326, [](lv_event_t *) { setHidden(g_zoneSheet, true); });
     setHidden(g_zoneSheet, true);
 }
 #endif
@@ -2075,23 +2096,24 @@ void syncSleepTimer() {
 
     // The page.
     if (isHidden(g_slpPopup)) return;
-    setText(g_slpWakeLabel, ("Wake-up " + wakeText()).c_str());
+    setText(g_slpWakeLabel, i18n::fmt(Str::SlpWake, wakeLabel().c_str()).c_str());
     if (g_slpDialing) return;   // the finger's number stays until the release
     // The dial shows the minutes left on its two-hour face (a 90-minute timer starts three
     // quarters round); time up and waiting for the song's end, it is empty.
     int32_t dial = set && !g_s.sleepWaitsSong && !g_s.sleepPausing ? (left + 59999) / 60000 : 0;
     lv_arc_set_value(g_slpArc, dial > SLEEP_DIAL_MAX_MIN ? SLEEP_DIAL_MAX_MIN : dial);
-    setText(g_slpBig, !set ? "Off" : g_s.sleepPausing ? LV_SYMBOL_PAUSE : g_s.sleepWaitsSong ? LV_SYMBOL_AUDIO : mins.c_str());
+    setText(g_slpBig, !set ? tr(Str::SlpOffBig) : g_s.sleepPausing ? LV_SYMBOL_PAUSE : g_s.sleepWaitsSong ? LV_SYMBOL_AUDIO : mins.c_str());
     setText(g_slpUnit, set && !g_s.sleepPausing && !g_s.sleepWaitsSong ? "min" : "");
     uint16_t last = settings::timerLast();
     for (int i = 0; i < 5; i++)
         lv_obj_set_style_border_width(g_slpChips[i], SLEEP_CHOICES_MIN[i] == last ? S(2) : 0, 0);
-    String state = !set && last      ? "Off. Last time: " + String(last) + " min."
-                   : !set            ? String("Turn the ring, or pause the music in...")
-                   : g_s.sleepPausing   ? String("Pausing; the volume comes back in a moment.")
-                   : g_s.sleepWaitsSong ? String("Pausing once this song ends.")
-                   : g_s.sleepFinishSong ? "Pause in " + mins + " min, after that song."
-                                         : "Pause in " + mins + " min.";
+    int minsLeft = (int)((left + 59999) / 60000);
+    String state = !set && last      ? i18n::fmt(Str::SlpOffLast, (int)last)
+                   : !set            ? String(tr(Str::SlpTurnRing))
+                   : g_s.sleepPausing   ? String(tr(Str::SlpPausingBack))
+                   : g_s.sleepWaitsSong ? String(tr(Str::SlpOnceSongEnds))
+                   : g_s.sleepFinishSong ? i18n::fmt(Str::SlpPauseInAfter, minsLeft)
+                                         : i18n::fmt(Str::SlpPauseIn, minsLeft);
     setText(g_slpState, state.c_str());
     setHidden(g_slpMore, !set || g_s.sleepPausing);
     setHidden(g_slpStop, !set || g_s.sleepPausing);
@@ -2140,7 +2162,7 @@ void buildCodePopup() {
     lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
     // The same code guards the settings page and a firmware upload, and tells apart two panels
     // on one network: it is shown here and nowhere else.
-    setText(t, "This panel's web page\n\nType this code there to allow the change (valid 5 minutes):");
+    setText(t, tr(Str::CodePrompt));
     lv_obj_align(t, LV_ALIGN_CENTER, 0, -Y(110));
     g_codeValue = label(g_codePopup, fonts::clock, COL_TEXT);
     lv_obj_align(g_codeValue, LV_ALIGN_CENTER, 0, Y(10));
@@ -2149,7 +2171,7 @@ void buildCodePopup() {
     // mDNS name, so the two sides can be matched.
     g_codeName = label(g_codePopup, fonts::ui20, COL_MID);
     lv_obj_align(g_codeName, LV_ALIGN_CENTER, 0, Y(100));
-    lv_obj_t *cancel = textButton(g_codePopup, "Cancel", 0x232326, [](lv_event_t *) { webupdate::cancelCode(); });
+    lv_obj_t *cancel = textButton(g_codePopup, tr(Str::Cancel), 0x232326, [](lv_event_t *) { webupdate::cancelCode(); });
     lv_obj_align(cancel, LV_ALIGN_CENTER, 0, Y(150));
 }
 
@@ -2226,12 +2248,12 @@ void buildOta() {
     lv_label_set_long_mode(g_otaConfirmText, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_align(g_otaConfirmText, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(g_otaConfirmText, LV_ALIGN_CENTER, 0, -Y(60));
-    lv_obj_t *install = textButton(g_otaConfirm, "Install now", COL_PRIMARY, [](lv_event_t *) {
+    lv_obj_t *install = textButton(g_otaConfirm, tr(Str::InstallNow), COL_PRIMARY, [](lv_event_t *) {
         setHidden(g_otaConfirm, true);
         if (live()) ota::requestInstall();
     });
     lv_obj_align(install, LV_ALIGN_CENTER, -X(110), Y(90));
-    lv_obj_t *later = textButton(g_otaConfirm, "Later", 0x232326, [](lv_event_t *) { setHidden(g_otaConfirm, true); });
+    lv_obj_t *later = textButton(g_otaConfirm, tr(Str::Later), 0x232326, [](lv_event_t *) { setHidden(g_otaConfirm, true); });
     lv_obj_align(later, LV_ALIGN_CENTER, X(110), Y(90));
 
     g_otaProgress = fullScreen(LV_OPA_COVER);
@@ -2244,7 +2266,7 @@ void buildOta() {
     lv_bar_set_range(g_otaBar, 0, 100);
     lv_obj_set_size(g_otaBar, X(520), S(8));
     lv_obj_align(g_otaBar, LV_ALIGN_CENTER, 0, Y(40));
-    g_otaClose = textButton(g_otaProgress, "Close", 0x232326, [](lv_event_t *) { setHidden(g_otaProgress, true); });
+    g_otaClose = textButton(g_otaProgress, tr(Str::Close), 0x232326, [](lv_event_t *) { setHidden(g_otaProgress, true); });
     lv_obj_align(g_otaClose, LV_ALIGN_CENTER, 0, Y(120));
 }
 
@@ -2252,10 +2274,8 @@ void applyOta() {
     bool available = g_ota.state == ota::State::Available;
     setHidden(g_otaBadge, !available || g_s.portalActive);
     if (available) {
-        setText(g_otaBadgeLabel, (String(LV_SYMBOL_DOWNLOAD " Update ") + g_ota.latest).c_str());
-        setText(g_otaConfirmText, ("Install TFT Panel " + g_ota.latest + "?\n\nIt downloads in about a minute, then the panel "
-                                   "restarts. If the new version does not start properly, the panel goes back to " +
-                                   String(FW_VERSION) + " by itself.").c_str());
+        setText(g_otaBadgeLabel, (String(LV_SYMBOL_DOWNLOAD) + i18n::fmt(Str::OtaBadge, g_ota.latest.c_str())).c_str());
+        setText(g_otaConfirmText, i18n::fmt(Str::OtaConfirm, g_ota.latest.c_str(), FW_VERSION).c_str());
     }
     bool busy = g_ota.state == ota::State::Downloading || g_ota.state == ota::State::Installed;
     bool failedNow = g_ota.state == ota::State::Failed && !isHidden(g_otaProgress);
@@ -2266,7 +2286,8 @@ void applyOta() {
             showOnTop(g_otaProgress);
             setHidden(g_otaClose, true);
             setHidden(g_otaBar, false);
-            setText(g_otaProgressText, ("Updating to " + g_ota.latest + "\nDo not unplug the panel").c_str());
+            setText(g_otaProgressText, (g_ota.sent ? String(tr(Str::OtaUpdatingSent))
+                                                   : i18n::fmt(Str::OtaUpdating, g_ota.latest.c_str())).c_str());
             lv_bar_set_value(g_otaBar, 0, LV_ANIM_OFF);
             lv_refr_now(nullptr);
             lv_area_t t, b;
@@ -2282,7 +2303,7 @@ void applyOta() {
         board::staticScreenEnd();
         setHidden(g_otaBar, true);
         setHidden(g_otaClose, false);
-        setText(g_otaProgressText, ("Update failed: " + g_ota.error + "\n\nStill running " + String(FW_VERSION) + ".").c_str());
+        setText(g_otaProgressText, i18n::fmt(Str::OtaFailed, g_ota.error.c_str(), FW_VERSION).c_str());
     }
 }
 
@@ -2575,7 +2596,7 @@ void applySnapshot() {
             g_qrUrlData = url;
             lv_qrcode_update(g_qrUrl, url.c_str(), url.length());
         }
-        String t = "Or join by hand:\n\nNetwork\n" + g_s.apSsid + "\n\nPassword\n" + g_s.apPass + "\n\nthen open\n" + url;
+        String t = i18n::fmt(Str::SetupByHand, g_s.apSsid.c_str(), g_s.apPass.c_str(), url.c_str());
         if (g_s.phase == net::Phase::WifiFailed) t += "\n\n" + g_s.status;
         setText(g_setupText, t.c_str());
         return;
@@ -2634,10 +2655,10 @@ void applySnapshot() {
                 g_shownIndex = INT32_MIN;   // force a redraw of the rows
             }
             break;
-        case net::LyricsStatus::Loading: showMessage("Looking for lyrics...", COL_DIM); break;
-        case net::LyricsStatus::Instrumental: showMessage("Instrumental", COL_MID); break;
-        case net::LyricsStatus::NotFound: showMessage("No lyrics found for this track", COL_DIM); break;
-        case net::LyricsStatus::Error: showMessage("Lyrics unavailable: " + g_s.lyricsError, COL_ERROR); break;
+        case net::LyricsStatus::Loading: showMessage(tr(Str::LyricsLooking), COL_DIM); break;
+        case net::LyricsStatus::Instrumental: showMessage(tr(Str::Instrumental), COL_MID); break;
+        case net::LyricsStatus::NotFound: showMessage(tr(Str::LyricsNotFound), COL_DIM); break;
+        case net::LyricsStatus::Error: showMessage(i18n::fmt(Str::LyricsUnavailable, g_s.lyricsError.c_str()), COL_ERROR); break;
         case net::LyricsStatus::None: showMessage(g_s.lyricsError, COL_DIM); break;
     }
 }
@@ -2809,7 +2830,7 @@ void fillClock(bool force) {
         String w = g_s.weather.place + "   " + String((int)g_s.weather.tempC) + " \u00B0C";
         const char *what = net::weather::describe(g_s.weather.code);
         if (*what) w += String("   ") + what;
-        w += "   " + String((int)g_s.weather.minC) + " to " + String((int)g_s.weather.maxC) + " \u00B0C today";
+        w += "   " + i18n::fmt(Str::WeatherRange, (int)g_s.weather.minC, (int)g_s.weather.maxC);
         setText(g_clockWeather, w.c_str());
     } else {
         setText(g_clockWeather, "");
@@ -2817,13 +2838,11 @@ void fillClock(bool force) {
     char buf[48];
     strftime(buf, sizeof buf, "%H:%M", &lt);
     setText(g_clockTime, buf);
-    static const char *days[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
-    static const char *months[] = {"January", "February", "March", "April", "May", "June", "July",
-                                   "August", "September", "October", "November", "December"};
-    snprintf(buf, sizeof buf, "%s %d %s", days[lt.tm_wday], lt.tm_mday, months[lt.tm_mon]);
+    String date = clockDate(lt.tm_wday, lt.tm_mday, lt.tm_mon);
     String soon = wakeSoon(lt);
-    setText(g_clockDate, soon.length() ? (String(buf) + "   \u00B7   wake-up " + soon).c_str() : buf);
-    String track = g_s.title.length() ? (g_s.state == "paused" ? "Paused  -  " : "") + g_s.title +
+    if (soon.length()) date += i18n::fmt(Str::ClockWake, soon.c_str());
+    setText(g_clockDate, date.c_str());
+    String track = g_s.title.length() ? (g_s.state == "paused" ? tr(Str::ClockPaused) : "") + g_s.title +
                                             (g_s.artist.length() ? "  -  " + g_s.artist : "")
                                       : String();
     setText(g_clockTrack, track.c_str());
@@ -3075,11 +3094,12 @@ bool showcase(const String &what) {
     else if (what == "clock" || what == "clock-controls") {   // the face; with its controls bar
         g_clockForced = true;
         setText(g_clockTime, "21:47");
-        setText(g_clockDate, "Saturday 7 November");
-        setText(g_clockTrack, "Paused  -  Neon Autumn  -  The Demo Lights");
+        setText(g_clockDate, clockDate(6, 7, 10).c_str());
+        setText(g_clockTrack, (String(tr(Str::ClockPaused)) + "Neon Autumn  -  The Demo Lights").c_str());
         // Invented weather and headlines too: the real ones name the town someone lives in and
         // put a news agency's words in a published picture.
-        setText(g_clockWeather, "Harbour City   7 \u00B0C   Clear   4 to 11 \u00B0C today");
+        setText(g_clockWeather, (String("Harbour City   7 \u00B0C   ") + net::weather::describe(0) + "   " +
+                                 i18n::fmt(Str::WeatherRange, 4, 11)).c_str());
         startNews("Ferry service returns to the old pier after eleven years   \u00B7   "
                   "City votes to plant four thousand trees along the canal   \u00B7   "
                   "Observatory reopens for the autumn meteor showers");
@@ -3098,7 +3118,7 @@ bool showcase(const String &what) {
         setHidden(g_otaProgress, false);
         setHidden(g_otaClose, true);
         setHidden(g_otaBar, false);
-        setText(g_otaProgressText, "Updating to v0.2.0\nDo not unplug the panel");
+        setText(g_otaProgressText, i18n::fmt(Str::OtaUpdating, "v0.2.0").c_str());
         lv_bar_set_value(g_otaBar, 42, LV_ANIM_OFF);
     } else if (what == "setup") {
         showcase::fakePortal(g_s);

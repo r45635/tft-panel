@@ -394,6 +394,22 @@ panel still looks for one.
   font files, byte for byte (the same script, pinned LVGL commit), which saves ~60 KB of the
   CrowPanel's OTA slot. A build that uses a symbol not listed fails (`tools/fonts/check_symbols.py`).
   CJK can later come from the microSD card the same way.
+- **Languages: English and French in one table** (`src/app/i18n_strings.inc`, shaped after batch 4
+  of PR #2). `X(id, en, fr)` rows are screen texts, read with `tr(Str::Id)` or, with arguments,
+  `i18n::fmt(Str::Id, ...)`; `P(id, en, fr)` rows fill the web pages, whose templates name them as
+  `%Id%` (`I18N_PAGE`). The language is kept in NVS (`lang`) and read once at boot: changing it
+  (Settings → *Language*, console `lang en|fr`) restarts the panel, so no screen is rebuilt live.
+  The setup portal and the panel's page follow the panel. Logs, the serial console and its replies
+  stay English (`status` quotes the screen's status line as shown); so do the names the music server gives (Roon's *Play Now*, *Albums*) and error
+  details a server sends back.
+  The CrowPanel builds without French (`-DI18N_NO_FR`): `tr()` is then `constexpr` and every call
+  folds to its English literal, page templates are filled at compile time, and the table itself is
+  not linked. That holds only while each call names its id: write `c ? tr(A) : tr(B)` and
+  `i18n::format(c ? tr(A) : tr(B), ...)`, never `tr(c ? A : B)` or an id kept in a variable — one
+  such call indexes the table at run time and links all of it (~4 KB, measured). French typography
+  is checked by `test/test_i18n`: no-break space before `? ! : ;`, `%` and inside `« »`, `’` not
+  `'`, `…` not `...`, the same printf conversions and line count in both columns. Latin Extended-A
+  in the fonts already covers French; a third Latin language is one more column.
 - **ArduinoJson 7.4.2** for the companion's JSON.
 - **Memory**: internal RAM is kept for the Wi-Fi/lwIP stack and the two LVGL draw strips. LVGL
   (objects, texts, glyph caches) uses a PSRAM allocator (`LV_STDLIB_CUSTOM`,
