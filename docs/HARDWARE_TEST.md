@@ -471,7 +471,8 @@ produce. Nothing here plays sound.
    *Annuler*. *Annuler*: the list shows *English* again and nothing restarts.
 3. Again, *Redémarrer*. The panel comes back in French: settings rows, the clock's date
    (`Mardi 16 décembre`, and `1er` on the first of a month), the weather words.
-4. `restart` on the console: still French (NVS). `status` and the console stay English.
+4. `restart` on the console: still French (NVS). The console stays English, except the screen's
+   status line that `status` quotes (`En pause`).
 5. From a phone, the panel's page: in French. Save a field; the answer is in French. `/update`
    from a browser: the upload messages and the progress are in French.
 6. `lang en`: `[cmd] language en, restarting`, and the panel back in English; then `lang fr`.

@@ -400,7 +400,7 @@ panel still looks for one.
   `%Id%` (`I18N_PAGE`). The language is kept in NVS (`lang`) and read once at boot: changing it
   (Settings → *Language*, console `lang en|fr`) restarts the panel, so no screen is rebuilt live.
   The setup portal and the panel's page follow the panel. Logs, the serial console and its replies
-  stay English; so do the names the music server gives (Roon's *Play Now*, *Albums*) and error
+  stay English (`status` quotes the screen's status line as shown); so do the names the music server gives (Roon's *Play Now*, *Albums*) and error
   details a server sends back.
   The CrowPanel builds without French (`-DI18N_NO_FR`): `tr()` is then `constexpr` and every call
   folds to its English literal, page templates are filled at compile time, and the table itself is
