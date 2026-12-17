@@ -148,7 +148,7 @@ int usage() {
             "       --lang en|fr                           the panel's language (default en; fr at 1024x600)\n"
             "NAME: any showcase screen of the console's `show` command (lyrics, cover, clockview,\n"
             "controls, settings, colours, volume, volume-group, sleep, sleep-page, wake, wake-ring, offset, zones, zones-hifi, zones-actions, zones-confirm, clock, clock-controls, update, confirm, progress, seek,\n"
-            "setup, searching, found-companion, pairing, pairing-hint, library, library-actions, wifi, wifi-password, code)\n");
+            "setup, searching, found-companion, pairing, pairing-hint, hifi-elsewhere, hifi-elsewhere-ask, library, library-actions, wifi, wifi-password, code)\n");
     return 2;
 }
 

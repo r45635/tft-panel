@@ -45,6 +45,7 @@ X(SourceAutoTitle, "Find it by itself?", "Chercher tout seul ?")
 X(SourceDirectTitle, "Talk to the music server?", "Passer par le serveur de musique ?")
 X(SourceHeosTitle, "Follow the hi-fi?", "Suivre la chaîne ?")
 X(SourceCompanionTitle, "Use the companion?", "Utiliser le compagnon ?")
+X(BoxElsewhereTitle, "%s plays something else. Follow it?", "%s joue autre chose. Le suivre ?")
 X(SourceHeosText,
   "The panel restarts and asks a HEOS player (Denon, Marantz) on the network what it plays, from any "
   "service. Lyrics come from wherever the Lyrics setting points.",

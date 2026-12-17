@@ -135,6 +135,8 @@ struct Snapshot {
     String companion;         // base URL in use, empty if none yet
     String sourceNote;        // what the automatic choice found; empty when chosen by hand
     String pairingHint;       // playing through the companion while the server waits for its approval
+    String boxElsewhere;      // source chosen by hand: the hi-fi of the zone shown plays something the
+                              // server does not (Spotify, AirPlay): that player's name; "" when not
 #if BOARD_HAS_QUEUE || BOARD_HAS_GROUPING
     bool canQueueAndGroup = false;   // the source in use offers the queue and zone grouping
 #endif

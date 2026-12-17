@@ -1783,14 +1783,17 @@ void publishOtherSide(sourcechoice::Active active, uint32_t now) {
 // (Spotify, AirPlay, an input the settings count): "" when not. Picking such a zone means that
 // box, and the server has nothing to show for it (2026-12-17: the Roon line of a DNP playing
 // Spotify showed Roon's last track, paused).
-String boxPlayingInstead(const String &serverZoneId) {
-    if (!serverZoneId.length() || settings::source() != settings::SourceKind::Auto || !g_heos.ready()) return "";
+struct BoxPlaying {
+    String pid, device;
+};
+BoxPlaying boxPlaying(const String &serverZoneId) {
+    if (!serverZoneId.length() || !g_heos.ready()) return {};
     Source *music = musicSide();
     auto zones = music ? music->zoneList() : nullptr;
-    if (!zones) return "";
+    if (!zones) return {};
     for (const ZoneInfo &z : *zones) {
         if (z.id != serverZoneId) continue;
-        if (z.state == "playing") return "";
+        if (z.state == "playing") return {};
 #if BOARD_HAS_GROUPING
         const std::vector<String> &ids = z.outputIds;
 #else
@@ -1801,9 +1804,15 @@ String boxPlayingInstead(const String &serverZoneId) {
         xSemaphoreGive(g_lock);
         String dev = hifi::deviceForZone(hifi::parseLinks(settings::hifiLinks()), ids, z.name, players);
         String pid = dev.length() ? heosZoneNamed(dev) : String();
-        return pid.length() && g_heos.zonePlaying(pid) ? pid : String();
+        if (!pid.length() || !g_heos.zonePlaying(pid)) return {};
+        return {pid, dev};
     }
-    return "";
+    return {};
+}
+
+// Auto: picking such a zone means its box.
+String boxPlayingInstead(const String &serverZoneId) {
+    return settings::source() == settings::SourceKind::Auto ? boxPlaying(serverZoneId).pid : String();
 }
 
 // A server zone was picked (and pinned): when its box plays another source, follow the box until
@@ -1895,9 +1904,36 @@ void refreshHeosFilter(uint32_t now) {
 }
 #endif
 
+#if defined(SOURCE_HEOS)
+// A source chosen by hand (server or companion) never follows the hi-fi: when the zone shown is
+// silent while its box plays something else, the header says so with an icon, and a tap offers
+// Automatic (2026-12-17: the VIEWE, left on "directly", showed nothing of the DNP's Spotify).
+// The hi-fi is watched quietly, as Auto does behind the server; every 2 s is plenty for an icon.
+uint32_t g_boxCheckedAt = 0;
+void watchBoxBehindFixedSource(uint32_t now) {
+    tendHeosQuietly(now);
+    refreshHeosFilter(now);
+    if (g_boxCheckedAt && now - g_boxCheckedAt < 2000) return;
+    g_boxCheckedAt = now ? now : 1;
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    String zoneId = g_snap.zoneId, had = g_snap.boxElsewhere;
+    xSemaphoreGive(g_lock);
+    String device = boxPlaying(zoneId).device;
+    if (device == had) return;
+    Serial.printf("[net] zone %s: %s\n", zoneId.c_str(),
+                  device.length() ? ("its hi-fi plays something else: " + device).c_str() : "its hi-fi is back to the server");
+    update([&](Snapshot &s) { s.boxElsewhere = device; });
+}
+#endif
+
 bool chooseSource(uint32_t now) {
     using sourcechoice::Active;
-    if (settings::source() != settings::SourceKind::Auto) return true;
+    if (settings::source() != settings::SourceKind::Auto) {
+#if defined(SOURCE_HEOS)
+        if (settings::source() != settings::SourceKind::Heos) watchBoxBehindFixedSource(now);
+#endif
+        return true;
+    }
     Active was = g_chooser.active();
     Active music = g_chooser.music();
     sourcechoice::Seen seen;
