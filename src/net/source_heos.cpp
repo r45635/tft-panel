@@ -167,6 +167,13 @@ String HeosSource::zoneIdNamed(const String &name) const {
     return String();
 }
 
+bool HeosSource::zonePlaying(const String &zoneId) const {
+    if (!connected_) return false;
+    for (const PlayerState &p : players_)
+        if (heos::pidText(p.info.pid) == zoneId) return p.state == "play" && counts(p);
+    return false;
+}
+
 bool HeosSource::anyZonePlaying() const {
     if (!connected_) return false;
     for (const PlayerState &p : players_)

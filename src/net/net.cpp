@@ -744,6 +744,7 @@ void pickOtherZone(const String &zoneId);
 bool onHeos();                                                  // the hi-fi is the source in use
 bool heosPlayUrl(const String &zoneId, const String &url);      // the wake-up's radio on that player
 String heosZoneNamed(const String &device);                     // a player as a zone id, "" if not heard
+bool followBoxInstead(const String &serverZoneId);               // a silent server zone's box plays
 void followPlayer(const String &zoneId);                        // `auto` moves to that player
 #endif
 
@@ -1448,6 +1449,9 @@ void handleCommand(const Command &c) {
     if (c.type == CmdType::Zone) {
         settings::setZone(String(c.arg));
         Serial.printf("[net] zone %s\n", c.arg[0] ? c.arg : "auto (follow the playing zone)");
+#if defined(SOURCE_HEOS)
+        if (followBoxInstead(String(c.arg))) return;
+#endif
         source().zoneSelectionChanged();   // re-pick at once
         return;
     }
@@ -1774,10 +1778,59 @@ void publishOtherSide(sourcechoice::Active active, uint32_t now) {
 #endif
 }
 
+#if defined(SOURCE_HEOS)
+// The hi-fi player of a music server zone that is silent while that player plays something else
+// (Spotify, AirPlay, an input the settings count): "" when not. Picking such a zone means that
+// box, and the server has nothing to show for it (2026-12-17: the Roon line of a DNP playing
+// Spotify showed Roon's last track, paused).
+String boxPlayingInstead(const String &serverZoneId) {
+    if (!serverZoneId.length() || settings::source() != settings::SourceKind::Auto || !g_heos.ready()) return "";
+    Source *music = musicSide();
+    auto zones = music ? music->zoneList() : nullptr;
+    if (!zones) return "";
+    for (const ZoneInfo &z : *zones) {
+        if (z.id != serverZoneId) continue;
+        if (z.state == "playing") return "";
+#if BOARD_HAS_GROUPING
+        const std::vector<String> &ids = z.outputIds;
+#else
+        const std::vector<String> ids;
+#endif
+        xSemaphoreTake(g_lock, portMAX_DELAY);
+        std::vector<HifiDevice> players = g_snap.hifi;
+        xSemaphoreGive(g_lock);
+        String dev = hifi::deviceForZone(hifi::parseLinks(settings::hifiLinks()), ids, z.name, players);
+        String pid = dev.length() ? heosZoneNamed(dev) : String();
+        return pid.length() && g_heos.zonePlaying(pid) ? pid : String();
+    }
+    return "";
+}
+
+// A server zone was picked (and pinned): when its box plays another source, follow the box until
+// the server plays again; the pin brings the panel back to that zone then. true = done here.
+bool followBoxInstead(const String &serverZoneId) {
+    String pid = boxPlayingInstead(serverZoneId);
+    if (!pid.length() || !g_chooser.pick(true)) return false;
+    g_wantedZone = pid;
+    Serial.printf("[net] auto: zone %s is silent and its hi-fi plays: following the player %s\n",
+                  serverZoneId.c_str(), pid.c_str());
+    g_otherAt = 0;
+    switchTo(g_chooser.active());
+    source().zoneSelectionChanged();
+    return true;
+}
+#endif
+
 // A zone of the other side, picked in the zone list. A server zone is pinned as any pick is; a
 // hi-fi player is followed without touching that pin (g_wantedZone).
 void pickOtherZone(const String &zoneId) {
     bool toHifi = g_chooser.active() != sourcechoice::Active::Heos;
+#if defined(SOURCE_HEOS)
+    if (!toHifi && boxPlayingInstead(zoneId).length()) {
+        settings::setZone(zoneId);
+        if (followBoxInstead(zoneId)) return;
+    }
+#endif
     if (!g_chooser.pick(toHifi)) {
         Serial.printf("[net] zone %s: nothing to switch to\n", zoneId.c_str());
         return;
