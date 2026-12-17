@@ -1,5 +1,5 @@
 // Which server the panel asks for lyrics, and what it says when there is none: the one decision
-// of lyrics_source.cpp, kept free of Arduino and the network so a host test can hold it to its
+// of lyrics_source.cpp, kept free of the network so a host test can hold it to its
 // rules (test/test_lyrics_ladder).
 //
 // The rules, in order - a ladder, not a switch:
@@ -16,6 +16,8 @@
 // in the host test. Only what both offer is used: construction from a literal, ==, length(),
 // [], += of a literal, a string and a char.
 #pragma once
+
+#include "../app/i18n.h"   // what it says is said in the panel's language
 
 namespace net::ladder {
 
@@ -46,7 +48,7 @@ Choice<S> choose(const S &setting, const S &companionUrl, const S &companionApi,
     Choice<S> c;
     if (setting == "none") {
         c.kind = Choice<S>::Kind::Off;
-        c.why = "Lyrics are turned off for this panel";
+        c.why = tr(Str::LyricsOff);
         return c;
     }
     if (companionUrl.length()) {
@@ -63,10 +65,8 @@ Choice<S> choose(const S &setting, const S &companionUrl, const S &companionApi,
     c.kind = Choice<S>::Kind::None;
     // Said in the order the listener can act on: what is missing, then where to fix it. The
     // address is this panel's own page, which is where both answers are typed.
-    c.why = "No lyrics source\n\nNo companion is announcing itself on your network, and no fallback "
-            "lyrics server is set.\nSet one at http://";
-    c.why += host;
-    c.why += ".local";
+    String why = i18n::fmt(Str::LyricsNoSource, S(host).c_str());
+    c.why = why.c_str();
     return c;
 }
 
@@ -83,9 +83,9 @@ struct Refusal {
 
 inline Refusal refusal(int code) {
     switch (code) {
-        case 401: return {"token refused - check the lyrics token on this panel's page", false};
-        case 403: return {"token not allowed lyrics - check your account", false};
-        case 429: return {"daily lyrics limit reached", false};
+        case 401: return {tr(Str::LyricsTokenRefused), false};
+        case 403: return {tr(Str::LyricsTokenNotAllowed), false};
+        case 429: return {tr(Str::LyricsDailyLimit), false};
         default: return {nullptr, true};
     }
 }

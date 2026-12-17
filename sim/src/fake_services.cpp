@@ -90,6 +90,8 @@ String sleepLevels() { return ""; }
 String wakeLevels() { return g_wakeLevels; }
 void setWarmth(uint8_t percent) { g.warmth = percent; }
 uint8_t warmth() { return g.warmth; }
+void setLang(uint8_t) {}
+uint8_t lang() { return 0; }
 void setTz(const String &tz) { g.tz = tz; }
 String tz() { return g.tz.length() ? g.tz : String(DEFAULT_TZ); }
 void forgetWifi() { setWifi(String(), String()); }
@@ -137,7 +139,7 @@ void hifiWatch(bool) {}
 void hifiScan() {}
 
 namespace weather {
-const char *describe(uint8_t) { return "Clear"; }
+const char *describe(uint8_t, i18n::Lang lang) { return tr(Str::WxClear, lang); }
 }
 namespace lyricsrc {
 void forgetDiscovered() {}

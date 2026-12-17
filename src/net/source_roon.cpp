@@ -1,4 +1,5 @@
 #include "source_roon.h"
+#include "../app/i18n.h"
 
 #if defined(SOURCE_ROON)
 
@@ -161,27 +162,26 @@ void DirectSource::zoneSelectionChanged() {
 void DirectSource::onState(void *, tftcore::State state, const char *detail) {
     switch (state) {
         case tftcore::State::Discovering:
-            setPhase(Phase::Discovering, "Looking for the music server on the network...");
+            setPhase(Phase::Discovering, tr(Str::RoonLooking));
             break;
         case tftcore::State::Connecting:
         case tftcore::State::Registering:
-            setPhase(Phase::Discovering, String("Connecting to ") + g_client.serverName());
+            setPhase(Phase::Discovering, i18n::fmt(Str::RoonConnecting, g_client.serverName()));
             break;
         case tftcore::State::NeedsApproval:
-            setPhase(Phase::Pairing, String("Found the music server") +
-                                                (*g_client.serverName() ? String(" \"") + g_client.serverName() + "\"" : String()) +
-                                                ". One step left: in its Settings > Extensions, enable \"" +
-                                                g_displayName + "\"");
+            setPhase(Phase::Pairing, *g_client.serverName()
+                                         ? i18n::fmt(Str::RoonFoundNamed, g_client.serverName(), g_displayName.c_str())
+                                         : i18n::fmt(Str::RoonFound, g_displayName.c_str()));
             break;
         case tftcore::State::Paired: {
             char url[80];
             snprintf(url, sizeof url, "http://%s:%u", g_client.serverHost(), (unsigned)g_client.serverHttpPort());
             publishServer(url);
-            setPhase(Phase::Idle, String("Paired with ") + g_client.serverName());
+            setPhase(Phase::Idle, i18n::fmt(Str::RoonPaired, g_client.serverName()));
             break;
         }
         case tftcore::State::Failed:
-            setPhase(Phase::CompanionError, String("Music server: ") + (detail && *detail ? detail : "connection lost"));
+            setPhase(Phase::CompanionError, i18n::fmt(Str::RoonFailed, detail && *detail ? detail : tr(Str::RoonLost)));
             break;
         default:
             break;
@@ -229,7 +229,7 @@ void DirectSource::publishEverything(const tftcore::ZoneList &zones, const tftco
 #endif
         }
         if (!publishZones(list)) {
-            setPhase(Phase::Idle, "The music server has no zone");
+            setPhase(Phase::Idle, tr(Str::RoonNoZone));
             return;
         }
         if (!healthy_) {   // Wi-Fi up, paired, and a zone list in hand: this image works
@@ -285,7 +285,7 @@ namespace {
 // A refusal, followed by the server's own reply name.
 HttpResult replyResult(const tftcore::Client::Reply &r) {
     if (r.ok) return {200, "", ""};
-    return {-1, "", *r.name ? String("Roon refused it") + " (" + r.name + ")" : String("the music server did not answer")};
+    return {-1, "", *r.name ? i18n::fmt(Str::ErrRefusedName, r.name) : String(tr(Str::ErrNoAnswer))};
 }
 }  // namespace
 
@@ -299,7 +299,7 @@ HttpResult DirectSource::queue(const String &zoneId, QueueItems &out) {
     if constexpr (!board::HAS_QUEUE) return Source::queue(zoneId, out);
     uint32_t now = millis();
     if (strcmp(g_client.queueTarget(), zoneId.c_str())) {   // another zone: ask for its own queue
-        if (!g_client.followQueue(zoneId.c_str(), 20)) return {503, "", "not connected to the music server yet"};
+        if (!g_client.followQueue(zoneId.c_str(), 20)) return {503, "", tr(Str::ErrNotConnectedYet)};
         queueAskedAt_ = now;
         return {202, "", ""};
     }
@@ -315,7 +315,7 @@ HttpResult DirectSource::queue(const String &zoneId, QueueItems &out) {
     g_client.followQueue("");
     g_client.followQueue(zoneId.c_str(), 20);
     queueAskedAt_ = now;
-    return {504, "", "the music server did not answer"};
+    return {504, "", tr(Str::ErrNoAnswer)};
 }
 
 void DirectSource::queueClosed() {
@@ -372,19 +372,19 @@ void DirectSource::command(const Command &c) {
     if (c.type == CmdType::Control) {
         tftcore::Client::Reply r = g_client.control(zoneId.c_str(), c.arg);
         if (r.ok) Serial.printf("[net] control %s ok\n", c.arg);
-        else report((String("Control ") + c.arg).c_str(), r);
+        else report(i18n::fmt(Str::CmdControl, c.arg).c_str(), r);
     } else if (c.type == CmdType::Seek) {
-        report("Seek", g_client.seek(zoneId.c_str(), "absolute", (int32_t)(c.value / 1000)));
+        report(tr(Str::CmdSeek), g_client.seek(zoneId.c_str(), "absolute", (int32_t)(c.value / 1000)));
     } else if (c.type == CmdType::VolumeSet) {
         for (const OutputInfo &o : outputs) {
             if (!forOutput(c, o) || (o.volumeType != "number" && o.volumeType != "db")) continue;
-            report(("Volume " + o.name).c_str(), g_client.changeVolume(o.id.c_str(), "absolute", c.value));
+            report(i18n::fmt(Str::CmdVolumeOf, o.name.c_str()).c_str(), g_client.changeVolume(o.id.c_str(), "absolute", c.value));
             break;   // one output: the named one, else the first with an absolute volume
         }
     } else if (c.type == CmdType::Mute) {
         for (const OutputInfo &o : outputs) {
             if (!forOutput(c, o) || !o.volumeType.length()) continue;
-            report((String(c.direction ? "Mute " : "Unmute ") + o.name).c_str(),
+            report(i18n::fmt(c.direction ? Str::CmdMuteOf : Str::CmdUnmuteOf, o.name.c_str()).c_str(),
                    g_client.mute(o.id.c_str(), c.direction != 0));
         }
     } else if (c.type == CmdType::Offset) {
@@ -394,15 +394,15 @@ void DirectSource::command(const Command &c) {
         int sent = 0;
         for (const OutputInfo &o : outputs) {
             if (!forOutput(c, o) || !o.volumeType.length()) continue;
-            report(("Volume " + o.name).c_str(),
+            report(i18n::fmt(Str::CmdVolumeOf, o.name.c_str()).c_str(),
                    g_client.changeVolume(o.id.c_str(), "relative_step", (float)c.direction));
             sent++;
         }
         if (!sent) {
             HttpResult r;
             r.code = -1;
-            r.message = "this zone has no volume control";
-            commandFailed("Volume", r);
+            r.message = tr(Str::ErrNoVolume);
+            commandFailed(tr(Str::CmdVolume), r);
         }
     }
 }
@@ -413,7 +413,7 @@ HttpResult DirectSource::call(bool load, JsonDocument &body, JsonDocument &resp)
     HttpResult res;
     if (!ready()) {
         res.code = -1;
-        res.message = "not connected to the music server";
+        res.message = tr(Str::ErrNotConnected);
         return res;
     }
     String text = serialise(body);

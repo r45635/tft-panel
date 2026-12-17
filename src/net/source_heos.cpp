@@ -1,4 +1,5 @@
 #include "source_heos.h"
+#include "../app/i18n.h"
 
 #if defined(SOURCE_HEOS)
 
@@ -67,11 +68,11 @@ bool HeosSource::connect(uint32_t now) {
     if (WiFi.status() != WL_CONNECTED) return false;
 
     ensureMdns();
-    setPhase(Phase::Discovering, "Looking for a HEOS player (Denon, Marantz) on the network...");
+    setPhase(Phase::Discovering, tr(Str::HeosLooking));
     String announced;
     String url = mdnsServiceUrl("heos-audio", "tcp", &announced);
     if (!url.length()) {
-        setPhase(Phase::Discovering, "No HEOS player found on the network yet (is the hi-fi on?)");
+        setPhase(Phase::Discovering, tr(Str::HeosNone));
         return false;
     }
     return open(hostOf(url), announced);
@@ -87,7 +88,7 @@ bool HeosSource::connectTo(const String &ip, const String &name, uint32_t now) {
 // The socket to the player at `ip`, the events switched on. Any player serves the whole house.
 bool HeosSource::open(const String &ip, const String &announced) {
     if (!sock_.connect(ip.c_str(), heos::CLI_PORT, 3000)) {
-        setPhase(Phase::CompanionError, "The HEOS player at " + ip + " refuses the connection");
+        setPhase(Phase::CompanionError, i18n::fmt(Str::HeosRefuses, ip.c_str()));
         return false;
     }
     sock_.setNoDelay(true);
@@ -100,7 +101,7 @@ bool HeosSource::open(const String &ip, const String &announced) {
     heos::Reply r;
     if (!request(heos::command("system/register_for_change_events", "enable=on"), doc, r)) {
         dropConnection("no answer to register_for_change_events");
-        setPhase(Phase::CompanionError, "The HEOS player at " + ip + " does not answer");
+        setPhase(Phase::CompanionError, i18n::fmt(Str::HeosNoAnswer, ip.c_str()));
         return false;
     }
     publishServer(host_);
@@ -362,7 +363,7 @@ bool HeosSource::refreshZones() {
     heos::Reply r;
     if (playersDirty_) {
         if (!request(heos::command("player/get_players"), doc, r)) {
-            setPhase(Phase::CompanionError, "The HEOS player does not list the players");
+            setPhase(Phase::CompanionError, tr(Str::HeosNoList));
             return false;
         }
         std::vector<heos::Player> list = heos::players(doc["payload"]);
@@ -379,7 +380,7 @@ bool HeosSource::refreshZones() {
         Serial.printf("[heos] %u player(s)\n", (unsigned)players_.size());
     }
     if (players_.empty()) {
-        setPhase(Phase::Idle, "The HEOS player knows no player");
+        setPhase(Phase::Idle, tr(Str::HeosNoPlayer));
         return false;
     }
     String followedId = followedZoneId();
@@ -391,7 +392,7 @@ bool HeosSource::refreshZones() {
         }
     }
     if (!publishZones(zoneList())) {
-        setPhase(Phase::Idle, "No HEOS player to follow");
+        setPhase(Phase::Idle, tr(Str::HeosNothing));
         return false;
     }
     followedDirty_ = true;
@@ -531,12 +532,12 @@ void HeosSource::command(const Command &c) {
             }
         }
         if (ok) Serial.printf("[heos] control %s ok\n", c.arg);
-        report(String("Control ") + c.arg, ok);
+        report(i18n::fmt(Str::CmdControl, c.arg), ok);
     } else if (c.type == CmdType::Seek) {
         HttpResult res;
         res.code = -1;
-        res.message = "the hi-fi cannot seek";
-        commandFailed("Seek", res);
+        res.message = tr(Str::ErrHifiNoSeek);
+        commandFailed(tr(Str::CmdSeek), res);
         return;
     } else if (c.type == CmdType::VolumeSet) {
         if (!mine(out)) return;
@@ -544,12 +545,12 @@ void HeosSource::command(const Command &c) {
         level = level < 0 ? 0 : level > 100 ? 100 : level;
         bool ok = request(heos::playerCommand("player/set_volume", pid, "level=" + String(level)), doc, r);
         if (ok) p->volume = level;
-        report("Volume " + p->info.name, ok);
+        report(i18n::fmt(Str::CmdVolumeOf, p->info.name.c_str()), ok);
     } else if (c.type == CmdType::Mute) {
         if (!mine(out)) return;
         bool ok = request(heos::playerCommand("player/set_mute", pid, c.direction ? "state=on" : "state=off"), doc, r);
         if (ok) p->muted = c.direction != 0;
-        report(String(c.direction ? "Mute " : "Unmute ") + p->info.name, ok);
+        report(i18n::fmt(c.direction ? Str::CmdMuteOf : Str::CmdUnmuteOf, p->info.name.c_str()), ok);
     } else if (c.type == CmdType::Offset) {
         publishOffset((int32_t)c.value);   // nothing to persist here: holds for this track
         return;
@@ -561,7 +562,7 @@ void HeosSource::command(const Command &c) {
             int v = p->volume + (c.direction > 0 ? VOLUME_STEP : -VOLUME_STEP);
             p->volume = v < 0 ? 0 : v > 100 ? 100 : v;
         }
-        report("Volume " + p->info.name, ok);
+        report(i18n::fmt(Str::CmdVolumeOf, p->info.name.c_str()), ok);
     } else {
         return;   // library, queue, grouping, sleep timer: not this source's
     }

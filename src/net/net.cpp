@@ -1,4 +1,5 @@
 #include "net.h"
+#include "../app/i18n.h"
 
 #include <ArduinoJson.h>
 #include <ESPmDNS.h>
@@ -137,12 +138,12 @@ void closePortal() {
 
 const char *disconnectReasonText(uint8_t r) {
     switch (r) {
-        case WIFI_REASON_NO_AP_FOUND: return "network not found";
+        case WIFI_REASON_NO_AP_FOUND: return tr(Str::WifiNotFound);
         case WIFI_REASON_AUTH_FAIL:
         case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
-        case WIFI_REASON_HANDSHAKE_TIMEOUT: return "wrong password?";
-        case WIFI_REASON_ASSOC_FAIL: return "association refused";
-        case 0: return "timeout";
+        case WIFI_REASON_HANDSHAKE_TIMEOUT: return tr(Str::WifiWrongPass);
+        case WIFI_REASON_ASSOC_FAIL: return tr(Str::WifiAssocRefused);
+        case 0: return tr(Str::WifiTimeout);
         default: return WiFi.disconnectReasonName((wifi_err_reason_t)r);
     }
 }
@@ -601,7 +602,7 @@ void publishIdle(const NowPlaying *zone) {
         });
         g_outputsZone = zone ? zone->zoneId : String();
     }
-    setPhase(Phase::Idle, "Nothing playing in " + zoneName);
+    setPhase(Phase::Idle, i18n::fmt(Str::StatusNothingPlaying, zoneName.c_str()));
 }
 
 // The position clock, the track change, the cover and the lyrics: the same for every source.
@@ -634,7 +635,8 @@ void publishNowPlaying(NowPlaying np) {
             s.lyricsSerial++;
         }
     });
-    setPhase(Phase::Playing, np.state == "playing" ? "Playing" : np.state == "paused" ? "Paused" : np.state);
+    setPhase(Phase::Playing, np.state == "playing" ? String(tr(Str::StatusPlaying))
+                          : np.state == "paused" ? String(tr(Str::StatusPaused)) : np.state);
 
     if (newTrack) {
         g_trackKey = key;
@@ -721,7 +723,8 @@ void publishNews(const String &headlines, const String &problem) {
 }
 
 void commandFailed(const String &what, const HttpResult &r) {
-    String msg = what + " failed: " + (r.message.length() ? r.message : "HTTP " + String(r.code));
+    String msg = i18n::fmt(Str::CmdFailed, what.c_str(),
+                           (r.message.length() ? r.message : "HTTP " + String(r.code)).c_str());
     Serial.printf("[net] %s\n", msg.c_str());
     update([&](Snapshot &s) {
         s.commandError = msg;
@@ -766,11 +769,11 @@ void runGroup(const String &arg, bool join) {
     if (target) ids = join ? (host ? group::joinOutputs(host->outputIds, target->outputIds) : ids)
                            : group::splitOutputs(target->outputIds);
     if (ids.empty()) {   // a zone gone or regrouped since the picker was drawn
-        internal::commandFailed(join ? "Group" : "Ungroup", {0, "", "the zones changed, try again"});
+        internal::commandFailed(join ? tr(Str::CmdGroup) : tr(Str::Ungroup), {0, "", tr(Str::ErrZonesChanged)});
         return;
     }
     HttpResult r = source().groupOutputs(ids, join);
-    if (r.code != 200) internal::commandFailed(join ? "Group" : "Ungroup", r);
+    if (r.code != 200) internal::commandFailed(join ? tr(Str::CmdGroup) : tr(Str::Ungroup), r);
 }
 
 // "<from>\n<to>": moves the music and follows it. The follow is set before the request, since a
@@ -786,7 +789,7 @@ void runTransfer(const String &arg) {
         return;
     }
     pick::cancelMove(g_pickMemory);
-    internal::commandFailed("Play here", r);
+    internal::commandFailed(tr(Str::CmdPlayHere), r);
 }
 #endif
 
@@ -906,7 +909,7 @@ void checkRestore(uint32_t now, const std::vector<OutputInfo> &outputs, bool pla
         g_restoreCheckAt = now + RESTORE_CHECK_MS;
         return;
     } else {
-        String msg = "Sleep timer: volume not put back";
+        String msg = tr(Str::SleepNotRestored);
         Serial.printf("[sleep] %s on %u output(s)\n", msg.c_str(), (unsigned)wrong.size());
         update([&](Snapshot &s) {
             s.commandError = msg;
@@ -961,10 +964,21 @@ void publishWake(bool ringing) {
     update([&](Snapshot &s) { s.wakeRinging = ringing; });
 }
 
+// wake::failureText(), on the screen.
+const char *failureLabel(wake::Failure f) {
+    switch (f) {
+        case wake::Failure::ZoneNotFound: return tr(Str::WakeFailZone);
+        case wake::Failure::NoZone: return tr(Str::WakeNoZonePlay);
+        case wake::Failure::NoAnswer: return tr(Str::WakeFailNoAnswer);
+        case wake::Failure::NeverPlayed: return tr(Str::WakeFailSilent);
+        default: return tr(Str::WakeFailStopped);
+    }
+}
+
 void wakeFailed(const String &why) {
     Serial.printf("[wake] %s\n", why.c_str());
     update([&](Snapshot &s) {
-        s.commandError = "Wake-up: " + why;
+        s.commandError = i18n::fmt(Str::WakeFailed, why.c_str());
         s.commandErrorAt = millis();
     });
 }
@@ -1009,7 +1023,7 @@ bool wakeBackup(uint32_t now, wake::Failure f, const std::vector<OutputInfo> *ou
         Serial.printf("[wake] no backup radio: no HEOS player known for \"%s\" (`hifi link`)\n", zoneName.c_str());
         return false;
     }
-    wakeFailed(String(wake::failureText(f)) + ", the radio on " + dev + " instead");
+    wakeFailed(i18n::fmt(Str::WakeRadioInstead, failureLabel(f), dev.c_str()));
     if (!g_wakeLevels.empty()) wakeRestoreUsual();   // the server's outputs as they were
     g_wakeLevels.clear();
     g_wakeAt = g_wakeStopAt = g_wakeRisenAt = g_wakeHandAt = 0;
@@ -1051,14 +1065,14 @@ void ringWake(uint32_t now) {
             }
         }
         if (!z) {
-            if (!wakeBackup(now, wake::Failure::ZoneNotFound, nullptr)) wakeFailed("zone \"" + name + "\" not found");
+            if (!wakeBackup(now, wake::Failure::ZoneNotFound, nullptr)) wakeFailed(i18n::fmt(Str::WakeZoneNotFound, name.c_str()));
             return;
         }
         if (z->id != id) settings::setWakeZone(z->id, z->name);   // renamed by a group change: follow it
         target = z->id;
     }
     if (!target.length()) {
-        if (!wakeBackup(now, wake::Failure::NoZone, nullptr)) wakeFailed("no zone to play");
+        if (!wakeBackup(now, wake::Failure::NoZone, nullptr)) wakeFailed(tr(Str::WakeNoZonePlay));
         return;
     }
 #if defined(SOURCE_HEOS)
@@ -1135,12 +1149,12 @@ void beginWake(uint32_t now, bool playing, const std::vector<OutputInfo> &output
     if (player && radio.length()) {
         g_wakeOnRadio = true;   // tried: a silent radio is not tried again as a backup
         played = heosPlayUrl(g_wakeTarget, radio);
-        if (!played) wakeFailed("the radio did not start, playing what the player had");
+        if (!played) wakeFailed(tr(Str::WakeRadioNoStart));
     }
 #endif
     if (!played && !player && music.length() && board::HAS_LIBRARY) {
         played = lib::playByName(music);
-        if (!played) wakeFailed("\"" + music + "\" not found, playing what the zone had");
+        if (!played) wakeFailed(i18n::fmt(Str::WakeMusicNotFound, music.c_str()));
     }
     if (!played) {
         Command c{};
@@ -1214,7 +1228,7 @@ void tickWake(uint32_t now) {
         } else if (now - g_wakeAskedAt > 20000) {
             g_wakeAskedAt = 0;
             if (!wakeBackup(now, wake::Failure::NoAnswer, nullptr)) {
-                wakeFailed("the zone did not answer");
+                wakeFailed(tr(Str::WakeFailNoAnswer));
                 endWake("gave up");
             }
         }
@@ -1542,7 +1556,7 @@ void task(void *) {
         settings::Settings st = settings::get();
         if (!st.wifiSsid.length()) {
             openPortalNow();
-            setPhase(Phase::Setup, "Wi-Fi not set up: join the panel's network to configure it");
+            setPhase(Phase::Setup, tr(Str::WifiNotSetUp));
             delay(10);
             continue;
         }
@@ -1552,10 +1566,10 @@ void task(void *) {
             if (!g_wifiDownSince) g_wifiDownSince = now;
             if (!wifiStarted || now - g_wifiAttemptAt > WIFI_TIMEOUT_MS) {
                 if (wifiStarted) {
-                    setPhase(Phase::WifiFailed, "Cannot join \"" + st.wifiSsid + "\": " +
-                                                    disconnectReasonText(g_lastDisconnectReason) + " - retrying");
+                    setPhase(Phase::WifiFailed, i18n::fmt(Str::WifiCannotJoin, st.wifiSsid.c_str(),
+                                                          disconnectReasonText(g_lastDisconnectReason)));
                 } else {
-                    setPhase(Phase::WifiConnecting, "Joining Wi-Fi \"" + st.wifiSsid + "\"...");
+                    setPhase(Phase::WifiConnecting, i18n::fmt(Str::WifiJoining, st.wifiSsid.c_str()));
                 }
                 if (!portal::active()) WiFi.mode(WIFI_STA);
                 WiFi.begin(st.wifiSsid.c_str(), st.wifiPass.c_str());
@@ -1732,7 +1746,6 @@ Source *musicSide() {
 #if defined(SOURCE_HEOS)
 constexpr uint32_t OTHER_SIDE_MS = 2000;
 // The hi-fi side of the zone list, named by what it is to a listener: not the server (2026-12-15).
-constexpr const char *OTHER_SOURCES = "Other sources: Spotify, AirPlay, TV...";
 uint32_t g_otherAt = 0;
 String g_otherSig;
 #endif
@@ -1752,8 +1765,9 @@ void publishOtherSide(sourcechoice::Active active, uint32_t now) {
     g_otherSig = sig;
     update([&](Snapshot &s) {
         s.otherZones = list;
-        s.zonesHeading = list ? (onHifi ? OTHER_SOURCES : "Music server") : "";
-        s.otherHeading = list ? (onHifi ? "Music server" : OTHER_SOURCES) : "";
+        const char *other = tr(Str::OtherSources), *server = tr(Str::MusicServer);
+        s.zonesHeading = list ? (onHifi ? other : server) : "";
+        s.otherHeading = list ? (onHifi ? server : other) : "";
     });
 #else
     (void)active, (void)now;
