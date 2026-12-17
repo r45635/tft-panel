@@ -55,6 +55,8 @@ class HeosSource : public Source {
     bool playUrl(heos::Pid pid, const String &url);
     // The player that announces itself as `name` (hifi_power's device name), as a zone id: "" if none.
     String zoneIdNamed(const String &name) const;
+    // That player plays something the panel would follow (not the server's own stream).
+    bool zonePlaying(const String &zoneId) const;
 
     void command(const Command &c) override;
     bool fetchLyrics(const String &zoneId) override;

@@ -177,7 +177,10 @@ play/pause, next, volume − / +, settings.
   there: it is the same music as the server's zone. A zone in the other part moves the panel
   there: pick your music server's zone while Spotify still plays on the hi-fi, and the panel stays
   on the server until the hi-fi starts a new stream; pick a player under *Other sources* while
-  the server plays, and it stays there until the server starts playing again.
+  the server plays, and it stays there until the server starts playing again. One exception: a
+  server zone that is silent while its own hi-fi plays something else (Spotify on the same
+  network player) shows that player, since it is the same box; the panel comes back to that zone
+  when the server plays again. Its hi-fi is the one linked to it, or the player named like it.
 
   ![Zones](images/zones.png)
 
