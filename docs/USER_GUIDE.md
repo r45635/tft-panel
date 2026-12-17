@@ -181,6 +181,10 @@ play/pause, next, volume − / +, settings.
   server zone that is silent while its own hi-fi plays something else (Spotify on the same
   network player) shows that player, since it is the same box; the panel comes back to that zone
   when the server plays again. Its hi-fi is the one linked to it, or the player named like it.
+  With *Music from* set by hand to the server or the companion, the panel does not follow the
+  hi-fi: when the zone shown is silent while its hi-fi plays something else, a small note in a
+  green circle appears right of the zone's name. Tap it to switch to *Automatic* (the panel
+  restarts).
 
   ![Zones](images/zones.png)
 

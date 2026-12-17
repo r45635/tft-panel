@@ -485,6 +485,21 @@ produce. Nothing here plays sound.
 Report anything cut off, overlapping or left in English with a `screenshot` (`backdrop off`
 first). Error details from a server (lyrics, update, images) may stay English: note which.
 
+### Hi-fi icon behind a source chosen by hand (2026-12-17)
+
+A HEOS player linked to (or named like) a server zone. Step 3 plays sound: low volume, nobody
+listening.
+
+1. `source direct`, then `zone <id>` of that zone, nothing playing anywhere: no icon right of the
+   zone's name. The boot log shows `[heos] connected to …` (the players watched quietly).
+2. Play the server on that zone: still no icon.
+3. Stop the server; start Spotify (or AirPlay) on that player. Within a few seconds the log says
+   `[net] zone <id>: its hi-fi plays something else: <player>` and a green note sits right of the
+   zone's name. Stop Spotify: `its hi-fi is back to the server`, and the note goes.
+4. With the note shown, tap it: a box `<player> plays something else. Follow it?` with *Restart*
+   and *Cancel*. *Cancel* closes it; *Restart* comes back in *Automatic*, following the player.
+5. `source auto`: no note ever (Automatic follows the player itself).
+
 ### Flash headroom
 
 **LVGL cut to what the panel draws** — any board; the simulator already proved every screen
