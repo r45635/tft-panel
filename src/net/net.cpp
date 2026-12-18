@@ -1918,10 +1918,13 @@ void watchBoxBehindFixedSource(uint32_t now) {
     xSemaphoreTake(g_lock, portMAX_DELAY);
     String zoneId = g_snap.zoneId, had = g_snap.boxElsewhere;
     xSemaphoreGive(g_lock);
-    String device = boxPlaying(zoneId).device;
+    String device = boxPlaying(zoneId).device;   // "" while no zone is shown (a zone change)
     if (device == had) return;
-    Serial.printf("[net] zone %s: %s\n", zoneId.c_str(),
-                  device.length() ? ("its hi-fi plays something else: " + device).c_str() : "its hi-fi is back to the server");
+    if (device.length())
+        Serial.printf("[net] zone %s is silent and its hi-fi plays something else: %s (icon on)\n", zoneId.c_str(),
+                      device.c_str());
+    else
+        Serial.printf("[net] hi-fi icon off\n");
     update([&](Snapshot &s) { s.boxElsewhere = device; });
 }
 #endif

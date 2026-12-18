@@ -494,8 +494,9 @@ listening.
    zone's name. The boot log shows `[heos] connected to …` (the players watched quietly).
 2. Play the server on that zone: still no icon.
 3. Stop the server; start Spotify (or AirPlay) on that player. Within a few seconds the log says
-   `[net] zone <id>: its hi-fi plays something else: <player>` and a green note sits right of the
-   zone's name. Stop Spotify: `its hi-fi is back to the server`, and the note goes.
+   `[net] zone <id> is silent and its hi-fi plays something else: <player> (icon on)` and a green
+   note sits right of the zone's name. Stop Spotify, or pick another zone: `[net] hi-fi icon off`,
+   and the note goes.
 4. With the note shown, tap it: a box `<player> plays something else. Follow it?` with *Restart*
    and *Cancel*. *Cancel* closes it; *Restart* comes back in *Automatic*, following the player.
 5. `source auto`: no note ever (Automatic follows the player itself).
