@@ -63,6 +63,7 @@ const int THUMB_GAP = X(14);
 
 // Header
 lv_obj_t *g_zone = nullptr, *g_status = nullptr;
+lv_obj_t *g_boxBadge = nullptr;   // the zone's hi-fi plays something the source chosen by hand does not show
 // The sleep timer: a small ring in the header (the minutes left inside, the arc emptying), shown
 // while it runs and, faint, while the controls are up; a tap opens its page.
 lv_obj_t *g_sleepBtn = nullptr, *g_sleepArc = nullptr, *g_sleepBtnLabel = nullptr;
@@ -2383,6 +2384,25 @@ void build() {
     lv_obj_set_clickable(mark, false);
     g_zone = label(g_scr, fonts::ui16, COL_MID);
     lv_obj_set_pos(g_zone, X(24) + tft_icon.header.w + S(8), Y(12));
+    // A source chosen by hand (server, companion) does not follow the hi-fi: when the zone's box
+    // plays something else (Spotify, AirPlay), a note in the accent colour sits right of the zone's
+    // name, and a tap offers Automatic. An icon, not a sentence: it stays as long as that lasts.
+    g_boxBadge = lv_button_create(g_scr);
+    lv_obj_set_size(g_boxBadge, S(26), S(26));
+    lv_obj_set_style_radius(g_boxBadge, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_shadow_width(g_boxBadge, 0, 0);
+    lv_obj_set_style_pad_all(g_boxBadge, 0, 0);
+    lv_obj_set_style_bg_color(g_boxBadge, lv_color_hex(COL_ACCENT), 0);
+    lv_obj_set_ext_click_area(g_boxBadge, S(14));
+    lv_obj_t *note = label(g_boxBadge, fonts::ui16, 0x15161A);
+    lv_label_set_text(note, LV_SYMBOL_AUDIO);
+    lv_obj_center(note);
+    lv_obj_add_event_cb(g_boxBadge, [](lv_event_t *) {
+        if (!g_s.boxElsewhere.length()) return;
+        settingsui::askSource(settings::SourceKind::Auto,
+                              i18n::fmt(Str::BoxElsewhereTitle, g_s.boxElsewhere.c_str()).c_str());
+    }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_set_hidden(g_boxBadge, true);
     buildSleepButton();
     g_status = label(g_scr, fonts::ui16, COL_DIM);
     lv_obj_set_width(g_status, X(460));
@@ -2603,6 +2623,12 @@ void applySnapshot() {
     }
 
     setText(g_zone, g_s.zoneName.length() ? (g_s.zoneName + (g_s.zonePinned ? "" : "  (auto)")).c_str() : "");
+    bool box = g_s.boxElsewhere.length() && g_s.zoneName.length() && !g_s.portalActive;
+    setHidden(g_boxBadge, !box);
+    if (box) {
+        lv_obj_update_layout(g_zone);
+        lv_obj_align_to(g_boxBadge, g_zone, LV_ALIGN_OUT_RIGHT_MID, S(10), 0);
+    }
     bool bad = g_s.phase == net::Phase::WifiFailed || g_s.phase == net::Phase::CompanionError;
     g_errorShown = g_s.commandError.length() && millis() - g_s.commandErrorAt < COMMAND_ERROR_MS;
     setTextColour(g_status, bad || g_errorShown ? COL_ERROR : COL_DIM);
@@ -3030,6 +3056,12 @@ bool showcase(const String &what) {
         for (lv_obj_t *o : {g_volPopup, g_offPopup, g_slpPopup, g_wakePopup, g_ringPopup, g_musicEdit, g_codePopup, g_otaConfirm, g_otaProgress, g_otaBadge, g_clock})
             setHidden(o, true);
         closePicker();
+        // A question box left open (hifi-elsewhere-ask) sits on the top layer, in its backdrop.
+        for (int32_t i = (int32_t)lv_obj_get_child_count(lv_layer_top()) - 1; i >= 0; i--) {
+            lv_obj_t *c = lv_obj_get_child(lv_layer_top(), i);
+            lv_obj_t *box = lv_obj_get_child(c, 0);
+            if (box && lv_obj_check_type(box, &lv_msgbox_class)) lv_msgbox_close(box);
+        }
         showControls(false);
         g_clockForced = false;
         endSeekDrag();
@@ -3128,6 +3160,11 @@ bool showcase(const String &what) {
         g_hintStarted = false;
         showcase::fakePairingHint(g_s);
         applySnapshot();
+    } else if (what == "hifi-elsewhere" || what == "hifi-elsewhere-ask") {   // source chosen by hand; the
+        showView(View::Lyrics);                                              // zone's box plays something else
+        g_s.boxElsewhere = g_s.zoneName;
+        applySnapshot();
+        if (what == "hifi-elsewhere-ask") lv_obj_send_event(g_boxBadge, LV_EVENT_CLICKED, nullptr);
     } else if (what == "searching" || what == "found-companion" || what == "pairing") {
         showcase::fakeSearching(g_s, what);
         applySnapshot();

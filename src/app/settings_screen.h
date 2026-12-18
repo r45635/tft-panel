@@ -6,6 +6,7 @@
 
 #include "../net/net.h"
 #include "../net/ota.h"
+#include "../net/settings.h"
 
 namespace settingsui {
 
@@ -26,6 +27,7 @@ bool isOpen();
 void showColourTest();   // the colour test card (also from the console: colours)
 void showPageQr();       // the address QR dialog (console: settings qr)
 void closePageQr();      // the address QR dialog, closed when the code must be read instead
+void askSource(settings::SourceKind kind, const char *title);   // switch source? (restarts)
 
 // Live values (Wi-Fi, firmware, about); cheap when nothing changed.
 void refresh(const net::Snapshot &s, const ota::Status &o);

@@ -277,12 +277,16 @@ void showLyricsSource() {
 }
 
 // A source owns its connection to its server, so swapping one for the other is a restart.
-void confirmSource(settings::SourceKind kind) {
+// `title` replaces the usual question (the header's hi-fi icon asks its own).
+void confirmSource(settings::SourceKind kind, const char *title = nullptr) {
     bool direct = kind == settings::SourceKind::Direct, automatic = kind == settings::SourceKind::Auto,
          heos = kind == settings::SourceKind::Heos;
     lv_obj_t *mb = lv_msgbox_create(nullptr);
-    lv_msgbox_add_title(mb, automatic ? tr(Str::SourceAutoTitle) : direct ? tr(Str::SourceDirectTitle)
-                            : heos ? tr(Str::SourceHeosTitle) : tr(Str::SourceCompanionTitle));
+    lv_msgbox_add_title(mb, title       ? title
+                            : automatic ? tr(Str::SourceAutoTitle)
+                            : direct    ? tr(Str::SourceDirectTitle)
+                            : heos      ? tr(Str::SourceHeosTitle)
+                                        : tr(Str::SourceCompanionTitle));
     lv_msgbox_add_text(mb, heos ? tr(Str::SourceHeosText)
 #if defined(SOURCE_HEOS)
                            : automatic ? tr(Str::SourceAutoTextHeos)
@@ -634,6 +638,7 @@ bool isOpen() { return (g_root && !lv_obj_is_hidden(g_root)) || (g_colourTest &&
 // Called when the page asks for the code: the QR has done its job, and nothing should stand
 // between the reader and the six digits.
 void showPageQr() { showPageQrBox(); }
+void askSource(settings::SourceKind kind, const char *title) { confirmSource(kind, title); }
 
 void closePageQr() {
     if (!g_pageQr) return;
