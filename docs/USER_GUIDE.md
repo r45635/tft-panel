@@ -184,7 +184,8 @@ play/pause, next, volume − / +, settings.
   With *Music from* set by hand to the server or the companion, the panel does not follow the
   hi-fi: when the zone shown is silent while its hi-fi plays something else, a small note in a
   green circle appears right of the zone's name. Tap it to switch to *Automatic* (the panel
-  restarts).
+  restarts). The panel's web page shows the same note at the top, with a button that does the
+  same (it asks the code on the panel's screen, like any change there).
 
   ![Zones](images/zones.png)
 

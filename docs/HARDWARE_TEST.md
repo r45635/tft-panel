@@ -500,6 +500,9 @@ listening.
 4. With the note shown, tap it: a box `<player> plays something else. Follow it?` with *Restart*
    and *Cancel*. *Cancel* closes it; *Restart* comes back in *Automatic*, following the player.
 5. `source auto`: no note ever (Automatic follows the player itself).
+6. The panel's web page while the note shows: the same note at the top, with *Follow it: switch
+   to Automatic*. A wrong code: refused, and the page keeps every other field as stored. The
+   right code (on the screen, or `[web] code` on the console): the panel restarts in Automatic.
 
 ### Flash headroom
 
