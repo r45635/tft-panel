@@ -508,6 +508,9 @@ X(WebSrcAuto, "Whatever the panel finds on the network", "Ce que le panneau trou
 X(WebSrcCompanion, "The TextFromTrack companion", "Le compagnon TextFromTrack")
 X(WebSrcDirect, "The music server, directly", "Le serveur de musique, en direct")
 X(WebSourceLabel, "Where the music information comes from", "D’où viennent les informations sur la musique")
+X(WebBoxElsewhere, "%s plays something else (Spotify, AirPlay…), which the source chosen here does not show.",
+  "%s joue autre chose (Spotify, AirPlay…), que la source choisie ici n’affiche pas.")
+X(WebBoxFollow, "Follow it: switch to Automatic", "Le suivre : passer en Automatique")
 X(WebLnCompanionMode, "In companion mode the companion supplies the lyrics; this setting is used in direct mode.",
   "En mode compagnon, c’est le compagnon qui fournit les paroles ; ce réglage sert en mode direct.")
 X(WebLnOff, "Lyrics are turned off.", "Les paroles sont désactivées.")
