@@ -48,10 +48,13 @@ button{background:#6db56d;color:#15161a;border:0;margin-top:22px}
 .warn{background:#202127;border-left:3px solid #d08a3e;padding:8px 12px;border-radius:4px;font-size:15px}
 .found{color:#8a8b87;font-size:15px;margin:6px 0 0}
 .bad{background:#2a1d1b;border-left:3px solid #d2605a;padding:8px 12px;border-radius:4px}
+.box{background:#202127;border-left:3px solid #6db56d;padding:10px 12px;border-radius:4px}
+.box p{margin:0}.box button{margin-top:10px}.note{display:inline-block;width:26px;height:26px;border-radius:13px;background:#6db56d;color:#15161a;text-align:center;line-height:26px;margin-right:8px}
 .forget{margin-top:28px}.forget button{background:#2f3037;color:#c9cac6;width:auto;padding:6px 14px;margin:0}
 a{color:#6db56d}</style></head><body>
 <h1>%NAME%</h1><p class=who>%WHO%</p>
 %MSG%
+%BOXNOTE%
 <form method=post action=/settings>
 %CODEROW%
 <label>%SRCLABEL%
@@ -343,9 +346,11 @@ void sendSettings(const String &message, bool error = false, bool keepTyped = fa
     if (trusted) g_code = 0;        // nothing to type, so nothing on the panel's screen
     else newCode();
     settings::Settings st = settings::get();
-    // On a refusal the page comes back with what was typed, not with what is stored.
+    // On a refusal the page comes back with what was typed, not with what is stored. A field the
+    // request did not carry (the hi-fi note's form sends the source only) shows what is stored:
+    // blank, it would erase the setting at the next save.
     auto val = [&](const char *name, const String &stored) {
-        return keepTyped ? g_server->arg(name) : stored;
+        return keepTyped && g_server->hasArg(name) ? g_server->arg(name) : stored;
     };
     String h = FPSTR(SETTINGS_PAGE);
     i18n::fillPage(h);              // first: some of its words carry %NAME% and the like
@@ -367,6 +372,21 @@ void sendSettings(const String &message, bool error = false, bool keepTyped = fa
     h.replace("%FORGET%", trusted ? String("<form class=forget method=post action=/forget><button>") +
                                         tr(Str::WebForgetBrowser) + "</button></form>"
                                   : String());
+    // The panel's header note, here too: the zone shown is silent while its hi-fi plays something
+    // a source chosen by hand does not show. A form of its own that sends the source only (a field
+    // a request does not carry is left alone), behind the same code as the rest of the page.
+    String boxNote;
+    String boxDevice = net::snapshot().boxElsewhere;
+    if (boxDevice.length() && st.source != settings::SourceKind::Auto && st.source != settings::SourceKind::Heos) {
+        boxNote = "<form class=box method=post action=/settings><p><span class=note>&#9835;</span>" +
+                  i18n::fmt(Str::WebBoxElsewhere, esc(boxDevice).c_str()) + "</p>" +
+                  "<input type=hidden name=source value=auto>" +
+                  (trusted ? String()
+                           : String("<input name=code inputmode=numeric maxlength=6 required autocomplete=off "
+                                    "placeholder=\"") + tr(Str::WebCodePlaceholder) + "\">") +
+                  "<button>" + tr(Str::WebBoxFollow) + "</button></form>";
+    }
+    h.replace("%BOXNOTE%", boxNote);
     h.replace("%SRCLABEL%", tr(Str::WebSourceLabel));
     h.replace("%SRCA%", tr(Str::WebSrcAuto));
     h.replace("%SRCC%", tr(Str::WebSrcCompanion));
