@@ -504,6 +504,22 @@ listening.
    to Automatic*. A wrong code: refused, and the page keeps every other field as stored. The
    right code (on the screen, or `[web] code` on the console): the panel restarts in Automatic.
 
+### Setup portal away from the stored network (2026-12-22)
+
+Any board, with its stored Wi-Fi out of reach (taken elsewhere, or `wifi NoSuchNet x` and the real
+network typed back in step 4). Checked on the CrowPanel with an iPhone, 2026-12-22.
+
+1. After a minute: `[portal] AP … up`, then `[net] setup portal open: not trying "<ssid>" until a
+   scan hears it`, then `[net] Wi-Fi scan: N networks`. No `NO_AP_FOUND` lines after it, and no
+   `Wi-Fi scan could not start`.
+2. Join the panel's network from a phone: the setup page comes up within a few seconds (the log
+   stamps `a device joined` and the first `GET`), and it lists the networks around.
+3. Leave the page open a minute: the phone stays on the panel's network. On an iPhone the sheet's
+   button turns from *Cancel* to *Done* once the page has been shown.
+4. Pick the network, type its password, save: the panel restarts and joins it.
+5. Back home with the stored network in reach and the portal open, no phone on it: within a
+   minute `[net] "<ssid>" heard again, joining`, and the portal closes on its own.
+
 ### Flash headroom
 
 **LVGL cut to what the panel draws** — any board; the simulator already proved every screen

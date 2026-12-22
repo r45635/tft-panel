@@ -73,6 +73,12 @@ bool g_backdropWanted = true;
 QueueHandle_t g_commands = nullptr;
 volatile bool g_scanRequested = false;
 uint32_t g_lastScanAt = 0;
+// While the portal is open and the stored network does not answer, the station is held idle: each
+// try sweeps every channel, which takes the AP off its own (a phone on it loses the page: "address
+// not found") and makes the driver refuse scans ("sta is connecting"), so the page lists nothing.
+// The portal's own scans say when the network is back; only then is it tried again.
+bool g_staHeld = false;
+bool g_savedHeard = false;   // the last scan heard the stored network
 PositionClock g_clock;
 uint32_t g_lyricsFetchedAt = 0;
 int g_lyricsRetries = 0;
@@ -1496,6 +1502,8 @@ void tickScan() {
             else if (rssi > same->rssi) same->rssi = rssi;
         }
         WiFi.scanDelete();
+        String saved = settings::get().wifiSsid;
+        g_savedHeard = saved.length() && std::any_of(nets->begin(), nets->end(), [&](const WifiNet &w) { return w.ssid == saved; });
         std::sort(nets->begin(), nets->end(), [](const WifiNet &a, const WifiNet &b) { return a.rssi > b.rssi; });
         Serial.printf("[net] Wi-Fi scan: %u networks\n", (unsigned)nets->size());
         update([&](Snapshot &s) {
@@ -1553,6 +1561,8 @@ void task(void *) {
         if (g_reconnectRequested) {
             g_reconnectRequested = false;
             WiFi.disconnect();
+            WiFi.setAutoReconnect(true);
+            g_staHeld = false;
             wifiStarted = false;
             resetSession();
         }
@@ -1568,7 +1578,24 @@ void task(void *) {
         if (WiFi.status() != WL_CONNECTED) {
             uint32_t now = millis();
             if (!g_wifiDownSince) g_wifiDownSince = now;
-            if (!wifiStarted || now - g_wifiAttemptAt > WIFI_TIMEOUT_MS) {
+            if (portal::active() && wifiStarted) {
+                if (!g_staHeld && now - g_wifiAttemptAt >= WIFI_TIMEOUT_MS) {
+                    WiFi.setAutoReconnect(false);
+                    WiFi.disconnect();
+                    g_staHeld = true;
+                    g_savedHeard = false;
+                    g_scanRequested = true;   // the page's list, now that the driver can scan
+                    Serial.printf("[net] setup portal open: not trying \"%s\" until a scan hears it\n",
+                                  st.wifiSsid.c_str());
+                } else if (g_staHeld && g_savedHeard) {
+                    g_savedHeard = false;
+                    g_staHeld = false;
+                    Serial.printf("[net] \"%s\" heard again, joining\n", st.wifiSsid.c_str());
+                    WiFi.setAutoReconnect(true);
+                    WiFi.begin(st.wifiSsid.c_str(), st.wifiPass.c_str());
+                    g_wifiAttemptAt = now;
+                }
+            } else if (!wifiStarted || now - g_wifiAttemptAt > WIFI_TIMEOUT_MS) {
                 if (wifiStarted) {
                     setPhase(Phase::WifiFailed, i18n::fmt(Str::WifiCannotJoin, st.wifiSsid.c_str(),
                                                           disconnectReasonText(g_lastDisconnectReason)));
@@ -1580,7 +1607,10 @@ void task(void *) {
                 wifiStarted = true;
                 g_wifiAttemptAt = now;
             }
-            if (now - g_wifiDownSince > WIFI_PORTAL_AFTER_MS) openPortalNow();
+            if (now - g_wifiDownSince > WIFI_PORTAL_AFTER_MS && !portal::active()) {
+                openPortalNow();
+                g_wifiAttemptAt = now - WIFI_TIMEOUT_MS;   // hold the station now, not after this try
+            }
             ota::tick(false);   // tells the rollback window the link is down, nothing else
             delay(20);
             continue;
@@ -1588,6 +1618,8 @@ void task(void *) {
 
         if (g_wifiDownSince) {
             g_wifiDownSince = 0;
+            if (g_staHeld) WiFi.setAutoReconnect(true);
+            g_staHeld = false;
             String ip = WiFi.localIP().toString();
             Serial.printf("[net] Wi-Fi up, ip %s, rssi %d dBm\n", ip.c_str(), WiFi.RSSI());
             update([&](Snapshot &s) { s.staIp = ip; });
