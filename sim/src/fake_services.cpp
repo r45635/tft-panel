@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "../../src/app/showcase.h"
+#include "../../src/net/lyrics_device.h"
 #include "../../src/net/lyrics_source.h"
 #include "../../src/net/net.h"
 #include "../../src/net/ota.h"
@@ -143,6 +144,11 @@ const char *describe(uint8_t, i18n::Lang lang) { return tr(Str::WxClear, lang); 
 }
 namespace lyricsrc {
 void forgetDiscovered() {}
+}
+namespace lyricsdevice {   // the showcase never links: the box stays on "Asking"
+void startLink() {}
+void cancelLink() {}
+Link link() { return Link(); }
 }
 void relookupLyrics() {}
 }  // namespace net

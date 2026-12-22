@@ -1,5 +1,6 @@
 #include "settings_screen.h"
 
+#include "../net/lyrics_device.h"
 #include "../net/lyrics_source.h"
 
 #include "../layout.h"
@@ -192,6 +193,56 @@ void showPageQrBox() {
                         LV_EVENT_CLICKED, mb);
     g_pageQr = mb;
     lv_obj_add_event_cb(mb, [](lv_event_t *) { g_pageQr = nullptr; }, LV_EVENT_DELETE, nullptr);
+}
+
+// Linking to a TextFromTrack account: a box that follows net::lyricsdevice::link() each second.
+lv_obj_t *g_linkBox = nullptr, *g_linkQr = nullptr, *g_linkText = nullptr;
+net::lyricsdevice::Link::State g_linkShown = net::lyricsdevice::Link::State::Idle;
+
+void updateLinkBox() {
+    if (!g_linkBox) return;
+    using St = net::lyricsdevice::Link::State;
+    net::lyricsdevice::Link l = net::lyricsdevice::link();
+    if (l.state == g_linkShown) return;
+    g_linkShown = l.state;
+    lv_obj_set_hidden(g_linkQr, l.state != St::Waiting);
+    if (l.state == St::Waiting) lv_qrcode_update(g_linkQr, l.url.c_str(), l.url.length());
+    String text = l.state == St::Waiting  ? i18n::fmt(Str::LinkScan, l.code.c_str())
+                  : l.state == St::Linked ? String(tr(Str::LinkDone))
+                  : l.state == St::Failed ? (l.problem.length() ? i18n::fmt(Str::LinkFailed, l.problem.c_str())
+                                                                : String(tr(Str::LinkExpired)))
+                                          : String(tr(Str::LinkAsking));
+    lv_label_set_text(g_linkText, text.c_str());
+}
+
+void showLinkBox() {
+    net::lyricsdevice::startLink();
+    lv_obj_t *mb = lv_msgbox_create(nullptr);
+    lv_msgbox_add_title(mb, "TextFromTrack");
+    lv_obj_t *content = lv_msgbox_get_content(mb);
+    g_linkQr = lv_qrcode_create(content);
+    lv_qrcode_set_size(g_linkQr, S(220));
+    lv_qrcode_set_dark_color(g_linkQr, lv_color_hex(0x000000));
+    lv_qrcode_set_light_color(g_linkQr, lv_color_hex(0xFFFFFF));
+    lv_obj_set_style_border_width(g_linkQr, S(6), 0);
+    lv_obj_set_style_border_color(g_linkQr, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_hidden(g_linkQr, true);
+    g_linkText = lv_label_create(content);
+    lv_label_set_long_mode(g_linkText, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(g_linkText, lv_pct(100));
+    lv_obj_t *ok = lv_msgbox_add_footer_button(mb, tr(Str::Close));
+    lv_obj_set_width(mb, X(520));
+    lv_obj_set_style_text_font(mb, fonts::ui20, 0);
+    lv_obj_add_event_cb(ok, [](lv_event_t *e) { lv_msgbox_close((lv_obj_t *)lv_event_get_user_data(e)); },
+                        LV_EVENT_CLICKED, mb);
+    lv_obj_add_event_cb(mb, [](lv_event_t *) {
+        g_linkBox = g_linkQr = g_linkText = nullptr;
+        // Closed before the phone accepted: stop asking. Once linked, nothing is left to stop.
+        if (net::lyricsdevice::link().state != net::lyricsdevice::Link::State::Linked) net::lyricsdevice::cancelLink();
+    }, LV_EVENT_DELETE, nullptr);
+    g_linkBox = mb;
+    g_linkShown = net::lyricsdevice::Link::State::Idle;
+    lv_label_set_text(g_linkText, tr(Str::LinkAsking));
 }
 
 lv_obj_t *g_sourceDrop = nullptr;
@@ -491,6 +542,11 @@ void buildRows() {
     showPageAddress();
     button(r, tr(Str::QrCode), [](lv_event_t *) { showPageQrBox(); });
 
+    lv_obj_t *linkSub = nullptr;
+    r = row(tr(Str::LinkRow), nullptr, &linkSub);
+    lv_label_set_text(linkSub, tr(Str::LinkRowSub));
+    button(r, tr(Str::LinkButton), [](lv_event_t *) { showLinkBox(); });
+
     r = row(tr(Str::Firmware), &g_fwTitle, &g_fwStatus);
     g_fwButton = button(r, tr(Str::CheckNow), [](lv_event_t *) {
         if (g_updateAvailable) {
@@ -655,6 +711,7 @@ void showColourTest() {
 }
 
 void refresh(const net::Snapshot &s, const ota::Status &o) {
+    updateLinkBox();   // its own box, open or not over the settings
     if (!isOpen()) return;
     if (g_wakeSub) {
         char buf[80];
