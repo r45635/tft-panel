@@ -35,6 +35,7 @@
 #include "source_heos.h"
 #include "source_roon.h"
 #include "news.h"
+#include "lyrics_device.h"
 #include "hifi.h"
 #include "hifi_power.h"
 #include "weather.h"
@@ -1643,6 +1644,7 @@ void task(void *) {
         ota::tick(true);   // update check (boot + daily) and a confirmed install; no server needed
         weather::tick(now);   // for the idle clock; it has its own schedule and needs no source
         news::tick(now);
+        lyricsdevice::tick(now);   // only after the owner opted in (lyrics_device_rules.h)
         hifi::tick(now);   // players on the network, their power, a switch-off waiting its time
         if (!chooseSource(now)) {
             delay(20);

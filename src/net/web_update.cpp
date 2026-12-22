@@ -2,6 +2,7 @@
 #include "../app/i18n.h"
 
 #include "lyrics_source.h"
+#include "lyrics_device.h"
 #include <mbedtls/sha256.h>
 
 #include "news.h"
@@ -51,7 +52,7 @@ button{background:#6db56d;color:#15161a;border:0;margin-top:22px}
 .box{background:#202127;border-left:3px solid #6db56d;padding:10px 12px;border-radius:4px}
 .box p{margin:0}.box button{margin-top:10px}.note{display:inline-block;width:26px;height:26px;border-radius:13px;background:#6db56d;color:#15161a;text-align:center;line-height:26px;margin-right:8px}
 .forget{margin-top:28px}.forget button{background:#2f3037;color:#c9cac6;width:auto;padding:6px 14px;margin:0}
-a{color:#6db56d}</style></head><body>
+a{color:#6db56d}.chk{display:flex;gap:10px;align-items:flex-start}.chk input{width:auto;margin-top:6px}</style></head><body>
 <h1>%NAME%</h1><p class=who>%WHO%</p>
 %MSG%
 %BOXNOTE%
@@ -69,6 +70,7 @@ a{color:#6db56d}</style></head><body>
 <input name=lyrics placeholder="http://192.168.1.30:3300" value="%LYRICS%"></label>
 <label>%PgLyricsToken%
 <input name=lyricstoken type=password autocomplete=off></label>%LNOTE%
+<label class=chk><input type=checkbox name=lyricstft value=1%LTFT%><span>%PgLyricsTft%</span></label><input type=hidden name=lyricstftbox value=1>
 <label>%PgWeather%
 <input name=weather placeholder="Montreal" value="%WEATHER%"></label>%WNOTE%
 <label>%PgNews%
@@ -432,6 +434,7 @@ void sendSettings(const String &message, bool error = false, bool keepTyped = fa
         }
     }
     h.replace("%LNOTE%", lnote);
+    h.replace("%LTFT%", net::lyricsdevice::optedIn() ? " checked" : "");
     h.replace("%WEATHER%", esc(val("weather", st.weatherPlace)));
     net::weather::Now w = net::snapshot().weather;
     String note;
@@ -510,6 +513,9 @@ void handleSettingsSave() {
     if (arg("token").length()) note(tr(Str::WebChToken));
     if (lyrics != was.lyricsUrl) note(tr(Str::WebChLyrics));
     if (arg("lyricstoken").length()) note(tr(Str::WebChLyricsToken));
+    if (g_server->hasArg("lyricstftbox") && g_server->hasArg("lyricstft") != net::lyricsdevice::optedIn() &&
+        lyrics == was.lyricsUrl)
+        note(tr(Str::WebChLyrics));
     if (weather != was.weatherPlace) note(tr(Str::WebChWeather));
     if (news != was.newsUrl) note(tr(Str::WebChNews));
     if (wakeRadio != was.wakeRadio) note(tr(Str::WebChRadio));
@@ -532,6 +538,7 @@ void handleSettingsSave() {
     settings::setSource(wanted);
     settings::setLyricsUrl(lyrics);
     if (arg("lyricstoken").length()) settings::setLyricsToken(arg("lyricstoken"));
+    if (g_server->hasArg("lyricstftbox")) net::lyricsdevice::setOptIn(g_server->hasArg("lyricstft"));
     settings::setWeatherPlace(weather);
     settings::setNewsUrl(news);
     if (wakeRadio != was.wakeRadio) settings::setWakeRadio(wakeRadio);

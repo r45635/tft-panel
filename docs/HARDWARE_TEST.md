@@ -504,6 +504,20 @@ listening.
    to Automatic*. A wrong code: refused, and the page keeps every other field as stored. The
    right code (on the screen, or `[web] code` on the console): the panel restarts in Automatic.
 
+### Lyrics from TextFromTrack without an account (2026-12-22)
+
+Any board, the platform with `POST /api/v1/devices` live, no companion on the network.
+
+1. The panel's page: tick *Lyrics from TextFromTrack*, save (the code on the screen). Within a
+   minute the log says `[lyrics] TextFromTrack gave this panel its lyrics token (no account)`, and
+   `status` shows `fallback=https://lyrics.textfromtrack.com`. The token is never printed.
+2. Play a song with known lyrics: `lyrics status=2`, `source=lyrics server`.
+3. `restart`: no second token is asked (the log has no `[lyrics] TextFromTrack gave…` line).
+4. Untick, save: `status` shows no fallback and no lyrics token; nothing is asked any more.
+5. The setup portal (`portal`): the same box, ticked or not as the page left it; saving with it
+   ticked does step 1 after the restart.
+6. Platform side, admin: `GET /api/admin/device-tokens` lists the panel's token as used today.
+
 ### Setup portal away from the stored network (2026-12-22)
 
 Any board, with its stored Wi-Fi out of reach (taken elsewhere, or `wifi NoSuchNet x` and the real
