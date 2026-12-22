@@ -6,13 +6,14 @@
 
 #include "../version.h"
 #include "http_reader.h"
+#include "http_redirect.h"
 
 namespace net::httpget {
 namespace {
 
-// Opens the connection and returns the status, leaving `http` ready to read on 200.
-int open(HTTPClient &http, NetworkClientSecure &secure, WiFiClient &plain, const String &url, const String &bearer,
-         uint32_t timeoutMs, String &message) {
+// One request to one address; returns the status, leaving `http` ready to read on 200.
+int openOnce(HTTPClient &http, NetworkClientSecure &secure, WiFiClient &plain, const String &url,
+             const String &bearer, uint32_t timeoutMs, String &message) {
     bool https = url.startsWith("https://");
     if (https) secure.useBuiltinCACertBundle();   // the roots the update check already trusts
     // Our own name, not the Arduino default. 🪤 A CDN in front of a news feed (cbc.ca, Akamai)
@@ -24,7 +25,9 @@ int open(HTTPClient &http, NetworkClientSecure &secure, WiFiClient &plain, const
     http.setTimeout(timeoutMs);
     http.setReuse(false);
     http.useHTTP10(true);          // no chunked encoding: read straight from the socket
-    http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+    // Redirects are followed by open() below: HTTPClient's own following refuses http → https,
+    // a 308 and a relative Location (http_redirect.h).
+    http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
     if (!(https ? http.begin(secure, url) : http.begin(plain, url))) {
         message = "bad address";
         return -100;
@@ -34,6 +37,28 @@ int open(HTTPClient &http, NetworkClientSecure &secure, WiFiClient &plain, const
     if (code < 0) message = HTTPClient::errorToString(code);
     else if (code != 200) message = "HTTP " + String(code);
     return code;
+}
+
+// Follows redirects hop by hop; the bearer goes along only while the origin stays the same.
+int open(HTTPClient &http, NetworkClientSecure &secure, WiFiClient &plain, const String &url, const String &bearer,
+         uint32_t timeoutMs, String &message) {
+    String current = url;
+    for (int hop = 0;; hop++) {
+        int code = openOnce(http, secure, plain, current,
+                            redirect::sameOrigin(url, current) ? bearer : String(), timeoutMs, message);
+        if (!redirect::isRedirect(code)) return code;
+        String next = redirect::resolve(current, http.getLocation());
+        if (!next.length()) return code;   // "HTTP 301": nowhere we can go
+        if (hop + 1 >= redirect::MAX_HOPS) {
+            message = "too many redirects";
+            return code;
+        }
+        http.end();
+        // Without the query: a typed address may carry a key there.
+        int q = next.indexOf('?');
+        Serial.printf("[http] %d, following to %s\n", code, (q < 0 ? next : next.substring(0, q)).c_str());
+        current = next;
+    }
 }
 
 }  // namespace

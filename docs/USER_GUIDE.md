@@ -365,7 +365,9 @@ progress bar for that, the clock had nothing.
 
 Give it the address of an **RSS or Atom feed** and the headlines slide under the clock at reading
 pace. Both are typed on the panel's page, below. If nothing slides, the page says why, under the
-field: the feed did not answer, or the address holds a web page rather than a feed.
+field: the feed did not answer, or the address holds a web page rather than a feed. An address
+that has moved (a newspaper's old `http://` address, or its old domain) is followed to where it
+went, so the one you copied from the site works as it is.
 
 ## 8. The panel's own page
 

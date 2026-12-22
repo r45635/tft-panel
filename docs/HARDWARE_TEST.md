@@ -504,6 +504,19 @@ listening.
    to Automatic*. A wrong code: refused, and the page keeps every other field as stored. The
    right code (on the screen, or `[web] code` on the console): the panel restarts in Automatic.
 
+### News feed behind a redirect (2026-12-22)
+
+Any board with Wi-Fi. Checked on the CrowPanel, 2026-12-22.
+
+1. `news http://www.lemonde.fr/rss/une.xml` (http → https): `[http] 301, following to
+   https://www.lemonde.fr/rss/une.xml`, then `[news] N characters of headlines`. Before the fix:
+   `[news] no feed: HTTP 301`.
+2. `news https://www.francetvinfo.fr/titres.rss` (another host) and
+   `news https://www.ladepeche.fr/communes/toulouse,31555.rss` (same host): headlines both times.
+3. With lyrics from TFT-LYRICS-API and a token: `status` shows `lyrics status=2` on a song with
+   known lyrics (the token still goes to its own server).
+4. Put the feed you use back (`news <url>`).
+
 ### Setup portal away from the stored network (2026-12-22)
 
 Any board, with its stored Wi-Fi out of reach (taken elsewhere, or `wifi NoSuchNet x` and the real

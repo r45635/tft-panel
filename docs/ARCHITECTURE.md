@@ -45,6 +45,12 @@ own extension of the music server, through `tft-core-client`, and needs no compa
   answered by some CDNs in front of news feeds (cbc.ca behind Akamai: the connection opens, no
   header ever arrives, and it reads here as a read timeout). A plain product name gets through;
   a URL in parentheses after it does not. Nothing identifying the owner goes in it.
+- The same requests follow redirects themselves (`src/net/http_redirect.h`, host test
+  `test/test_http_redirect`): 301, 302, 303, 307 and 308, from http to https, to another host, to a
+  relative address, at most 5 hops. 🪤 Arduino's own following refuses a change of scheme, a 308
+  and a relative `Location`, so an old feed address such as `http://www.lemonde.fr/rss/une.xml`
+  showed only `HTTP 301`. A bearer token goes along only while the origin (scheme, host, port)
+  stays that of the address typed: never to another server, never in clear.
 
 ## Companion API contract (as of companion v0.5.15)
 

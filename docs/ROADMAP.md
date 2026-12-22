@@ -846,6 +846,19 @@ there.
       +27,600 B (2,274,288 B): the French column, the run-time page fill and the language row.
 - [ ] Waveshare and VIEWE on a real panel: the checklist in `docs/HARDWARE_TEST.md`.
 
+## Feeds that have moved (2026-12-22)
+
+Seen in Toulouse: the addresses newspapers print (Le Monde's `http://…/une.xml`) answer a redirect,
+and Arduino's HTTPClient follows none that changes scheme, no 308 and no relative `Location`, so
+the clock said `HTTP 301` and nothing else. `src/net/http_get.cpp` now follows them itself, 5 hops
+at most, for every plain GET (news, weather, lyrics), with the rules in `src/net/http_redirect.h`.
+A token never follows a redirect to another origin.
+- [x] Host test `test/test_http_redirect` (8 cases: codes, schemes, paths, relative, origins).
+- [x] CrowPanel: Le Monde over http, franceinfo's old domain, La Dépêche's old path: headlines all
+      three; lyrics from TFT-LYRICS-API with a token unchanged.
+- Not done, by choice (Vincent, 2026-12-22): taking the time zone from the weather town. The
+  time zone stays the listener's setting.
+
 ## Other boards (not started)
 
 - **Guition JC1060P470C** (ESP32-P4, JD9165, 16 MB flash) — asked by a user 2026-11-11; about half a day
