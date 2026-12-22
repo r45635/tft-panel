@@ -28,6 +28,13 @@ own extension of the music server, through `tft-core-client`, and needs no compa
   Unticking takes the address and the device token away. Rules and their host test:
   `src/net/lyrics_device_rules.h`, `test/test_lyrics_device`. Never a key of ours in the firmware
   or the repo, nothing asked by default, and the panel stores no lyrics.
+- **Linking the panel to the listener's own account** (Settings → *TextFromTrack account* → *Link…*,
+  or `lyrics link` on the console): the panel posts `https://app.textfromtrack.com/api/v1/devices/link`
+  (Bearer = its device token, if any) and shows the answer's page as a QR with its code (10 minutes,
+  one use). It polls `…/devices/link/poll` with the poll secret (RAM only, never logged) at the
+  interval given; when the listener has accepted on that page, the answer carries a lyrics token of
+  their account, which the panel stores as its lyrics token with the TFT-LYRICS-API address (the
+  device token is revoked by the platform). 410 or expiry ends it; closing the box cancels it.
 - Whatever answers is the single source of truth; the panel is stateless apart from its settings
   (Wi-Fi, source, server address and pairing, lyrics server, chosen zone, brightness, weather town,
   news feed) in NVS.

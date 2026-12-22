@@ -21,6 +21,8 @@ namespace net::lyricsdevice {
 constexpr const char *LYRICS_URL = "https://lyrics.textfromtrack.com";
 constexpr const char *DEVICES_URL = "https://app.textfromtrack.com/api/v1/devices";
 constexpr const char *DEVICE_PREFIX = "tft_dev_";
+constexpr const char *LINK_URL = "https://app.textfromtrack.com/api/v1/devices/link";
+constexpr const char *POLL_URL = "https://app.textfromtrack.com/api/v1/devices/link/poll";
 
 template <class S>
 bool startsWith(const S &s, const char *p) {

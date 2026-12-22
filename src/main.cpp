@@ -12,6 +12,7 @@
 #include "app/settings_screen.h"
 #include "app/ui.h"
 #include "version.h"
+#include "net/lyrics_device.h"
 #include "net/ota.h"
 #include "net/web_update.h"
 #include "board/board.h"
@@ -200,7 +201,7 @@ void screenshot() {
 
 void help() {
     Serial.println("[cmd] status | portal | wifi <ssid> [password] | forget-wifi | companion <http://host:port>|auto");
-    Serial.println("[cmd] source auto|companion|direct | server <host:port>|auto | lyrics auto|<url>|none | lyrics-token <t>|none | forget-pairing");
+    Serial.println("[cmd] source auto|companion|direct | server <host:port>|auto | lyrics auto|<url>|none|link | lyrics-token <t>|none | forget-pairing");
     Serial.println("[cmd] weather <town>|none | news <rss url>|none");
     Serial.println("[cmd] token <token>|none | zone <zone_id>|auto|pick <name> | control play|pause|playpause|next|previous | seek <s> | lead <ms> | backdrop on|off | scroll on|off | sleep <min>|off | volume <0-100>|-|+ | timer <min> [now|song]|+<min>|again|dark on|off|hifi on|off|off | zones | transfer <zone> | hifi [scan|link <zone> = <player>|unlink <zone>|on|off <zone>|inputs on|off] | wake HH:MM [once|daily|weekdays|weekends]|on|off|skip|unskip|music <name>|none|radio <url>|none|now|stop|level [reset] | night <hour>|off | view lyrics|cover|clock | ota check|install | settings [close|qr] | tz <POSIX TZ>|default | lang en|fr | warmth <0-100> | colours | backlight <0-100> | demo [off|pos <ms>|manual on|off|slide <%>] | show <screen>|none | shots on|off | screenshot | lib ... | touchdiag | erase-all | bringup | restart");
 }
@@ -350,6 +351,9 @@ void handleCommand(String line) {
         Serial.printf("[cmd] music server = %s, restarting\n", arg.c_str());
         delay(300);
         board::restart();
+    } else if (cmd == "lyrics" && arg == "link") {
+        net::lyricsdevice::startLink();   // the net task prints the address and the code
+        Serial.println("[cmd] asking TextFromTrack for a link code");
     } else if (cmd == "lyrics" && arg.length()) {
         settings::setLyricsUrl(arg == "auto" ? "" : arg);
         net::lyricsrc::forgetDiscovered();
