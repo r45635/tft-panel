@@ -154,6 +154,17 @@ Pin map in code: [`src/board/pins_crowpanel7.h`](../src/board/pins_crowpanel7.h)
   Waveshare's recipe, so one open fits all three boards. A `restart` typed with the port held open
   boots `SPI_FAST_FLASH_BOOT`, so leaving DTR asserted does not arm the serial bootloader. The VIEWE
   was checked on the two combinations that matter, not the whole table.
+- **The setup portal away from home** (2026-12-22, taken to another country). Three faults
+  stacked. The stored network was retried all along: each try sweeps every channel, so a phone on
+  the portal lost it ("address not found"), and the driver refused scans (`sta is connecting,
+  cannot set config`), so the page listed nothing. The station is now held while the portal runs,
+  until a portal scan hears the stored network. Then an iPhone sent bytes with no line end and
+  Arduino's `WebServer` waited for one in a loop that only yields: the net task starved the idle
+  task 5 s and the task watchdog restarted the panel (the LAN settings page has the same reader).
+  `WEBSERVER_MAX_LINE_WAIT` / `WEBSERVER_MAX_HEADER_WAIT` in `[env]` keep it under the watchdog.
+  Last, the iPhone left for a known network before the form was sent: a phone shown the page now
+  gets "Success" from its connectivity probes, as a hotel portal answers after its login. Measured
+  after: join → page in 1.9 s, the phone stayed, the form saved.
 
 ### Touch diagnostic
 

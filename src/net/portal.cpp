@@ -5,6 +5,8 @@
 #include <WebServer.h>
 #include <WiFi.h>
 
+#include <vector>
+
 #include "net.h"
 #include "web_update.h"
 #include "settings.h"
@@ -12,10 +14,35 @@
 namespace portal {
 namespace {
 
-WebServer g_http(80);
+// WebServer serves one connection at a time and waits up to 5 s for a request on it. A phone opens
+// connections it may never use (Safari preconnects), and the captive sheet's real request queued
+// behind them: the setup page took seconds to show. A silent connection now goes as soon as
+// another one is waiting.
+class PortalServer : public WebServer {
+public:
+    using WebServer::WebServer;
+    void serve() {
+        handleClient();
+        if (_currentStatus == HC_WAIT_READ && !_currentClient.available() && millis() - _statusChange > 250 &&
+            _server.hasClient()) {
+            _currentClient.stop();
+            _currentClient = NetworkClient();
+            _currentStatus = HC_NONE;
+            Serial.printf("[portal] %lu ms: a silent connection let go, another was waiting\n", millis());
+        }
+    }
+};
+
+PortalServer g_http(80);
 DNSServer g_dns;
 bool g_active = false;
 bool g_restartPending = false;
+// Phones that were shown the page. Their next "am I online?" probes are answered yes, as a hotel
+// portal does after its login: an iPhone then keeps this network instead of leaving it for a known
+// one before the form is sent, and its sheet stays open on the form. Forgotten whenever a device
+// leaves the AP, so joining again brings the page up again.
+std::vector<uint32_t> g_shown;
+volatile bool g_forgetShown = false;
 
 String esc(const String &s) {
     String o;
@@ -155,12 +182,38 @@ void handleSave() {
 void logRequest() {
     static const char *names[] = {"ANY", "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"};
     int m = (int)g_http.method();
-    Serial.printf("[portal] %s %s%s args=%d\n", (m >= 0 && m < 8) ? names[m] : "?", g_http.hostHeader().c_str(),
-                  g_http.uri().c_str(), g_http.args());
+    Serial.printf("[portal] %lu ms: %s %s%s args=%d from %s\n", millis(), (m >= 0 && m < 8) ? names[m] : "?",
+                  g_http.hostHeader().c_str(), g_http.uri().c_str(), g_http.args(),
+                  g_http.client().remoteIP().toString().c_str());
+}
+
+bool wasShown() {
+    uint32_t ip = (uint32_t)g_http.client().remoteIP();
+    for (uint32_t s : g_shown)
+        if (s == ip) return true;
+    return false;
+}
+
+// The connectivity checks of iOS/macOS, Android and Windows, answered as the open internet would.
+bool answerProbe() {
+    const String &u = g_http.uri();
+    if (u == "/hotspot-detect.html" || u == "/library/test/success.html") {
+        g_http.send(200, "text/html", "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>");
+    } else if (u == "/generate_204" || u == "/gen_204") {
+        g_http.send(204, "text/plain", "");
+    } else if (u == "/connecttest.txt") {
+        g_http.send(200, "text/plain", "Microsoft Connect Test");
+    } else if (u == "/ncsi.txt") {
+        g_http.send(200, "text/plain", "Microsoft NCSI");
+    } else {
+        return false;
+    }
+    return true;
 }
 
 void redirectHome() {
     logRequest();
+    if (wasShown() && answerProbe()) return;
     g_http.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/", true);
     g_http.send(302, "text/plain", "");
 }
@@ -186,6 +239,7 @@ void start(const String &ssid, const String &pass) {
     g_http.on("/", HTTP_GET, [] {
         logRequest();
         sendForm("");
+        if (!wasShown()) g_shown.push_back((uint32_t)g_http.client().remoteIP());
     });
     g_http.on("/save", HTTP_POST, [] {
         logRequest();
@@ -197,10 +251,12 @@ void start(const String &ssid, const String &pass) {
     static bool eventsHooked = false;
     if (!eventsHooked) {
         eventsHooked = true;
-        WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t) { Serial.println("[portal] a device joined the AP"); },
+        WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t) { Serial.printf("[portal] %lu ms: a device joined the AP\n", millis()); },
                      ARDUINO_EVENT_WIFI_AP_STACONNECTED);
-        WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t) { Serial.println("[portal] a device left the AP"); },
-                     ARDUINO_EVENT_WIFI_AP_STADISCONNECTED);
+        WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t) {
+            Serial.printf("[portal] %lu ms: a device left the AP\n", millis());
+            g_forgetShown = true;
+        }, ARDUINO_EVENT_WIFI_AP_STADISCONNECTED);
     }
     net::requestScan();   // the list on the page (net task)
     g_active = true;
@@ -211,6 +267,7 @@ void stop() {
     if (!g_active) return;
     g_http.stop();
     g_dns.stop();
+    g_shown.clear();
     WiFi.softAPdisconnect(true);
     WiFi.mode(WIFI_STA);
     g_active = false;
@@ -221,8 +278,12 @@ bool active() { return g_active; }
 
 void loop() {
     if (!g_active) return;
+    if (g_forgetShown) {
+        g_forgetShown = false;
+        g_shown.clear();
+    }
     g_dns.processNextRequest();
-    g_http.handleClient();
+    g_http.serve();
 }
 
 bool savedAndRestartPending() { return g_restartPending; }
