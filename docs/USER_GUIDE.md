@@ -140,7 +140,11 @@ verify the address, then make a token with the *lyrics* scope); when there is no
 typed on the page, any LRCLIB-compatible address (the public lrclib.net, or your own mirror, or TFT-LYRICS-API with no
 companion at all: `https://lyrics.textfromtrack.com` as the fallback server and, in the **lyrics token**
 field, a TextFromTrack token made with the *lyrics* scope — free, 250 lookups a day per account, and
-the panel spends one per song); with
+the panel spends one per song — or, with no account at all, tick **Lyrics from TextFromTrack** on the
+setup page or the panel's page: the panel gets its own token, 250 songs a day, and sends the songs it
+looks up to TextFromTrack; your own account's token typed in the field replaces it, untick to stop; or, in
+**Settings → TextFromTrack account → Link…**, scan the QR code with your phone, sign in and accept: the panel
+gets a token of your account by itself, nothing to copy); with
 neither, the screen says what is missing and where it is typed, and the panel looks again every
 minute. Set the fallback to *none* if you came for the controls and the cover. The companion is also
 what gives you *your* lyrics: the `.lrc` files beside your music, the words in your tags, the wrong

@@ -19,9 +19,22 @@ own extension of the music server, through `tft-core-client`, and needs no compa
                                                                                              └─ lyrics: a companion it finds (which may be paired with nothing: ROON_ENABLED=false), or any LRCLIB-compatible server
 ```
 
-- The panel talks to a server of ours only when the listener types one: TFT-LYRICS-API as the
-  fallback lyrics server, with their own TextFromTrack token (never a key of ours in the firmware
-  or the repo). Nothing is asked of it by default, and the panel stores no lyrics.
+- The panel talks to a server of ours only when the listener asks for it: TFT-LYRICS-API as the
+  fallback lyrics server, either typed with their own TextFromTrack token, or by ticking *Lyrics
+  from TextFromTrack* on the setup portal or the panel's page (since 2026-12-22). That box sets the
+  same address, and while no token is set the panel asks the platform once for a **device token**
+  (`POST https://app.textfromtrack.com/api/v1/devices`, `{"kind":"tft-panel"}`): no account, 250
+  lookups a day per panel, counted by the service's gate; a personal token typed later replaces it.
+  Unticking takes the address and the device token away. Rules and their host test:
+  `src/net/lyrics_device_rules.h`, `test/test_lyrics_device`. Never a key of ours in the firmware
+  or the repo, nothing asked by default, and the panel stores no lyrics.
+- **Linking the panel to the listener's own account** (Settings → *TextFromTrack account* → *Link…*,
+  or `lyrics link` on the console): the panel posts `https://app.textfromtrack.com/api/v1/devices/link`
+  (Bearer = its device token, if any) and shows the answer's page as a QR with its code (10 minutes,
+  one use). It polls `…/devices/link/poll` with the poll secret (RAM only, never logged) at the
+  interval given; when the listener has accepted on that page, the answer carries a lyrics token of
+  their account, which the panel stores as its lyrics token with the TFT-LYRICS-API address (the
+  device token is revoked by the platform). 410 or expiry ends it; closing the box cancels it.
 - Whatever answers is the single source of truth; the panel is stateless apart from its settings
   (Wi-Fi, source, server address and pairing, lyrics server, chosen zone, brightness, weather town,
   news feed) in NVS.

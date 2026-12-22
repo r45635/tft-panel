@@ -504,6 +504,34 @@ listening.
    to Automatic*. A wrong code: refused, and the page keeps every other field as stored. The
    right code (on the screen, or `[web] code` on the console): the panel restarts in Automatic.
 
+### Lyrics from TextFromTrack without an account (2026-12-22)
+
+Any board, the platform with `POST /api/v1/devices` live, no companion on the network.
+
+1. The panel's page: tick *Lyrics from TextFromTrack*, save (the code on the screen). Within a
+   minute the log says `[lyrics] TextFromTrack gave this panel its lyrics token (no account)`, and
+   `status` shows `fallback=https://lyrics.textfromtrack.com`. The token is never printed.
+2. Play a song with known lyrics: `lyrics status=2`, `source=lyrics server`.
+3. `restart`: no second token is asked (the log has no `[lyrics] TextFromTrack gave…` line).
+4. Untick, save: `status` shows no fallback and no lyrics token; nothing is asked any more.
+5. The setup portal (`portal`): the same box, ticked or not as the page left it; saving with it
+   ticked does step 1 after the restart.
+6. Platform side, admin: `GET /api/admin/device-tokens` lists the panel's token as used today.
+
+### Link a panel to a TextFromTrack account by QR code (2026-12-22)
+
+Any board, the platform with `POST /api/v1/devices/link` live, a verified TextFromTrack account.
+
+1. Settings → *TextFromTrack account* → *Link…*: the box shows *Asking TextFromTrack…*, then a QR
+   code and a code `XXXX-XXXX`; the log says `[lyrics] link this panel: open … and accept`.
+2. Scan with a phone: the page asks to sign in, then *Link this TFT Panel?* with the same code.
+   Accept. Within 5 s the box says *Linked*, the log `[lyrics] linked to the listener's TextFromTrack
+   account`, and `status` shows `fallback=https://lyrics.textfromtrack.com`. No token is printed.
+3. Play a song with known lyrics: `lyrics status=2`; the account's page lists a token *TFT Panel*.
+4. Start again and close the box without scanning: nothing changes; start again and wait
+   10 minutes: *The code has expired*.
+5. `lyrics link` on the console does step 1 without the screen (open the printed address).
+
 ### News feed behind a redirect (2026-12-22)
 
 Any board with Wi-Fi. Checked on the CrowPanel, 2026-12-22.

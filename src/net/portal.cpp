@@ -7,6 +7,7 @@
 
 #include <vector>
 
+#include "lyrics_device.h"
 #include "net.h"
 #include "web_update.h"
 #include "settings.h"
@@ -86,7 +87,7 @@ const char PAGE_HEAD[] PROGMEM = R"(<!doctype html><html lang="%LANG%"><head><me
 h1{font-size:1.4rem}label{display:block;margin-top:1rem}input,select{width:100%;box-sizing:border-box;padding:.6rem;
 font-size:1rem;border-radius:.4rem;border:1px solid #2f3037;background:#202127;color:#f6f4ee}
 button{margin-top:1.4rem;width:100%;padding:.8rem;font-size:1.05rem;border:0;border-radius:.4rem;background:#6db56d;color:#15161a}
-small{color:#a9aaa6}a{color:#6db56d}.net{display:flex;justify-content:space-between;box-sizing:border-box;margin:.4rem 0 0;padding:.75rem .9rem;text-align:left;background:#202127;color:#f6f4ee;border:1px solid #2f3037}.net span{color:#a9aaa6;margin-left:1rem;white-space:nowrap;min-width:5.5em;text-align:right}.err{color:#15161a;background:#ffb0a0;padding:.8rem;border-radius:.4rem}</style></head><body>)";
+small{color:#a9aaa6}a{color:#6db56d}.net{display:flex;justify-content:space-between;box-sizing:border-box;margin:.4rem 0 0;padding:.75rem .9rem;text-align:left;background:#202127;color:#f6f4ee;border:1px solid #2f3037}.net span{color:#a9aaa6;margin-left:1rem;white-space:nowrap;min-width:5.5em;text-align:right}.err{color:#15161a;background:#ffb0a0;padding:.8rem;border-radius:.4rem}.chk{display:flex;gap:.6rem;align-items:flex-start}.chk input{width:auto;margin-top:.2rem}</style></head><body>)";
 
 String head() {
     String h = FPSTR(PAGE_HEAD);
@@ -128,6 +129,9 @@ void sendForm(const String &error, const String &typedSsid = String()) {
          "<label>" + tr(Str::PtLyricsToken) +
          "<input name=lyricstoken type=password placeholder=\"" +
          String(s.lyricsToken.length() ? tr(Str::PtSetUnchanged) : "") + "\"></label>"
+         "<label class=chk><input type=checkbox name=lyricstft value=1" +
+         String(net::lyricsdevice::optedIn() ? " checked" : "") + "><span>" + tr(Str::PtLyricsTft) +
+         "</span></label><input type=hidden name=lyricstftbox value=1>"
          "<button>" + tr(Str::PtSave) + "</button></form>"
          "<script>function pick(b){ssid.value=b.dataset.s;pass.focus()}</script></body></html>";
     g_http.send(200, "text/html; charset=utf-8", h);
@@ -171,6 +175,7 @@ void handleSave() {
     if (source.length()) settings::setSource(sourcechoice::parse(source.c_str()));
     settings::setLyricsUrl(lyrics);
     if (lyricsToken.length()) settings::setLyricsToken(lyricsToken == "none" ? "" : lyricsToken);
+    if (g_http.hasArg("lyricstftbox")) net::lyricsdevice::setOptIn(g_http.hasArg("lyricstft"));
 
     String h = head();
     h += String("<h1>") + tr(Str::WebSaved) + "</h1><p>" + i18n::fmt(Str::PtSaved, esc(ssid).c_str()) + "</p></body></html>";

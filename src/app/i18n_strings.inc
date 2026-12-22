@@ -136,6 +136,14 @@ X(ChangeEllipsis, "Change...", "Changer…")
 X(ForgetEllipsis, "Forget...", "Oublier…")
 X(SettingsPage, "Settings page", "Page de réglages")
 X(QrCode, "QR code", "QR code")
+X(LinkRow, "TextFromTrack account", "Compte TextFromTrack")
+X(LinkRowSub, "Lyrics with your own account", "Les paroles avec votre propre compte")
+X(LinkButton, "Link…", "Lier…")
+X(LinkAsking, "Asking TextFromTrack…", "Demande à TextFromTrack…")
+X(LinkScan, "Scan with your phone, sign in and accept.\nCode %s", "Scannez avec votre téléphone, connectez-vous et acceptez.\nCode %s")
+X(LinkDone, "Linked. Lyrics now use your account.", "Lié. Les paroles utilisent maintenant votre compte.")
+X(LinkExpired, "The code has expired. Try again.", "Le code a expiré. Réessayez.")
+X(LinkFailed, "TextFromTrack did not answer (%s).", "TextFromTrack n’a pas répondu (%s).")
 X(Firmware, "Firmware", "Logiciel")
 X(FirmwareTitle, "Firmware  %s", "Logiciel  %s")
 X(CheckNow, "Check now", "Vérifier")
@@ -621,6 +629,12 @@ X(PtLyrics,
   "en premier ; celui-ci sert quand il n’y en a pas. <code>none</code> = pas de paroles)</small>")
 X(PtLyricsToken, "Lyrics server token <small>(only if it asks for one)</small>",
   "Jeton du serveur de paroles <small>(seulement s’il en demande un)</small>")
+X(PtLyricsTft,
+  "<b>Lyrics from TextFromTrack</b> <small>(free, no account: 250 songs a day. The panel then sends the songs it "
+  "looks up to TextFromTrack. Want more? Your own account’s token in the field above.)</small>",
+  "<b>Paroles de TextFromTrack</b> <small>(gratuit, sans compte : 250 morceaux par jour. Le panel envoie alors les "
+  "morceaux qu’il cherche à TextFromTrack. Besoin de plus ? Le jeton de votre propre compte, dans le champ "
+  "ci-dessus.)</small>")
 X(PtSave, "Save and restart", "Enregistrer et redémarrer")
 X(PtBadName, "The network name must be 1 to 32 characters.", "Le nom du réseau fait de 1 à 32 caractères.")
 X(PtBadPass, "A WPA password is 8 to 63 characters (leave it empty for an open network).",
@@ -646,6 +660,12 @@ P(PgLyricsServer,
   "adresse compatible LRCLIB sert quand il n’y en a pas. <code>none</code> = pas de paroles)</small>")
 P(PgLyricsToken, "Lyrics server token <small>(only if it asks for one)</small>",
   "Jeton du serveur de paroles <small>(seulement s’il en demande un)</small>")
+P(PgLyricsTft,
+  "<b>Lyrics from TextFromTrack</b> <small>(free, no account: 250 songs a day. The panel then sends the songs it "
+  "looks up to TextFromTrack. Want more? Your own account’s token in the field above.)</small>",
+  "<b>Paroles de TextFromTrack</b> <small>(gratuit, sans compte : 250 morceaux par jour. Le panel envoie alors les "
+  "morceaux qu’il cherche à TextFromTrack. Besoin de plus ? Le jeton de votre propre compte, dans le champ "
+  "ci-dessus.)</small>")
 P(PgWeather,
   "Weather town <small>(add a region or country if the name is shared: <code>Montreal, Canada</code>, "
   "<code>Paris, Texas</code>, <code>Lyon, France</code>)</small>",
